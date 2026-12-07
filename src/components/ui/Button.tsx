@@ -11,14 +11,14 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", ...props }, ref) => {
     const variants = {
       primary:
-        "bg-[rgb(var(--primary))] text-[rgb(var(--primary-foreground))] hover:opacity-90 shadow-md shadow-sky-500/20",
+        "bg-[rgb(var(--primary))] text-[rgb(var(--primary-foreground))] hover:brightness-105 shadow-sm shadow-blue-900/10",
       secondary:
         "bg-[rgb(var(--secondary))] text-[rgb(var(--secondary-foreground))] hover:bg-[rgb(var(--secondary))/80]",
       outline:
         "border border-[rgb(var(--input))] bg-transparent hover:bg-[rgb(var(--secondary))] text-[rgb(var(--foreground))]",
       ghost: "hover:bg-[rgb(var(--secondary))] text-[rgb(var(--foreground))]",
       destructive:
-        "bg-red-500 text-white hover:bg-red-600 shadow-md shadow-red-500/20",
+        "bg-red-600 text-white hover:bg-red-700 shadow-sm shadow-red-900/10",
     };
 
     const sizes = {
@@ -32,7 +32,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         className={cn(
-          "inline-flex items-center justify-center rounded-xl font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary))] disabled:pointer-events-none disabled:opacity-50 active:scale-95",
+          "inline-flex items-center justify-center rounded-xl font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--background))] disabled:pointer-events-none disabled:opacity-50 active:scale-[0.99]",
           variants[variant],
           sizes[size],
           className

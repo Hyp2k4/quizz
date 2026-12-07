@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 540" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="380" y1="0" x2="380" y2="540" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#173F68"/>
+      <stop offset="1" stop-color="#67A9D6"/>
+    </linearGradient>
+    <linearGradient id="snow" x1="390" y1="300" x2="390" y2="540" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F5FBFF"/>
+      <stop offset="1" stop-color="#C9E2F3"/>
+    </linearGradient>
+    <linearGradient id="mountain" x1="420" y1="110" x2="420" y2="400" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#D9F0FF"/>
+      <stop offset="1" stop-color="#8DB9D6"/>
+    </linearGradient>
+    <linearGradient id="pine" x1="110" y1="180" x2="110" y2="430" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3B806D"/>
+      <stop offset="1" stop-color="#194D50"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h760v540H0z"/>
+  <g fill="#E8F7FF" opacity=".8">
+    <circle cx="87" cy="86" r="2"/><circle cx="147" cy="55" r="2.5"/><circle cx="230" cy="104" r="2"/>
+    <circle cx="337" cy="61" r="2"/><circle cx="446" cy="93" r="2.5"/><circle cx="570" cy="53" r="2"/>
+    <circle cx="663" cy="94" r="2"/><circle cx="718" cy="58" r="2.5"/><circle cx="285" cy="157" r="2"/>
+    <circle cx="532" cy="148" r="2"/><circle cx="56" cy="176" r="2.5"/><circle cx="700" cy="195" r="2"/>
+  </g>
+  <path fill="#8CB9D6" d="m0 325 155-180 107 130 153-210 168 210 83-94 94 118v139H0z" opacity=".58"/>
+  <path fill="url(#mountain)" d="m49 345 160-183 83 92 123-190 166 221 76-88 103 137v105H49z"/>
+  <path fill="#F7FCFF" d="m332 254 83-190 78 153-42-21-26 20-30-26-29 31-20-13zm-210 11 87-103 61 67-35-16-26 17-28-14-24 26-15-9zm439 18 58-62 49 64-29-12-19 13-21-13-19 17z"/>
+  <path fill="#98C1DB" d="M0 360c108-56 195-48 293 3 111 58 206 57 310-2 64-36 107-38 157-18v197H0z" opacity=".72"/>
+  <path fill="url(#snow)" d="M0 399c102-45 204-39 307 8 103 48 199 49 302-1 67-33 108-36 151-19v153H0z"/>
+  <ellipse cx="388" cy="465" fill="#6F9AB6" opacity=".2" rx="157" ry="15"/>
+  <g fill="url(#pine)">
+    <path d="m77 381 38-79 39 79h-21l34 63H64l34-63z"/>
+    <path d="m597 359 31-66 32 66h-17l28 52h-54l28-52z"/>
+    <path d="m670 399 24-50 24 50h-13l21 39h-64l21-39z"/>
+  </g>
+  <g fill="#E9F7FF">
+    <path d="m115 302 12 27h-24zm-20 68 20 24H83zm538-76 12 25h-24zm67 54 11 23h-22z"/>
+  </g>
+  <g>
+    <circle cx="417" cy="373" r="44" fill="#F8FCFF"/>
+    <circle cx="417" cy="305" r="31" fill="#F8FCFF"/>
+    <circle cx="408" cy="301" r="3" fill="#173F68"/>
+    <circle cx="427" cy="301" r="3" fill="#173F68"/>
+    <path d="M411 313c4 5 10 5 14 0" stroke="#E4775C" stroke-linecap="round" stroke-width="3"/>
+    <path d="M391 281c5-18 17-27 34-23 13 3 20 15 20 31-10-9-18-12-27-12-9 0-17 2-27 4z" fill="#C64F54"/>
+    <path d="M405 333c7 6 18 6 25 0l17 14-8 9c-14-7-28-7-43 0l-8-9z" fill="#E56D62"/>
+    <circle cx="418" cy="351" r="4" fill="#D3E5F0"/>
+    <circle cx="418" cy="370" r="4" fill="#D3E5F0"/>
+    <path d="m387 363-27-16m86 14 22-12" stroke="#F8FCFF" stroke-linecap="round" stroke-width="8"/>
+  </g>
+  <g>
+    <path d="M315 409h49l-8 34h-34z" fill="#B9673E"/>
+    <path d="M318 408c4-17 12-17 16 0 3-20 14-20 17 0 6-14 14-12 15 0z" fill="#FFC66D"/>
+    <path d="M304 444h69" stroke="#8BB2CC" stroke-linecap="round" stroke-width="5"/>
+  </g>
+  <g fill="#fff" opacity=".8">
+    <circle cx="177" cy="428" r="3"/><circle cx="250" cy="474" r="2.5"/><circle cx="544" cy="437" r="3"/>
+    <circle cx="621" cy="483" r="2.5"/><circle cx="474" cy="456" r="2"/><circle cx="95" cy="487" r="2"/>
+  </g>
+</svg>

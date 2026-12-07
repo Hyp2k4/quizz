@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, use, useRef } from "react";
-import { getQuizById, saveQuizResult, QuizData, QuizResult, createNotification, getQuizLeaderboard, verifyQuizAccessCode, reportQuestionIssue, recordQuizView, getQuizzesBySubject, getQuizResultById, syncSubjectWrongQuestions, getSubjectWrongQuestions } from "@/services/quizService";
+import { getQuizById, saveQuizResult, QuizData, QuizResult, createNotification, getQuizLeaderboard, getChallengeLeaderboard, createQuizChallenge, getQuizChallenge, verifyQuizAccessCode, reportQuestionIssue, recordQuizView, getQuizzesBySubject, getQuizResultById, syncSubjectWrongQuestions, getSubjectWrongQuestions } from "@/services/quizService";
 import { ReportDialog } from "@/components/quiz/ReportDialog";
 import { AnswerRevealModeSelector, type AnswerRevealMode } from "@/components/quiz/AnswerRevealModeSelector";
 import { Navbar } from "@/components/layout/Navbar";
@@ -19,6 +19,7 @@ import { Character, Expression } from "@/components/character/Character";
 import { motion, AnimatePresence } from "framer-motion";
 import { getOpenGradingConfig } from "@/services/openGradingService";
 import { gradeOpenAnswer } from "@/utils/openGrading";
+import { submitClassAssignment } from "@/services/classroomService";
 
 
 import { doc, updateDoc } from "firebase/firestore";
@@ -63,17 +64,25 @@ const shuffleQuestionsAndOptions = (questions: any[], shouldShuffle: boolean) =>
 };
 
 
-function Leaderboard({ quizId, language = 'vi', version = 0 }: { quizId: string, language?: string, version?: number }) {
+function Leaderboard({ quizId, challengeId, language = 'vi', version = 0 }: { quizId: string, challengeId?: string | null, language?: string, version?: number }) {
     const [results, setResults] = useState<QuizResult[]>([]);
 
     useEffect(() => {
-        getQuizLeaderboard(quizId).then(setResults);
-    }, [quizId, version]);
+        const loadResults = challengeId
+            ? getChallengeLeaderboard(challengeId)
+            : getQuizLeaderboard(quizId);
+        loadResults.then(setResults).catch(error => {
+            console.error("Error loading leaderboard:", error);
+            setResults([]);
+        });
+    }, [quizId, challengeId, version]);
 
     return (
         <div className="w-full max-w-sm mx-auto mt-8 bg-white dark:bg-white/5 rounded-xl p-4 shadow-inner">
             <h3 className="text-center font-bold mb-4 flex items-center justify-center gap-2">
-                <Trophy className="h-4 w-4 text-yellow-500" /> {language === 'vi' ? 'Bảng xếp hạng' : 'Leaderboard'}
+                <Trophy className="h-4 w-4 text-yellow-500" /> {challengeId
+                    ? (language === 'vi' ? 'Bảng xếp hạng thử thách' : 'Challenge leaderboard')
+                    : (language === 'vi' ? 'Bảng xếp hạng' : 'Leaderboard')}
             </h3>
             <div className="space-y-2">
                 {results.map((r, i) => (
@@ -395,6 +404,9 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
     // New state for starting the quiz
     const [isReadyToStart, setIsReadyToStart] = useState(false);
     const [leaderboardVersion, setLeaderboardVersion] = useState(0);
+    const [challengeContext, setChallengeContext] = useState<{ quizId: string; challengeId: string } | null>(null);
+    const [challengeUrl, setChallengeUrl] = useState("");
+    const [assignmentId, setAssignmentId] = useState<string | null>(null);
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [answerRevealMode, setAnswerRevealMode] = useState<AnswerRevealMode>("after-submit");
 
@@ -417,7 +429,8 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
     const [openGradingCfg, setOpenGradingCfg] = useState<any>(null);
 
     // Access Check
-    const hasAccess = !!user || !!guestName;
+    const hasAccess = !!user || (!!guestName && !assignmentId);
+    const activeChallengeId = challengeContext?.quizId === id ? challengeContext.challengeId : null;
 
     // Fetch Quiz
     useEffect(() => {
@@ -438,6 +451,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                         const queryParams = new URLSearchParams(window.location.search);
                         const mode = queryParams.get('mode');
                         const resultId = queryParams.get('resultId');
+                        setAssignmentId(queryParams.get('assignmentId'));
 
                         if (mode === 'review' && resultId) {
                             const result = await getQuizResultById(resultId);
@@ -474,6 +488,30 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
         }
         fetch();
     }, [id, user]);
+
+    useEffect(() => {
+        const requestedChallengeId = new URLSearchParams(window.location.search).get("challenge");
+        if (!requestedChallengeId) {
+            return;
+        }
+
+        let cancelled = false;
+        getQuizChallenge(requestedChallengeId).then(challenge => {
+            if (cancelled) return;
+            if (challenge?.quizId === id) {
+                setChallengeContext({ quizId: id, challengeId: challenge.id });
+            } else {
+                setChallengeContext(null);
+                toast.error(language === 'vi' ? 'Thử thách không tồn tại hoặc không dành cho bài này.' : 'This challenge is unavailable for this quiz.');
+            }
+        }).catch(error => {
+            if (cancelled) return;
+            console.error("Could not verify quiz challenge:", error);
+            setChallengeContext(null);
+            toast.error(language === 'vi' ? 'Không thể tải thử thách. Bạn vẫn có thể làm bài thông thường.' : 'Could not load this challenge. You can still take the quiz normally.');
+        });
+        return () => { cancelled = true; };
+    }, [id, language]);
 
 
     // Record view only once when quiz is loaded AND user is logged in
@@ -573,6 +611,34 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
         if (tempName.trim()) setGuestName(tempName);
     };
 
+    const handleCreateChallenge = async () => {
+        if (!user || !quiz?.id) {
+            toast.error(language === 'vi' ? 'Đăng nhập để tạo thử thách.' : 'Sign in to create a challenge.');
+            return;
+        }
+        try {
+            const newChallengeId = await createQuizChallenge(
+                quiz.id,
+                quiz.title,
+                user.uid,
+                user.displayName || user.email || 'Student'
+            );
+            const url = `${window.location.origin}/courses/${quiz.id}?challenge=${newChallengeId}`;
+            setChallengeContext({ quizId: quiz.id, challengeId: newChallengeId });
+            setChallengeUrl(url);
+            try {
+                await navigator.clipboard.writeText(url);
+                toast.success(language === 'vi' ? 'Đã tạo thử thách và sao chép liên kết!' : 'Challenge created and link copied!');
+            } catch (copyError) {
+                console.error('Could not copy challenge link:', copyError);
+                toast.success(language === 'vi' ? 'Đã tạo thử thách. Sao chép liên kết bên dưới để chia sẻ.' : 'Challenge created. Copy the link below to share.');
+            }
+        } catch (error) {
+            console.error('Error creating challenge:', error);
+            toast.error(language === 'vi' ? 'Không thể tạo thử thách. Vui lòng thử lại.' : 'Could not create challenge. Please try again.');
+        }
+    };
+
     const handleVerifyCode = async () => {
         if (!quiz?.id || !inputCode.trim()) return;
         setIsVerifying(true);
@@ -668,8 +734,29 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
             timeTakenMs: infoTime,
             wrongQuestions: wrongQuestions,
             subject: quiz.subject,
-            quizTitle: quiz.title
+            quizTitle: quiz.title,
+            ...(activeChallengeId ? { challengeId: activeChallengeId } : {})
         });
+
+        if (assignmentId && user) {
+            try {
+                await submitClassAssignment({
+                    assignmentId,
+                    quizId: id,
+                    userId: user.uid,
+                    userName: user.displayName || user.email || "Student",
+                    score: calculatedScore,
+                    totalQuestions: quiz.questions.length,
+                    timeTakenMs: infoTime
+                });
+                toast.success(language === 'vi' ? 'Đã ghi nhận kết quả nộp bài.' : 'Assignment submission recorded.');
+            } catch (error) {
+                console.error("Could not save assignment submission:", error);
+                toast.error(language === 'vi'
+                    ? 'Kết quả bài trắc nghiệm đã lưu nhưng chưa ghi nhận vào lớp. Hãy thử nộp lại trước hạn.'
+                    : 'Your quiz result was saved, but the class submission was not recorded. Retry before the deadline.');
+            }
+        }
 
         // Trigger leaderboard refresh
         setLeaderboardVersion(prev => prev + 1);
@@ -806,34 +893,6 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
     if (loading) return <div className="min-h-screen bg-[rgb(var(--background))] flex items-center justify-center">Loading...</div>;
     if (!quiz) return <div className="min-h-screen bg-[rgb(var(--background))] flex items-center justify-center">Quiz not found</div>;
 
-    // Require login
-    if (!user) {
-        return (
-            <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950 flex flex-col">
-                <Navbar />
-                <main className="flex-1 flex items-center justify-center p-4 md:p-6 pt-24 md:pt-32">
-                    <Card className="w-full max-w-md p-6 md:p-10 text-center space-y-8 shadow-2xl rounded-[2rem] md:rounded-[3rem] border-none bg-white/80 dark:bg-zinc-900/80 backdrop-blur-xl animate-scale-in">
-                        <div className="mx-auto w-24 h-24 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 rounded-[2rem] flex items-center justify-center mb-2 shadow-inner transform -rotate-6">
-                            <LogIn className="h-12 w-12" />
-                        </div>
-                        <div className="space-y-3">
-                            <h2 className="text-3xl font-black text-zinc-900 dark:text-zinc-50">Đăng nhập để tiếp tục</h2>
-                            <p className="text-zinc-500 font-medium">Bạn cần đăng nhập để xem nội dung bài tập và lưu lại kết quả của mình.</p>
-                        </div>
-                        <Button 
-                            onClick={() => login()} 
-                            size="lg"
-                            className="w-full h-14 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-lg font-bold shadow-xl shadow-indigo-500/20 gap-3"
-                        >
-                            <LogIn className="h-5 w-5" /> Đăng nhập ngay
-                        </Button>
-                        <p className="text-xs text-zinc-400">Bằng cách tiếp tục, bạn đồng ý với các điều khoản của Lustio Quiz.</p>
-                    </Card>
-                </main>
-            </div>
-        );
-    }
-
     if (!isAccessGranted) {
         return (
             <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
@@ -874,9 +933,9 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
     const renderStartGate = () => (
         <Card className="max-w-md mx-auto overflow-hidden text-center shadow-2xl border-indigo-500/20 animate-scale-in">
-            <div 
-                className="h-40 w-full bg-cover bg-center relative"
-                style={{ backgroundImage: `url('${quiz.imageUrl || `https://picsum.photos/seed/${quiz.id || encodeURIComponent(quiz.title)}/400/200`}')` }}
+            <div
+                className={`relative h-40 w-full bg-cover bg-center ${quiz.imageUrl ? "" : "bg-gradient-to-br from-sky-800 via-blue-700 to-cyan-600"}`}
+                style={quiz.imageUrl ? { backgroundImage: `url('${quiz.imageUrl}')` } : undefined}
             >
                 <div className="absolute inset-0 bg-gradient-to-t from-white dark:from-zinc-950 to-transparent" />
             </div>
@@ -906,6 +965,23 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                 >
                     {language === 'vi' ? 'Làm bài ngay!' : 'Start Now!'}
                 </Button>
+                <Button
+                    size="lg"
+                    variant="outline"
+                    className="w-full rounded-full py-5 font-semibold gap-2"
+                    onClick={handleCreateChallenge}
+                >
+                    <Trophy className="h-5 w-5" />
+                    {language === 'vi' ? 'Thách đấu bạn bè' : 'Challenge friends'}
+                </Button>
+                {challengeUrl && (
+                    <Input
+                        aria-label={language === 'vi' ? 'Liên kết thử thách' : 'Challenge link'}
+                        readOnly
+                        value={challengeUrl}
+                        onFocus={(event) => event.currentTarget.select()}
+                    />
+                )}
                 <Button
                     size="lg"
                     variant="outline"
@@ -949,28 +1025,36 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                 {!hasAccess ? (
                     <Card className="max-w-md mx-auto p-6 text-center space-y-6">
                         <div>
-                            <h2 className="text-xl font-semibold mb-2">Ready to start?</h2>
-                            <p className="text-sm text-[rgb(var(--muted-foreground))]">Please login or enter your name to continue.</p>
+                            <h2 className="text-xl font-semibold mb-2">
+                                {language === 'vi' ? 'Bắt đầu học ngay' : 'Ready to start?'}
+                            </h2>
+                            <p className="text-sm text-[rgb(var(--muted-foreground))]">
+                                {assignmentId
+                                    ? (language === 'vi' ? 'Đăng nhập để làm bài được giao và lưu kết quả vào lớp học.' : 'Sign in to complete this assignment and save it to your class.')
+                                    : (language === 'vi'
+                                        ? 'Đăng nhập để đồng bộ tiến độ, hoặc thử bài ngay với tư cách khách.'
+                                        : 'Sign in to sync your progress, or try this quiz as a guest.')}
+                            </p>
                         </div>
 
                         <div className="space-y-3">
                             <Button onClick={() => login()} className="w-full" variant="outline">
-                                Login with Google
+                                {language === 'vi' ? 'Đăng nhập với Google' : 'Continue with Google'}
                             </Button>
-                            <div className="relative">
+                            {!assignmentId && <div className="relative">
                                 <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-[rgb(var(--border))]" /></div>
-                                <div className="relative flex justify-center text-xs uppercase"><span className="bg-[rgb(var(--card))] px-2 text-[rgb(var(--muted-foreground))]">Or join as guest</span></div>
-                            </div>
-                            <div className="flex gap-2">
+                                <div className="relative flex justify-center text-xs uppercase"><span className="bg-[rgb(var(--card))] px-2 text-[rgb(var(--muted-foreground))]">{language === 'vi' ? 'Hoặc học thử' : 'Or try as a guest'}</span></div>
+                            </div>}
+                            {!assignmentId && <div className="flex gap-2">
                                 <Input
-                                    placeholder="Enter your name"
+                                    placeholder={language === 'vi' ? 'Tên hiển thị' : 'Enter your name'}
                                     value={tempName}
                                     onChange={(e) => setTempName(e.target.value)}
                                 />
                                 <Button onClick={handleJoinAsGuest} disabled={!tempName.trim()}>
-                                    Join
+                                    {language === 'vi' ? 'Bắt đầu' : 'Start'}
                                 </Button>
-                            </div>
+                            </div>}
                         </div>
                     </Card>
                 ) : !isReadyToStart ? (
@@ -1016,7 +1100,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                     <p className="text-[rgb(var(--muted-foreground))]">{language === 'vi' ? 'Thời gian' : 'Time'}: {formatTime(finalTimeMs, language)}</p>
                                     <ScorePath score={score} total={quiz.questions.length} language={language} />
 
-                                    <Leaderboard quizId={quiz.id!} language={language} version={leaderboardVersion} />
+                                    <Leaderboard quizId={quiz.id!} challengeId={activeChallengeId} language={language} version={leaderboardVersion} />
 
                                     <div className="flex flex-wrap justify-center gap-4 mt-4">
                                         <Button onClick={handleRestartFull} variant="outline" className="gap-2 rounded-full px-6">

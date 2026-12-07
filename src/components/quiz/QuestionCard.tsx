@@ -137,7 +137,7 @@ export function QuestionCard({ question, index, activeEditors = [], onUpdate, on
             variant="ghost"
             size="icon"
             onClick={() => removeOption(idx)}
-            disabled={(question.type === 'single' || question.type === 'mixed') && question.options.length <= 4}
+            disabled={(question.type === 'single' || question.type === 'mixed') && question.options.length <= 2}
             className="h-8 w-8 opacity-0 group-hover/opt:opacity-100 transition-opacity shrink-0 disabled:opacity-30"
           >
             <Trash2 className="h-4 w-4 text-zinc-400 hover:text-red-500" />
@@ -165,15 +165,12 @@ export function QuestionCard({ question, index, activeEditors = [], onUpdate, on
     };
 
     const addOption = () => {
-        if (question.type === 'single' || question.type === 'mixed') {
-            if (question.options.length >= 4) return;
-        }
         onUpdate(question.id, { options: [...question.options, ""] });
     };
 
     const removeOption = (optIndex: number) => {
         if (question.type === 'single' || question.type === 'mixed') {
-            if (question.options.length <= 4) return;
+            if (question.options.length <= 2) return;
         }
         const optionToRemove = question.options[optIndex];
         const newOptions = question.options.filter((_, i) => i !== optIndex);
@@ -269,7 +266,7 @@ export function QuestionCard({ question, index, activeEditors = [], onUpdate, on
                         onChange={(e) => {
                             const type = e.target.value as QuestionType;
                             if (type === 'single' || type === 'mixed') {
-                                const options = [...question.options].slice(0, 4);
+                                const options = [...question.options];
                                 while (options.length < 4) options.push("");
                                 onUpdate(question.id, { type, options, correctAnswer: [] });
                             } else {
@@ -382,7 +379,6 @@ export function QuestionCard({ question, index, activeEditors = [], onUpdate, on
                                 variant="outline"
                                 size="sm"
                                 onClick={addOption}
-                                disabled={(question.type === "single" || question.type === "mixed") && question.options.length >= 4}
                                 className="flex-1 border-dashed hover:border-[rgb(var(--primary))] hover:text-[rgb(var(--primary))]"
                             >
                                 <Plus className="mr-2 h-4 w-4" /> {t.builder.addOption}

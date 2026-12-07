@@ -19,7 +19,8 @@ import {
     resolveReportWithAnswer,
     getQuizViewers,
     QuestionReport,
-    QuizView
+    QuizView,
+    QuizResult
 } from "@/services/quizService";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
@@ -29,6 +30,18 @@ import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useRouter } from "next/navigation";
+
+const getUniquePeople = <T extends { userId?: string; userEmail?: string; userName: string }>(people: T[]) => {
+    const seen = new Set<string>();
+    return people.filter(person => {
+        const key = person.userId && person.userId !== "guest"
+            ? person.userId
+            : person.userEmail?.toLowerCase() || person.userName.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+};
 
 interface CourseDetailsModalProps {
     isOpen: boolean;
@@ -54,7 +67,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
     const [inviteLink, setInviteLink] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
     const [isVisibilityLoading, setIsVisibilityLoading] = useState(false);
-    const [results, setResults] = useState<any[]>([]);
+    const [results, setResults] = useState<QuizResult[]>([]);
     const [isAnalyticsLoading, setIsAnalyticsLoading] = useState(false);
     const [reports, setReports] = useState<QuestionReport[]>([]);
     const [isReportsLoading, setIsReportsLoading] = useState(false);
@@ -72,7 +85,10 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
             setCurrentQuiz(quiz);
             if (initialTab) setActiveTab(initialTab);
             if (activeTab === 'comments') loadComments();
-            if (activeTab === 'analytics') loadAnalytics();
+            if (activeTab === 'analytics') {
+                loadAnalytics();
+                loadViewers();
+            }
             if (activeTab === 'reports') loadReports();
             document.body.style.overflow = "hidden";
         } else {
@@ -347,6 +363,9 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
         return d.toLocaleDateString(language === 'vi' ? "vi-VN" : "en-US", { hour: '2-digit', minute: '2-digit' });
     };
 
+    const uniqueResults = getUniquePeople(results);
+    const uniqueViewers = getUniquePeople(viewers);
+
     return createPortal(
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
             <motion.div
@@ -365,8 +384,8 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
             >
                 {/* Header */}
                 <div 
-                    className="h-32 md:h-48 w-full bg-cover bg-center relative shrink-0"
-                    style={{ backgroundImage: `url('${currentQuiz.imageUrl || `https://picsum.photos/seed/${currentQuiz.id || encodeURIComponent(currentQuiz.title)}/800/400`}')` }}
+                    className={`relative h-32 w-full shrink-0 bg-cover bg-center md:h-48 ${currentQuiz.imageUrl ? "" : "bg-gradient-to-br from-sky-800 via-blue-700 to-cyan-600"}`}
+                    style={currentQuiz.imageUrl ? { backgroundImage: `url('${currentQuiz.imageUrl}')` } : undefined}
                 >
                     <div className="absolute inset-0 bg-gradient-to-t from-white dark:from-zinc-900 via-transparent to-black/30" />
                     <Button variant="ghost" size="icon" onClick={onClose} className="absolute top-4 right-4 rounded-full bg-black/20 hover:bg-black/40 text-white backdrop-blur-sm z-10">
@@ -827,11 +846,6 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                             >
                                 {isAnalyticsLoading ? (
                                     <div className="text-center py-20 text-zinc-400">{t.common.loading}</div>
-                                ) : results.length === 0 ? (
-                                    <div className="text-center py-20 border-2 border-dashed border-zinc-100 dark:border-zinc-800 rounded-3xl text-zinc-400">
-                                        <BarChart3 className="h-12 w-12 mx-auto mb-4 opacity-20" />
-                                        <p>{t.analytics.noData}</p>
-                                    </div>
                                 ) : (
                                     <>
                                         {/* Stats Cards */}
@@ -839,15 +853,14 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                             <div className="p-4 bg-sky-50 dark:bg-sky-950/20 rounded-2xl border border-sky-100 dark:border-sky-900/30">
                                                 <div className="flex items-center gap-2 text-sky-600 dark:text-sky-400 mb-2">
                                                     <Users2 className="h-4 w-4" />
-                                                    <span className="text-xs font-bold uppercase">{t.analytics.visitors}</span>
+                                                    <span className="text-xs font-bold uppercase">{language === 'vi' ? 'Người làm bài' : 'Participants'}</span>
                                                 </div>
-                                                <div className="text-2xl font-black">{results.length}</div>
+                                                <div className="text-2xl font-black">{uniqueResults.length}</div>
                                             </div>
                                             <div 
                                                 className="p-4 bg-blue-50 dark:bg-blue-950/20 rounded-2xl border border-blue-100 dark:border-blue-900/30 cursor-pointer hover:bg-blue-100 dark:hover:bg-blue-900/40 transition-colors group"
                                                 onClick={() => {
                                                     setShowViewersList(!showViewersList);
-                                                    if (!showViewersList) loadViewers();
                                                 }}
                                             >
                                                 <div className="flex items-center justify-between mb-2">
@@ -857,7 +870,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                     </div>
                                                     <ExternalLink className="h-3 w-3 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                                                 </div>
-                                                <div className="text-2xl font-black">{currentQuiz?.views || 0}</div>
+                                                <div className="text-2xl font-black">{isViewersLoading ? '…' : uniqueViewers.length}</div>
                                             </div>
                                             <div className="p-4 bg-emerald-50 dark:bg-emerald-950/20 rounded-2xl border border-emerald-100 dark:border-emerald-900/30">
                                                 <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 mb-2">
@@ -865,7 +878,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                     <span className="text-xs font-bold uppercase">{t.analytics.averageScore}</span>
                                                 </div>
                                                 <div className="text-2xl font-black">
-                                                    {results.length > 0 ? (Math.round(results.reduce((acc, r) => acc + (r.score / r.totalQuestions) * 10, 0) / results.length * 10) / 10) : 0}/10
+                                                    {uniqueResults.length > 0 ? (Math.round(uniqueResults.reduce((acc, r) => acc + (r.score / r.totalQuestions) * 10, 0) / uniqueResults.length * 10) / 10) : 0}/10
                                                 </div>
                                             </div>
                                             <div className="p-4 bg-amber-50 dark:bg-amber-950/20 rounded-2xl border border-amber-100 dark:border-amber-900/30 col-span-2 md:col-span-1">
@@ -874,7 +887,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                     <span className="text-xs font-bold uppercase">{t.analytics.highestScore}</span>
                                                 </div>
                                                 <div className="text-2xl font-black">
-                                                    {results.length > 0 ? (Math.max(...results.map(r => Math.round((r.score / r.totalQuestions) * 100) / 10))) : 0}/10
+                                                    {uniqueResults.length > 0 ? (Math.max(...uniqueResults.map(r => Math.round((r.score / r.totalQuestions) * 100) / 10))) : 0}/10
                                                 </div>
                                             </div>
                                         </div>
@@ -896,9 +909,13 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                 </div>
                                                 <div className="bg-blue-50/50 dark:bg-blue-900/10 rounded-2xl border border-blue-100 dark:border-blue-900/30 overflow-hidden">
                                                     {isViewersLoading ? (
-                                                        <div className="p-10 text-center text-zinc-400 text-xs italic">Đang tải...</div>
-                                                    ) : viewers.length === 0 ? (
-                                                        <div className="p-10 text-center text-zinc-400 text-xs italic">Chưa có ai xem bài này</div>
+                                                        <div className="p-10 text-center text-zinc-400 text-xs italic">
+                                                            {language === 'vi' ? 'Đang tải...' : 'Loading...'}
+                                                        </div>
+                                                    ) : uniqueViewers.length === 0 ? (
+                                                        <div className="p-10 text-center text-zinc-400 text-xs italic">
+                                                            {language === 'vi' ? 'Chưa có ai xem bài này' : 'No one has viewed this quiz yet'}
+                                                        </div>
                                                     ) : (
                                                         <table className="w-full text-sm text-left">
                                                             <thead className="bg-blue-100/50 dark:bg-blue-900/30 text-blue-600 font-bold">
@@ -909,7 +926,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                                 </tr>
                                                             </thead>
                                                             <tbody className="divide-y divide-blue-100 dark:divide-blue-900/30">
-                                                                {viewers.map((v, i) => (
+                                                                {uniqueViewers.map((v, i) => (
                                                                     <tr key={v.id} className="hover:bg-blue-50/50 dark:hover:bg-blue-900/20 transition-colors">
                                                                         <td className="px-4 py-3 text-zinc-400 font-mono text-xs">{i + 1}</td>
                                                                         <td className="px-4 py-3">
@@ -951,7 +968,11 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                         </tr>
                                                     </thead>
                                                     <tbody className="divide-y dark:divide-zinc-800">
-                                                        {[...results]
+                                                        {uniqueResults.length === 0 ? (
+                                                            <tr>
+                                                                <td colSpan={4} className="px-4 py-8 text-center text-zinc-400">{t.analytics.noData}</td>
+                                                            </tr>
+                                                        ) : [...uniqueResults]
                                                             .sort((a, b) => (b.score / b.totalQuestions) - (a.score / a.totalQuestions))
                                                             .map((result, index) => (
                                                                 <tr key={result.id} className="hover:bg-zinc-50 dark:hover:bg-zinc-800/30 transition-colors">

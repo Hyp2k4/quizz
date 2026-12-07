@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
-import { Zap, LogIn, LogOut, User as UserIcon, Menu, X, PlusCircle, LayoutDashboard, Settings, BookOpen, Shield, Sun, Moon } from "lucide-react";
+import { Zap, LogIn, LogOut, User as UserIcon, Menu, X, PlusCircle, LayoutDashboard, BookOpen, Shield, Sun, Moon } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter, usePathname } from "next/navigation";
@@ -10,11 +10,11 @@ import { toast } from "sonner";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { NotificationInbox } from "@/components/quiz/NotificationInbox";
-import { ChevronDown, History, ShoppingBag, Coins } from "lucide-react";
+import { ChevronDown, History } from "lucide-react";
 
 export function Navbar() {
     const { t, language, setLanguage } = useLanguage();
-    const { user, userData, login, logout, isAdmin } = useAuth();
+    const { user, login, logout, isAdmin } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -59,9 +59,14 @@ export function Navbar() {
 
     const navLinks = [
         { name: t.navbar.allCourses, href: "/courses", icon: LayoutDashboard },
-        { name: t.navbar.features, href: "/", icon: Zap },
-        { name: t.navbar.community, href: "/", icon: UserIcon },
+        { name: t.navbar.features, href: "/#features", icon: Zap },
+        { name: t.navbar.community, href: "/community", icon: UserIcon },
     ];
+
+    const isLinkActive = (href: string) => {
+        if (href === "/#features") return pathname === "/";
+        return pathname === href || pathname.startsWith(`${href}/`);
+    };
 
     if (isAdmin) {
         navLinks.push({ name: t.admin.title, href: "/admin/dashboard", icon: Shield });
@@ -69,41 +74,48 @@ export function Navbar() {
 
     return (
         <>
-            <nav className="fixed top-0 left-0 right-0 z-[60] px-3 md:px-6 py-4">
-                <div className="glass mx-auto flex h-16 max-w-7xl items-center justify-between rounded-2xl px-4 md:px-6 shadow-sm border border-white/20">
+            <nav aria-label={language === "vi" ? "Điều hướng chính" : "Main navigation"} className="fixed left-0 right-0 top-0 z-[60] px-3 py-3 md:px-6">
+                <div className="glass mx-auto flex h-16 max-w-7xl items-center justify-between rounded-full px-3 shadow-[0_8px_28px_rgba(20,54,86,0.1)] md:px-5">
                     <Link href="/" className="flex items-center gap-2 md:gap-3 shrink-0">
-                        <img
-                            src="/logo.png"
-                            alt="Lustio Quiz Logo"
-                            className="h-8 w-8 md:h-10 md:w-10 object-contain hover:scale-110 transition-transform duration-300"
-                        />
-                        <span className="text-xl md:text-2xl font-black bg-clip-text text-transparent bg-gradient-to-r from-sky-600 via-purple-600 to-sky-600 animate-gradient-x hidden sm:block">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--secondary))] p-1">
+                            <img src="/logo.png" alt="" className="h-full w-full object-contain" />
+                        </span>
+                        <span className="hidden text-lg font-extrabold tracking-tight text-[rgb(var(--foreground))] sm:block md:text-xl">
                             Lustio Quiz
                         </span>
                     </Link>
 
                     {/* Desktop Navigation */}
-                    <div className="hidden md:flex items-center gap-8 text-sm font-medium text-[rgb(var(--muted-foreground))]">
+                    <div className="hidden items-center gap-1 rounded-full bg-[rgb(var(--secondary))]/70 p-1 lg:flex">
                         {navLinks.map((link) => (
-                            <Link key={link.name} href={link.href} className="hover:text-[rgb(var(--foreground))] transition-colors">
+                            <Link
+                                key={link.name}
+                                href={link.href}
+                                aria-current={isLinkActive(link.href) ? "page" : undefined}
+                                className={`rounded-full px-3 py-2 text-sm font-semibold transition-colors ${
+                                    isLinkActive(link.href)
+                                        ? "bg-white text-sky-800 shadow-sm dark:bg-slate-800 dark:text-sky-200"
+                                        : "text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]"
+                                }`}
+                            >
                                 {link.name}
                             </Link>
                         ))}
                     </div>
 
-                    <div className="flex items-center gap-2 md:gap-4">
+                    <div className="flex items-center gap-1.5 md:gap-2">
                         {/* Desktop Actions */}
-                        <div className="hidden md:flex items-center gap-4">
-                            <div className="flex items-center bg-[rgb(var(--secondary))] rounded-full p-1">
+                        <div className="hidden items-center gap-2 lg:flex">
+                            <div className="flex items-center rounded-full border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-1">
                                 <button
                                     onClick={() => setLanguage('vi')}
-                                    className={`px-3 py-1 text-xs font-medium rounded-full transition-all ${language === 'vi' ? 'bg-white shadow-sm text-black' : 'text-gray-500 hover:text-gray-900'}`}
+                                    className={`rounded-full px-2.5 py-1.5 text-xs font-bold transition-all ${language === 'vi' ? 'bg-sky-100 text-sky-900 dark:bg-sky-900 dark:text-sky-100' : 'text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]'}`}
                                 >
                                     VN
                                 </button>
                                 <button
                                     onClick={() => setLanguage('en')}
-                                    className={`px-3 py-1 text-xs font-medium rounded-full transition-all ${language === 'en' ? 'bg-white shadow-sm text-black' : 'text-gray-500 hover:text-gray-900'}`}
+                                    className={`rounded-full px-2.5 py-1.5 text-xs font-bold transition-all ${language === 'en' ? 'bg-sky-100 text-sky-900 dark:bg-sky-900 dark:text-sky-100' : 'text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]'}`}
                                 >
                                     EN
                                 </button>
@@ -114,8 +126,8 @@ export function Navbar() {
                                 variant="ghost"
                                 size="icon"
                                 onClick={toggleTheme}
-                                className="h-10 w-10 text-zinc-500 hover:text-sky-500 hover:bg-sky-50 dark:hover:bg-zinc-800 rounded-full transition-colors relative flex items-center justify-center shrink-0"
-                                aria-label="Toggle Night Mode"
+                                className="h-9 w-9 rounded-full border border-[rgb(var(--border))] bg-[rgb(var(--card))] text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--primary))]"
+                                aria-label={language === 'vi' ? 'Đổi giao diện sáng/tối' : 'Toggle light and dark mode'}
                             >
                                 <AnimatePresence mode="wait" initial={false}>
                                     {theme === 'dark' ? (
@@ -142,16 +154,10 @@ export function Navbar() {
                                 </AnimatePresence>
                             </Button>
 
-                            {user && (
-                                <Link href="/my-courses">
-                                    <Button variant="ghost" size="sm" className="rounded-full">
-                                        {t.navbar.myCourses}
-                                    </Button>
-                                </Link>
-                            )}
-
-                            <Button size="sm" onClick={handleCreateClick} className="rounded-full px-6">
-                                {t.navbar.createQuiz}
+                            <Button size="sm" onClick={handleCreateClick} className="h-10 gap-2 rounded-full px-4">
+                                <PlusCircle className="h-4 w-4" />
+                                <span className="hidden lg:inline">{t.navbar.createQuiz}</span>
+                                <span className="lg:hidden">{language === 'vi' ? 'Tạo quiz' : 'Create'}</span>
                             </Button>
 
 
@@ -161,7 +167,7 @@ export function Navbar() {
                         {/* User Auth Desktop & Mobile Trigger */}
                         <div className="flex items-center gap-2">
                             {user ? (
-                                <div className="hidden md:flex items-center gap-2 pl-2 border-l border-[rgb(var(--border))] relative">
+                                <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-[rgb(var(--border))] relative">
                                     <button 
                                         onClick={() => setIsProfileOpen(!isProfileOpen)}
                                         className="flex items-center gap-2 p-1 pr-2 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
@@ -184,7 +190,7 @@ export function Navbar() {
                                                     initial={{ opacity: 0, y: 10, scale: 0.95 }}
                                                     animate={{ opacity: 1, y: 0, scale: 1 }}
                                                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                                                    className="absolute right-0 top-full mt-2 w-64 bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl border dark:border-zinc-800 p-2 z-20"
+                                                    className="absolute right-0 top-full z-20 mt-2 w-64 rounded-2xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-2 shadow-xl"
                                                 >
                                                     <div className="p-3 border-b dark:border-zinc-800 mb-2">
                                                         <p className="font-bold text-sm truncate">{user.displayName || "User"}</p>
@@ -195,6 +201,20 @@ export function Navbar() {
                                                         <button className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 transition-colors text-sm font-bold">
                                                             <History className="h-4 w-4" />
                                                             {language === 'vi' ? 'Câu hỏi đã sai' : 'Wrong Questions'}
+                                                        </button>
+                                                    </Link>
+
+                                                    <Link href="/dashboard" onClick={() => setIsProfileOpen(false)}>
+                                                        <button className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-sm font-medium">
+                                                            <LayoutDashboard className="h-4 w-4" />
+                                                            {language === 'vi' ? 'Tiến độ học tập' : 'Learning progress'}
+                                                        </button>
+                                                    </Link>
+
+                                                    <Link href="/classroom" onClick={() => setIsProfileOpen(false)}>
+                                                        <button className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-sm font-medium">
+                                                            <BookOpen className="h-4 w-4" />
+                                                            {language === 'vi' ? 'Lớp học' : 'Classroom'}
                                                         </button>
                                                     </Link>
 
@@ -219,7 +239,7 @@ export function Navbar() {
                                     </AnimatePresence>
                                 </div>
                             ) : (
-                                <Button variant="ghost" size="sm" onClick={() => login()} className="hidden md:flex gap-2">
+                                <Button variant="ghost" size="sm" onClick={() => login()} className="hidden lg:flex gap-2">
                                     <LogIn className="h-4 w-4" />
                                     {t.navbar.login}
                                 </Button>
@@ -228,14 +248,18 @@ export function Navbar() {
                             {/* Mobile Toggle */}
                             <button
                                 onClick={() => setIsMenuOpen(!isMenuOpen)}
-                                className="flex md:hidden h-10 w-10 items-center justify-center rounded-xl bg-sky-600 text-white shadow-lg active:scale-95 transition-transform"
+                                aria-label={isMenuOpen
+                                    ? (language === "vi" ? "Đóng menu" : "Close menu")
+                                    : (language === "vi" ? "Mở menu" : "Open menu")}
+                                aria-expanded={isMenuOpen}
+                                className="flex h-10 w-10 items-center justify-center rounded-full border border-[rgb(var(--border))] bg-[rgb(var(--card))] text-[rgb(var(--foreground))] shadow-sm transition-colors hover:bg-[rgb(var(--secondary))] lg:hidden"
                             >
                                 {isMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
                             </button>
 
                             {/* Notification for mobile only when logged in */}
                             {user && (
-                                <div className="md:hidden">
+                                <div className="lg:hidden">
                                     <NotificationInbox />
                                 </div>
                             )}
@@ -253,17 +277,17 @@ export function Navbar() {
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
                             onClick={() => setIsMenuOpen(false)}
-                            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[70] md:hidden"
+                            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[70] lg:hidden"
                         />
                         <motion.div
                             initial={{ x: "100%" }}
                             animate={{ x: 0 }}
                             exit={{ x: "100%" }}
                             transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                            className="fixed top-0 right-0 bottom-0 w-[280px] bg-white dark:bg-zinc-900 z-[80] md:hidden shadow-2xl flex flex-col"
+                            className="fixed bottom-0 right-0 top-0 z-[80] flex w-[320px] max-w-[88vw] flex-col border-l border-[rgb(var(--border))] bg-[rgb(var(--card))] shadow-2xl lg:hidden"
                         >
                             <div className="p-6 flex items-center justify-between border-b dark:border-zinc-800">
-                                <span className="font-bold text-lg">Menu</span>
+                                <span className="font-bold text-lg">{language === 'vi' ? 'Điều hướng' : 'Navigation'}</span>
                                 <Button variant="ghost" size="icon" onClick={() => setIsMenuOpen(false)}>
                                     <X className="h-5 w-5" />
                                 </Button>
@@ -273,8 +297,17 @@ export function Navbar() {
                                 {/* Navigation Links */}
                                 <div className="space-y-1">
                                     {navLinks.map((link) => (
-                                        <Link key={link.name} href={link.href} className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors font-medium">
-                                            <link.icon className="h-5 w-5 text-sky-500" />
+                                        <Link
+                                            key={link.name}
+                                            href={link.href}
+                                            aria-current={isLinkActive(link.href) ? "page" : undefined}
+                                            className={`flex items-center gap-3 rounded-xl p-3 transition-colors ${
+                                                isLinkActive(link.href)
+                                                    ? "bg-sky-100 font-bold text-sky-800 dark:bg-sky-900/50 dark:text-sky-200"
+                                                    : "font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                                            }`}
+                                        >
+                                            <link.icon className={`h-5 w-5 ${isLinkActive(link.href) ? "" : "text-sky-500"}`} />
                                             {link.name}
                                         </Link>
                                     ))}
@@ -287,6 +320,14 @@ export function Navbar() {
                                             <Link href="/my-courses" className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors font-medium">
                                                 <BookOpen className="h-5 w-5" />
                                                 {t.navbar.myCourses}
+                                            </Link>
+                                            <Link href="/dashboard" className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors font-medium">
+                                                <LayoutDashboard className="h-5 w-5" />
+                                                {language === 'vi' ? 'Tiến độ học tập' : 'Learning progress'}
+                                            </Link>
+                                            <Link href="/classroom" className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors font-medium">
+                                                <BookOpen className="h-5 w-5" />
+                                                {language === 'vi' ? 'Lớp học' : 'Classroom'}
                                             </Link>
                                         </>
                                     )}

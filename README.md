@@ -1,5 +1,23 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Import PDF worksheets
+
+The quiz builder can send a PDF to Gemini to classify multiple-choice and open-ended questions, extract options and answers, and preserve relevant illustrations. Add `GEMINI_API_KEY` to `.env.local` on the server. Illustration crops are uploaded to Firebase Storage under `quiz_imports/{userId}/`, so the Storage rules must allow authenticated users to write JPEG files only to their own folder.
+
+The importer accepts PDFs up to 14 MB and 30 pages. It sends the PDF to Google's Gemini API and stores detected illustration crops in Firebase Storage; review generated questions and answers before saving because OCR/AI extraction can make mistakes.
+
+Add this match block inside the existing Firebase Storage rules (do not replace unrelated rules):
+
+```text
+match /quiz_imports/{userId}/{imageId} {
+  allow read: if request.auth != null;
+  allow write: if request.auth != null
+    && request.auth.uid == userId
+    && request.resource.size < 10 * 1024 * 1024
+    && request.resource.contentType == 'image/jpeg';
+}
+```
+
 ## Getting Started
 
 First, run the development server:

@@ -30,12 +30,16 @@ export default function DashboardPage() {
                 const data = await getUserQuizResults(user.uid);
                 
                 // Fetch quiz details for each result to get titles
-                const resultsWithQuizzes = await Promise.all(
-                    data.map(async (result) => {
-                        const quiz = await getQuizById(result.quizId);
-                        return { ...result, quiz: quiz || undefined };
-                    })
-                );
+                const quizIds = Array.from(new Set(data.map(result => result.quizId)));
+                const quizzes = await Promise.all(quizIds.map(async quizId => ({
+                    id: quizId,
+                    quiz: await getQuizById(quizId)
+                })));
+                const quizzesById = new Map(quizzes.map(item => [item.id, item.quiz]));
+                const resultsWithQuizzes = data.map(result => ({
+                    ...result,
+                    quiz: quizzesById.get(result.quizId) || undefined
+                }));
                 
                 setResults(resultsWithQuizzes);
             } catch (error) {
@@ -48,9 +52,11 @@ export default function DashboardPage() {
         if (user) fetchResults();
     }, [user, authLoading, router]);
 
-    const formatDate = (date: any) => {
+    const formatDate = (date: unknown) => {
         if (!date) return "";
-        const d = date.toDate ? date.toDate() : new Date(date);
+        const d = typeof date === "object" && date !== null && "toDate" in date && typeof date.toDate === "function"
+            ? date.toDate()
+            : new Date(String(date));
         return d.toLocaleDateString(language === 'vi' ? "vi-VN" : "en-US", { 
             year: 'numeric', 
             month: 'short', 
@@ -59,6 +65,23 @@ export default function DashboardPage() {
             minute: '2-digit' 
         });
     };
+
+    const totalCorrect = results.reduce((sum, result) => sum + result.score, 0);
+    const totalQuestions = results.reduce((sum, result) => sum + result.totalQuestions, 0);
+    const averageScore = totalQuestions ? Math.round((totalCorrect / totalQuestions) * 100) : 0;
+    const uniqueQuizCount = new Set(results.map(result => result.quizId)).size;
+    const subjectTotals = results.reduce<Record<string, { correct: number; total: number }>>((totals, result) => {
+        if (result.subject && result.totalQuestions > 0) {
+            const current = totals[result.subject] || { correct: 0, total: 0 };
+            current.correct += result.score;
+            current.total += result.totalQuestions;
+            totals[result.subject] = current;
+        }
+        return totals;
+    }, {});
+    const weakestSubject = Object.entries(subjectTotals)
+        .filter(([, value]) => value.total > 0)
+        .sort((a, b) => a[1].correct / a[1].total - b[1].correct / b[1].total)[0]?.[0];
 
     if (authLoading) return <div className="min-h-screen pt-32 text-center">{t.common.loading}</div>;
 
@@ -78,11 +101,56 @@ export default function DashboardPage() {
                             <Trophy className="h-6 w-6" />
                         </div>
                         <div>
-                            <div className="text-xs font-bold uppercase text-sky-600 dark:text-sky-400">{language === 'vi' ? 'Tổng bài đã làm' : 'Total Quizzes'}</div>
-                            <div className="text-2xl font-black">{results.length}</div>
+                            <div className="text-xs font-bold uppercase text-sky-600 dark:text-sky-400">{language === 'vi' ? 'Bài đã luyện' : 'Quizzes practiced'}</div>
+                            <div className="text-2xl font-black">{uniqueQuizCount}</div>
                         </div>
                     </div>
                 </div>
+
+                <section className="mb-10 grid gap-4 md:grid-cols-3">
+                    <Card className="border-[rgb(var(--border))]">
+                        <CardContent className="p-5">
+                            <p className="text-sm text-[rgb(var(--muted-foreground))]">{language === 'vi' ? 'Lượt luyện tập' : 'Practice attempts'}</p>
+                            <p className="mt-1 text-3xl font-black">{results.length}</p>
+                        </CardContent>
+                    </Card>
+                    <Card className="border-[rgb(var(--border))]">
+                        <CardContent className="p-5">
+                            <p className="text-sm text-[rgb(var(--muted-foreground))]">{language === 'vi' ? 'Điểm trung bình' : 'Average score'}</p>
+                            <p className="mt-1 text-3xl font-black">{averageScore}%</p>
+                        </CardContent>
+                    </Card>
+                    <Card className="border-[rgb(var(--border))]">
+                        <CardContent className="p-5">
+                            <p className="text-sm text-[rgb(var(--muted-foreground))]">{language === 'vi' ? 'Nên ôn tiếp' : 'Suggested focus'}</p>
+                            <p className="mt-1 truncate text-xl font-bold">{weakestSubject || (language === 'vi' ? 'Chưa đủ dữ liệu' : 'Not enough data')}</p>
+                        </CardContent>
+                    </Card>
+                </section>
+
+                <section className="mb-10 flex flex-col gap-4 rounded-3xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-5 md:flex-row md:items-center md:justify-between md:p-7">
+                    <div>
+                        <h2 className="text-xl font-bold">{language === 'vi' ? 'Bước học tiếp theo' : 'Your next step'}</h2>
+                        <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
+                            {weakestSubject
+                                ? (language === 'vi' ? `Luyện thêm môn ${weakestSubject} để củng cố phần còn yếu.` : `Practice ${weakestSubject} to strengthen your weak areas.`)
+                                : (language === 'vi' ? 'Khám phá bài học hoặc xem lại câu trả lời chưa đúng.' : 'Discover a quiz or review your incorrect answers.')}
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap gap-3">
+                        {weakestSubject && (
+                            <Link href={`/courses?subject=${encodeURIComponent(weakestSubject)}`}>
+                                <Button>{language === 'vi' ? 'Luyện môn cần cải thiện' : 'Practice this subject'}</Button>
+                            </Link>
+                        )}
+                        <Link href="/review">
+                            <Button variant="outline">{language === 'vi' ? 'Ôn câu sai' : 'Review mistakes'}</Button>
+                        </Link>
+                        <Link href="/classroom">
+                            <Button variant="outline">{language === 'vi' ? 'Lớp học' : 'Classroom'}</Button>
+                        </Link>
+                    </div>
+                </section>
 
                 {loading ? (
                     <div className="space-y-4">

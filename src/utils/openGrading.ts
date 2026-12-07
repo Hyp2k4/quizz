@@ -66,7 +66,13 @@ function removeDiacriticsVi(input: string) {
 
 function normalizeText(input: string, cfg: OpenGradingConfig) {
   let s = stripHtml(input);
-  s = s.replace(/&nbsp;/g, " ");
+  s = s
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'");
   if (cfg.ignoreDiacritics) s = removeDiacriticsVi(s);
   s = s.toLowerCase();
   // Replace punctuation with space

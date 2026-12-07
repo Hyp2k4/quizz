@@ -2,9 +2,10 @@ import { initializeApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { getStorage } from "firebase/storage";
+import { firebaseApiKey } from "@/lib/firebaseConfig";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyClMieBCg9yeqEx2moK2y45ZbchkKKXfG4",
+  apiKey: firebaseApiKey,
   authDomain: "chat-app-c09ee.firebaseapp.com",
   projectId: "chat-app-c09ee",
   storageBucket: "chat-app-c09ee.firebasestorage.app",

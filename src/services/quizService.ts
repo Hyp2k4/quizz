@@ -30,6 +30,16 @@ export interface QuizResult {
   wrongQuestions?: Question[];
   subject?: string;
   quizTitle?: string;
+  challengeId?: string;
+}
+
+export interface QuizChallenge {
+    id: string;
+    quizId: string;
+    quizTitle: string;
+    creatorId: string;
+    creatorName: string;
+    createdAt: any;
 }
 
 export interface QuizData {
@@ -130,49 +140,10 @@ export interface QuizInvitation {
 
 export const saveQuizResult = async (result: Omit<QuizResult, "id" | "createdAt">) => {
     try {
-        const isGuest = !result.userId || result.userId === "guest";
-        let q;
-        if (isGuest) {
-            q = query(
-                collection(db, "quiz_results"),
-                where("quizId", "==", result.quizId),
-                where("userName", "==", result.userName),
-                where("userId", "==", "guest")
-            );
-        } else {
-            q = query(
-                collection(db, "quiz_results"),
-                where("quizId", "==", result.quizId),
-                where("userId", "==", result.userId)
-            );
-        }
-        
-        const snapshot = await getDocs(q);
-        
-        if (!snapshot.empty) {
-            // Document already exists, compare scores
-            const existingDoc = snapshot.docs[0];
-            const existingData = existingDoc.data() as QuizResult;
-            
-            const isBetterScore = result.score > existingData.score;
-            const isEqualScoreBetterTime = result.score === existingData.score && result.timeTakenMs < existingData.timeTakenMs;
-            
-            if (isBetterScore || isEqualScoreBetterTime) {
-                const docRef = doc(db, "quiz_results", existingDoc.id);
-                await updateDoc(docRef, {
-                    score: result.score,
-                    timeTakenMs: result.timeTakenMs,
-                    wrongQuestions: result.wrongQuestions || [],
-                    createdAt: serverTimestamp()
-                });
-            }
-        } else {
-            // No existing document, add new record
-            await addDoc(collection(db, "quiz_results"), {
-                ...result,
-                createdAt: serverTimestamp()
-            });
-        }
+        await addDoc(collection(db, "quiz_results"), {
+            ...result,
+            createdAt: serverTimestamp()
+        });
     } catch (error) {
         console.error("Error saving result:", error);
         throw error;
@@ -209,6 +180,52 @@ export const getQuizLeaderboard = async (quizId: string): Promise<QuizResult[]> 
         console.error("Error fetching leaderboard. Make sure indexes are created.", error);
         return [];
     }
+};
+
+export const createQuizChallenge = async (
+    quizId: string,
+    quizTitle: string,
+    creatorId: string,
+    creatorName: string
+): Promise<string> => {
+    const challengeRef = doc(collection(db, "quiz_challenges"));
+    await setDoc(challengeRef, {
+        quizId,
+        quizTitle,
+        creatorId,
+        creatorName,
+        createdAt: serverTimestamp()
+    });
+    return challengeRef.id;
+};
+
+export const getQuizChallenge = async (challengeId: string): Promise<QuizChallenge | null> => {
+    const snapshot = await getDoc(doc(db, "quiz_challenges", challengeId));
+    return snapshot.exists()
+        ? { id: snapshot.id, ...snapshot.data() } as QuizChallenge
+        : null;
+};
+
+export const getChallengeLeaderboard = async (challengeId: string): Promise<QuizResult[]> => {
+    const q = query(collection(db, "quiz_results"), where("challengeId", "==", challengeId));
+    const snapshot = await getDocs(q);
+    const allResults = snapshot.docs
+        .map(d => ({ id: d.id, ...d.data() } as QuizResult))
+        .sort((a, b) => b.score - a.score || a.timeTakenMs - b.timeTakenMs);
+
+    const uniqueResults: QuizResult[] = [];
+    const seenUsers = new Set<string>();
+    for (const result of allResults) {
+        const userKey = result.userId && result.userId !== "guest"
+            ? result.userId
+            : `guest-${result.userName}`;
+        if (!seenUsers.has(userKey)) {
+            seenUsers.add(userKey);
+            uniqueResults.push(result);
+        }
+        if (uniqueResults.length === 10) break;
+    }
+    return uniqueResults;
 };
 
 export const getQuizResults = async (quizId: string): Promise<QuizResult[]> => {
@@ -333,8 +350,7 @@ export const getQuizViewers = async (quizId: string) => {
     const q = query(
         collection(db, "quiz_views"),
         where("quizId", "==", quizId),
-        orderBy("viewedAt", "desc"),
-        limit(50)
+        orderBy("viewedAt", "desc")
     );
     const snap = await getDocs(q);
     return snap.docs.map(doc => ({ id: doc.id, ...doc.data() })) as QuizView[];

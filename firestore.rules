@@ -1,6 +1,29 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function classroomPath(classroomId) {
+      return /databases/$(database)/documents/classrooms/$(classroomId);
+    }
+
+    function isClassOwner(classroomId) {
+      return signedIn()
+        && exists(classroomPath(classroomId))
+        && get(classroomPath(classroomId)).data.ownerId == request.auth.uid;
+    }
+
+    function isClassMember(classroomId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/classroom_memberships/$(classroomId + "_" + request.auth.uid));
+    }
+
+    function assignmentPath(assignmentId) {
+      return /databases/$(database)/documents/class_assignments/$(assignmentId);
+    }
     
     // Quizzes collection
     match /quizzes/{quizId} {
@@ -31,8 +54,93 @@ service cloud.firestore {
     // Results - allow public read for leaderboards, create for everyone
     match /quiz_results/{resultId} {
       allow read: if true;
-      allow create: if true;
+      allow create: if !('challengeId' in request.resource.data.keys())
+        || (
+          exists(/databases/$(database)/documents/quiz_challenges/$(request.resource.data.challengeId))
+          && get(/databases/$(database)/documents/quiz_challenges/$(request.resource.data.challengeId)).data.quizId == request.resource.data.quizId
+        );
       allow update, delete: if false;
+    }
+
+    match /quiz_challenges/{challengeId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.creatorId == request.auth.uid
+        && request.resource.data.quizId is string
+        && request.resource.data.quizTitle is string;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.creatorId == request.auth.uid;
+    }
+
+    match /classrooms/{classroomId} {
+      allow read: if (signedIn() && resource.data.ownerId == request.auth.uid) || isClassMember(classroomId);
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.joinCode is string;
+      allow update, delete: if signedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /classroom_invites/{joinCode} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.classroomId is string
+        && getAfter(classroomPath(request.resource.data.classroomId)).data.ownerId == request.auth.uid
+        && getAfter(classroomPath(request.resource.data.classroomId)).data.joinCode == joinCode;
+      allow update, delete: if isClassOwner(resource.data.classroomId);
+    }
+
+    match /classroom_memberships/{membershipId} {
+      allow read: if isClassOwner(resource.data.classId) || isClassMember(resource.data.classId);
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && membershipId == request.resource.data.classId + "_" + request.auth.uid
+        && request.resource.data.joinCode is string
+        && exists(/databases/$(database)/documents/classroom_invites/$(request.resource.data.joinCode))
+        && get(/databases/$(database)/documents/classroom_invites/$(request.resource.data.joinCode)).data.classroomId == request.resource.data.classId
+        && get(classroomPath(request.resource.data.classId)).data.joinCode == request.resource.data.joinCode;
+      allow update: if false;
+      allow delete: if signedIn()
+        && (resource.data.userId == request.auth.uid || isClassOwner(resource.data.classId));
+    }
+
+    match /class_assignments/{assignmentId} {
+      allow read: if isClassOwner(resource.data.classId) || isClassMember(resource.data.classId);
+      allow create: if signedIn()
+        && request.resource.data.ownerId == request.auth.uid
+        && isClassOwner(request.resource.data.classId)
+        && request.resource.data.quizId is string
+        && exists(/databases/$(database)/documents/quizzes/$(request.resource.data.quizId))
+        && get(/databases/$(database)/documents/quizzes/$(request.resource.data.quizId)).data.visibility != 'private';
+      allow update, delete: if isClassOwner(resource.data.classId);
+    }
+
+    match /class_assignment_submissions/{submissionId} {
+      function canSubmit() {
+        return signedIn()
+          && request.resource.data.userId == request.auth.uid
+          && submissionId == request.resource.data.assignmentId + "_" + request.auth.uid
+          && exists(assignmentPath(request.resource.data.assignmentId))
+          && get(assignmentPath(request.resource.data.assignmentId)).data.classId == request.resource.data.classId
+          && get(assignmentPath(request.resource.data.assignmentId)).data.quizId == request.resource.data.quizId
+          && isClassMember(request.resource.data.classId)
+          && (
+            get(assignmentPath(request.resource.data.assignmentId)).data.dueAt == null
+            || get(assignmentPath(request.resource.data.assignmentId)).data.dueAt > request.time
+          );
+      }
+
+      allow read: if signedIn()
+        && (resource.data.userId == request.auth.uid || isClassOwner(resource.data.classId));
+      allow create: if canSubmit();
+      allow update: if canSubmit()
+        && resource.data.userId == request.auth.uid
+        && request.resource.data.assignmentId == resource.data.assignmentId
+        && request.resource.data.classId == resource.data.classId
+        && request.resource.data.quizId == resource.data.quizId;
+      allow delete: if false;
     }
 
     // Notifications
@@ -50,7 +158,8 @@ service cloud.firestore {
     
     // Default fallback
     match /{document=**} {
-      allow read, write: if request.auth != null;
+      allow read, write: if signedIn()
+        && !document.matches('^(quiz_results|quiz_challenges|classrooms|classroom_invites|classroom_memberships|class_assignments|class_assignment_submissions)(/.*)?$');
     }
   }
 }

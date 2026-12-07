@@ -23,6 +23,8 @@ import {
     UserPresence
 } from "@/services/quizService";
 import { useAuth } from "@/contexts/AuthContext";
+import { auth, storage } from "@/lib/firebase";
+import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { toast } from "sonner";
 import { useSearchParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -200,6 +202,15 @@ function stripAnswerMarker(raw: string): { text: string; answerIndex?: number } 
     return answerIndex >= 0 ? { text, answerIndex } : { text: raw };
 }
 
+function escapeImportedText(text: string): string {
+    return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+}
+
 export default function QuizBuilder() {
     const { t, language } = useLanguage();
     const { user, login } = useAuth();
@@ -257,13 +268,15 @@ export default function QuizBuilder() {
                     setImageUrl(data.imageUrl || "");
                     setQuestions(data.questions.map(q =>
                         q.type === "single" || q.type === "mixed"
-                            ? {
-                                ...q,
-                                options: [...q.options].slice(0, 4).concat(
-                                    Array(Math.max(0, 4 - q.options.length)).fill("")
-                                ),
-                                correctAnswer: q.correctAnswer.length > 0 ? [q.correctAnswer[0]] : [],
-                            }
+                            ? (() => {
+                                const options = [...q.options];
+                                while (options.length < 4) options.push("");
+                                return {
+                                    ...q,
+                                    options,
+                                    correctAnswer: q.correctAnswer.length > 0 ? [q.correctAnswer[0]] : [],
+                                };
+                            })()
                             : q
                     ));
                     
@@ -327,9 +340,9 @@ export default function QuizBuilder() {
         );
     };
 
-    const ensureFourChoiceOptions = (question: Question): Question => {
+    const ensureChoiceOptions = (question: Question): Question => {
         if (question.type !== "single" && question.type !== "mixed") return question;
-        const options = [...question.options].slice(0, 4);
+        const options = [...question.options];
         while (options.length < 4) options.push("");
         const correctAnswer = question.correctAnswer.length > 0
             ? [question.correctAnswer[0]]
@@ -560,7 +573,7 @@ export default function QuizBuilder() {
             explanation: q.explanation || ""
         };
         if (finalized.type === "single" || finalized.type === "mixed") {
-            finalized.options = [...finalized.options].slice(0, 4);
+            finalized.options = [...finalized.options];
             while (finalized.options.length < 4) finalized.options.push("");
         }
         return finalized;
@@ -788,6 +801,142 @@ export default function QuizBuilder() {
         }
     };
 
+    const handlePdfUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        if (file.size > 14 * 1024 * 1024) {
+            toast.error(language === "vi" ? "PDF phải nhỏ hơn 14 MB." : "PDF must be smaller than 14 MB.");
+            e.target.value = "";
+            return;
+        }
+        const currentUser = auth.currentUser;
+        if (!currentUser) {
+            toast.error(t.builder.alerts.loginReq);
+            e.target.value = "";
+            return;
+        }
+
+        setIsImporting(true);
+        const toastId = toast.loading(language === "vi" ? "Đang đọc PDF và tạo câu hỏi..." : "Reading PDF and creating questions...");
+        try {
+            const pdfjs = await import("pdfjs-dist");
+            pdfjs.GlobalWorkerOptions.workerSrc = new URL(
+                "pdfjs-dist/build/pdf.worker.min.mjs",
+                import.meta.url
+            ).toString();
+            const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+            if (pdf.numPages > 30) {
+                throw new Error(language === "vi" ? "PDF tối đa 30 trang." : "PDF can contain at most 30 pages.");
+            }
+
+            const token = await currentUser.getIdToken();
+            const formData = new FormData();
+            formData.append("file", file);
+            const response = await fetch("/api/import-pdf", {
+                method: "POST",
+                headers: { Authorization: `Bearer ${token}` },
+                body: formData,
+            });
+            const result = await response.json();
+            if (!response.ok) {
+                throw new Error(result.error || (language === "vi" ? "Không thể nhập PDF." : "Could not import PDF."));
+            }
+
+            const imageUrls: Array<string | undefined> = new Array(result.questions.length);
+            const pageNumbers = [...new Set<number>(
+                result.questions
+                    .filter((question: { imageCrop?: { width?: number; height?: number } }) =>
+                        (question.imageCrop?.width || 0) > 0 && (question.imageCrop?.height || 0) > 0
+                    )
+                    .map((question: { pageNumber: number }) =>
+                        Math.min(pdf.numPages, Math.max(1, question.pageNumber))
+                    )
+            )];
+            for (const pageNumber of pageNumbers) {
+                const page = await pdf.getPage(pageNumber);
+                const viewport = page.getViewport({ scale: 1.5 });
+                const pageCanvas = document.createElement("canvas");
+                const context = pageCanvas.getContext("2d");
+                if (!context) throw new Error("Could not render a PDF page.");
+                pageCanvas.width = Math.ceil(viewport.width);
+                pageCanvas.height = Math.ceil(viewport.height);
+                await page.render({ canvas: pageCanvas, canvasContext: context, viewport }).promise;
+
+                for (let questionIndex = 0; questionIndex < result.questions.length; questionIndex++) {
+                    const question = result.questions[questionIndex] as {
+                        pageNumber: number;
+                        imageCrop?: { x: number; y: number; width: number; height: number };
+                    };
+                    const questionPage = Math.min(pdf.numPages, Math.max(1, question.pageNumber));
+                    const crop = question.imageCrop;
+                    if (questionPage !== pageNumber || !crop) continue;
+                    if (
+                        crop.x < 0 || crop.y < 0 || crop.width <= 0 || crop.height <= 0 ||
+                        crop.x + crop.width > 1 || crop.y + crop.height > 1
+                    ) continue;
+
+                    const sx = Math.floor(crop.x * pageCanvas.width);
+                    const sy = Math.floor(crop.y * pageCanvas.height);
+                    const sw = Math.ceil(crop.width * pageCanvas.width);
+                    const sh = Math.ceil(crop.height * pageCanvas.height);
+                    if (sw <= 0 || sh <= 0) continue;
+
+                    const cropCanvas = document.createElement("canvas");
+                    cropCanvas.width = sw;
+                    cropCanvas.height = sh;
+                    const cropContext = cropCanvas.getContext("2d");
+                    if (!cropContext) throw new Error("Could not crop a PDF illustration.");
+                    cropContext.drawImage(pageCanvas, sx, sy, sw, sh, 0, 0, sw, sh);
+                    const blob = await new Promise<Blob>((resolve, reject) => {
+                        cropCanvas.toBlob(value => value ? resolve(value) : reject(new Error("Could not create an image crop.")), "image/jpeg", 0.9);
+                    });
+                    const cropFile = new File([blob], `pdf-page-${pageNumber}-question-${questionIndex + 1}.jpg`, { type: "image/jpeg" });
+                    const imageRef = ref(storage, `quiz_imports/${currentUser.uid}/${crypto.randomUUID()}.jpg`);
+                    await uploadBytes(imageRef, cropFile, { contentType: "image/jpeg" });
+                    imageUrls[questionIndex] = await getDownloadURL(imageRef);
+                    cropCanvas.width = 0;
+                    cropCanvas.height = 0;
+                }
+                pageCanvas.width = 0;
+                pageCanvas.height = 0;
+            }
+
+            const importedQuestions: Question[] = result.questions.map(
+                (question: {
+                    text: string;
+                    type: "single" | "multiple" | "open";
+                    options: string[];
+                    answers: string[];
+                }, index: number) => ({
+                    id: `pdf-${Date.now()}-${index}`,
+                    text: escapeImportedText(question.text),
+                    type: question.type,
+                    options: question.options.map(escapeImportedText),
+                    correctAnswer: question.answers.map(escapeImportedText),
+                    hint: "",
+                    explanation: "",
+                    imageUrl: imageUrls[index],
+                })
+            );
+            setQuestions(prev => [...prev.filter(question => question.text.trim()), ...importedQuestions]);
+            if (result.title && (!title.trim() || title === t.builder.untitled)) setTitle(result.title);
+            if (result.description && !description.trim()) setDescription(result.description);
+            toast.success(
+                language === "vi"
+                    ? `Đã tạo ${importedQuestions.length} câu hỏi. Hãy kiểm tra lại nội dung và đáp án.`
+                    : `Created ${importedQuestions.length} questions. Review the content and answers.`,
+                { id: toastId }
+            );
+        } catch (error) {
+            console.error("Failed to import PDF", error);
+            toast.error(error instanceof Error ? error.message : t.builder.alerts.docxError, { id: toastId });
+        } finally {
+            setIsImporting(false);
+            e.target.value = "";
+        }
+    };
+
     const handleSave = async () => {
         if (!user) {
             toast.error(t.builder.alerts.loginReq);
@@ -806,7 +955,7 @@ export default function QuizBuilder() {
         try {
             const normalizedQuestions = questions.map(q =>
                 q.type === "single" || q.type === "mixed"
-                    ? ensureFourChoiceOptions(q)
+                    ? ensureChoiceOptions(q)
                     : q
             );
             setQuestions(normalizedQuestions);
@@ -1144,11 +1293,28 @@ export default function QuizBuilder() {
                     <div className="relative">
                         <input
                             type="file"
+                            accept=".pdf,application/pdf"
+                            onChange={handlePdfUpload}
+                            disabled={isImporting}
+                            className="absolute inset-0 opacity-0 cursor-pointer disabled:cursor-not-allowed"
+                        />
+                        <Button variant="outline" disabled={isImporting} className="gap-2 border-violet-200 rounded-full h-10 px-4 text-xs font-bold bg-white dark:bg-zinc-800 shadow-sm">
+                            <FileUp className="h-4 w-4 text-violet-500" />
+                            {isImporting ? t.builder.importingPdf : t.builder.importPdfBtn}
+                        </Button>
+                    </div>
+                    <span className="w-full text-center text-[10px] text-zinc-400 md:w-auto">
+                        {language === "vi" ? "PDF gửi tới Gemini; ảnh minh họa lưu trên Cloudinary." : "PDF sent to Gemini; illustration crops stored in Cloudinary."}
+                    </span>
+                    <div className="relative">
+                        <input
+                            type="file"
                             accept=".docx"
                             onChange={handleFileUpload}
+                            disabled={isImporting}
                             className="absolute inset-0 opacity-0 cursor-pointer"
                         />
-                        <Button variant="outline" className="gap-2 border-zinc-200/50 rounded-full h-10 px-4 text-xs font-bold bg-white dark:bg-zinc-800 shadow-sm">
+                        <Button variant="outline" disabled={isImporting} className="gap-2 border-zinc-200/50 rounded-full h-10 px-4 text-xs font-bold bg-white dark:bg-zinc-800 shadow-sm">
                             <FileUp className="h-4 w-4 text-zinc-500" />
                             {isImporting ? t.builder.importing : t.builder.importBtn}
                         </Button>

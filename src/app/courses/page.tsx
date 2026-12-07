@@ -194,20 +194,17 @@ function CoursesContent() {
                                             return acc;
                                         }, {} as Record<string, QuizData[]>)
                                     ).map(([subject, rawQuizzes]) => {
-                                        // Use the first quiz's image or generate a deterministic random image for each subject
-                                        const imageUrl = rawQuizzes[0]?.imageUrl || `https://picsum.photos/seed/${encodeURIComponent(subject)}/600/400`;
+                                        const imageUrl = rawQuizzes[0]?.imageUrl;
                                         return (
                                             <div
                                                 key={subject}
                                                 onClick={() => setModalSubject({ subject, quizzes: rawQuizzes })}
-                                                className="group relative h-48 sm:h-56 w-full rounded-3xl overflow-hidden cursor-pointer shadow-lg hover:shadow-2xl hover:ring-4 ring-sky-500/50 transition-all hover:-translate-y-1.5"
+                                                className="group relative h-48 w-full cursor-pointer overflow-hidden rounded-2xl shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl hover:ring-2 hover:ring-sky-400/50 sm:h-56"
                                             >
-                                                {/* Background Image */}
                                                 <div 
-                                                    className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-110"
-                                                    style={{ backgroundImage: `url('${imageUrl}')` }}
+                                                    className={`absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105 ${imageUrl ? "" : "bg-gradient-to-br from-sky-800 via-blue-700 to-cyan-600"}`}
+                                                    style={imageUrl ? { backgroundImage: `url('${imageUrl}')` } : undefined}
                                                 />
-                                                {/* Gradient Overlay */}
                                                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/10 group-hover:from-black/80 transition-colors duration-300" />
                                                 
                                                 {/* Content */}
@@ -308,8 +305,8 @@ function CoursesContent() {
                                                             <Card key={quiz.id} className="border-none shadow-md hover:shadow-xl transition-all duration-300 bg-white dark:bg-zinc-900 rounded-3xl overflow-hidden group hover:ring-2 ring-sky-500/50 flex flex-col relative">
                                                                 {/* Course Thumbnail */}
                                                                 <div 
-                                                                    className="h-32 w-full bg-cover bg-center relative"
-                                                                    style={{ backgroundImage: `url('${quiz.imageUrl || `https://picsum.photos/seed/${quiz.id || encodeURIComponent(quiz.title)}/400/200`}')` }}
+                                                                    className={`relative h-32 w-full bg-cover bg-center ${quiz.imageUrl ? "" : "bg-gradient-to-br from-sky-800 via-blue-700 to-cyan-600"}`}
+                                                                    style={quiz.imageUrl ? { backgroundImage: `url('${quiz.imageUrl}')` } : undefined}
                                                                 >
                                                                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
                                                                     <div className="absolute bottom-3 left-4 right-4 flex justify-between items-end">
