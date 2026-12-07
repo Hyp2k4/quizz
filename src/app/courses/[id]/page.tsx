@@ -689,9 +689,13 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
     const handleChallengeReady = async () => {
         if (!user || !activeChallengeId) return;
+        const isCreator = user.uid === challengeRoom?.creatorId;
+        const isOpponent = user.uid === challengeRoom?.opponentId;
+        if (!isCreator && !isOpponent) return;
+        const ready = isCreator ? challengeRoom?.creatorReady : challengeRoom?.opponentReady;
         setChallengeBusy(true);
         try {
-            await setQuizChallengeReady(activeChallengeId, user.uid);
+            await setQuizChallengeReady(activeChallengeId, user.uid, !ready);
         } catch (error) {
             console.error("Could not update challenge readiness:", error);
             toast.error(language === "vi" ? "Không thể cập nhật trạng thái sẵn sàng." : "Could not update your ready status.");
@@ -1206,18 +1210,26 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                 : (language === "vi" ? "Vào phòng chờ" : "Join waiting room")}
                         </Button>
                     ) : isParticipant ? (
-                        <Button
-                            onClick={handleChallengeReady}
-                            disabled={challengeBusy || ready || challengeRoom.status === "started"}
-                            className="w-full gap-2 rounded-xl"
-                        >
-                            <CheckCircle className="h-4 w-4" />
-                            {challengeBusy
-                                ? (language === "vi" ? "Đang cập nhật..." : "Updating...")
-                                : ready
-                                    ? (language === "vi" ? "Bạn đã sẵn sàng — đang chờ người còn lại" : "You're ready — waiting for the other player")
-                                    : (language === "vi" ? "Sẵn sàng" : "I'm ready")}
-                        </Button>
+                        <>
+                            <Button
+                                onClick={handleChallengeReady}
+                                disabled={challengeBusy || challengeRoom.status === "started"}
+                                variant={ready ? "outline" : "primary"}
+                                className="w-full gap-2 rounded-xl"
+                            >
+                                {ready ? <XCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
+                                {challengeBusy
+                                    ? (language === "vi" ? "Đang cập nhật..." : "Updating...")
+                                    : ready
+                                        ? (language === "vi" ? "Hủy sẵn sàng" : "Cancel ready")
+                                        : (language === "vi" ? "Sẵn sàng" : "I'm ready")}
+                            </Button>
+                            {ready && challengeRoom.status === "waiting" && (
+                                <p role="status" className="text-center text-sm text-[rgb(var(--muted-foreground))]">
+                                    {language === "vi" ? "Bạn đã sẵn sàng — có thể hủy trước khi cả hai bắt đầu." : "You're ready — you can cancel before both players start."}
+                                </p>
+                            )}
+                        </>
                     ) : (
                         <p role="status" className="rounded-xl bg-amber-50 p-4 text-center text-sm font-medium text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
                             {language === "vi" ? "Phòng đã có đủ người chơi." : "This room already has both players."}

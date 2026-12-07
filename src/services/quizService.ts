@@ -258,7 +258,8 @@ export const joinQuizChallenge = async (
 
 export const setQuizChallengeReady = async (
     challengeId: string,
-    userId: string
+    userId: string,
+    ready: boolean
 ): Promise<void> => {
     const challengeRef = doc(db, "quiz_challenges", challengeId);
     await runTransaction(db, async transaction => {
@@ -273,16 +274,16 @@ export const setQuizChallengeReady = async (
         if (!isCreator && !isOpponent) throw new Error("User is not a challenge participant");
 
         const readyField = isCreator ? "creatorReady" : "opponentReady";
-        if (challenge[readyField]) return;
+        if (challenge[readyField] === ready) return;
 
         const updates: {
             creatorReady?: boolean;
             opponentReady?: boolean;
             status?: "started";
             startedAt?: ReturnType<typeof serverTimestamp>;
-        } = { [readyField]: true };
+        } = { [readyField]: ready };
         const otherPlayerReady = isCreator ? challenge.opponentReady : challenge.creatorReady;
-        if (otherPlayerReady) {
+        if (ready && otherPlayerReady) {
             updates.status = "started";
             updates.startedAt = serverTimestamp();
         }

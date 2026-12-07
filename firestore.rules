@@ -97,8 +97,8 @@ service cloud.firestore {
         return signedIn()
           && request.auth.uid == resource.data.creatorId
           && resource.data.status == 'waiting'
-          && resource.data.creatorReady == false
-          && request.resource.data.creatorReady == true
+          && request.resource.data.creatorReady is bool
+          && request.resource.data.creatorReady != resource.data.creatorReady
           && request.resource.data.opponentReady == resource.data.opponentReady
           && request.resource.data.opponentId == resource.data.opponentId
           && request.resource.data.opponentName == resource.data.opponentName
@@ -111,8 +111,8 @@ service cloud.firestore {
           && request.auth.uid == resource.data.opponentId
           && resource.data.opponentId != null
           && resource.data.status == 'waiting'
-          && resource.data.opponentReady == false
-          && request.resource.data.opponentReady == true
+          && request.resource.data.opponentReady is bool
+          && request.resource.data.opponentReady != resource.data.opponentReady
           && request.resource.data.creatorReady == resource.data.creatorReady
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['opponentReady', 'status', 'startedAt'])
           && validReadyTransition();
