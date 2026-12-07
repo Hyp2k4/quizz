@@ -14,7 +14,8 @@ import {
     limit,
     onSnapshot,
     setDoc,
-    increment
+    increment,
+    runTransaction
 } from "firebase/firestore";
 import { Question } from "@/components/quiz/QuestionCard";
 
@@ -40,6 +41,12 @@ export interface QuizChallenge {
     creatorId: string;
     creatorName: string;
     createdAt: any;
+    creatorReady: boolean;
+    opponentId: string | null;
+    opponentName: string | null;
+    opponentReady: boolean;
+    status: "waiting" | "started";
+    startedAt: any | null;
 }
 
 export interface QuizData {
@@ -194,7 +201,13 @@ export const createQuizChallenge = async (
         quizTitle,
         creatorId,
         creatorName,
-        createdAt: serverTimestamp()
+        createdAt: serverTimestamp(),
+        creatorReady: false,
+        opponentId: null,
+        opponentName: null,
+        opponentReady: false,
+        status: "waiting",
+        startedAt: null
     });
     return challengeRef.id;
 };
@@ -204,6 +217,78 @@ export const getQuizChallenge = async (challengeId: string): Promise<QuizChallen
     return snapshot.exists()
         ? { id: snapshot.id, ...snapshot.data() } as QuizChallenge
         : null;
+};
+
+export const subscribeToQuizChallenge = (
+    challengeId: string,
+    onChange: (challenge: QuizChallenge | null) => void,
+    onError: (error: Error) => void
+) => onSnapshot(
+    doc(db, "quiz_challenges", challengeId),
+    snapshot => onChange(
+        snapshot.exists()
+            ? { id: snapshot.id, ...snapshot.data() } as QuizChallenge
+            : null
+    ),
+    onError
+);
+
+export const joinQuizChallenge = async (
+    challengeId: string,
+    userId: string,
+    userName: string
+): Promise<void> => {
+    const challengeRef = doc(db, "quiz_challenges", challengeId);
+    await runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(challengeRef);
+        if (!snapshot.exists()) throw new Error("Challenge not found");
+
+        const challenge = snapshot.data() as QuizChallenge;
+        if (challenge.status !== "waiting") throw new Error("Challenge already started");
+        if (challenge.creatorId === userId) return;
+        if (challenge.opponentId === userId) return;
+        if (challenge.opponentId) throw new Error("Challenge is full");
+
+        transaction.update(challengeRef, {
+            opponentId: userId,
+            opponentName: userName
+        });
+    });
+};
+
+export const setQuizChallengeReady = async (
+    challengeId: string,
+    userId: string
+): Promise<void> => {
+    const challengeRef = doc(db, "quiz_challenges", challengeId);
+    await runTransaction(db, async transaction => {
+        const snapshot = await transaction.get(challengeRef);
+        if (!snapshot.exists()) throw new Error("Challenge not found");
+
+        const challenge = snapshot.data() as QuizChallenge;
+        if (challenge.status === "started") return;
+
+        const isCreator = challenge.creatorId === userId;
+        const isOpponent = challenge.opponentId === userId;
+        if (!isCreator && !isOpponent) throw new Error("User is not a challenge participant");
+
+        const readyField = isCreator ? "creatorReady" : "opponentReady";
+        if (challenge[readyField]) return;
+
+        const updates: {
+            creatorReady?: boolean;
+            opponentReady?: boolean;
+            status?: "started";
+            startedAt?: ReturnType<typeof serverTimestamp>;
+        } = { [readyField]: true };
+        const otherPlayerReady = isCreator ? challenge.opponentReady : challenge.creatorReady;
+        if (otherPlayerReady) {
+            updates.status = "started";
+            updates.startedAt = serverTimestamp();
+        }
+
+        transaction.update(challengeRef, updates);
+    });
 };
 
 export const getChallengeLeaderboard = async (challengeId: string): Promise<QuizResult[]> => {

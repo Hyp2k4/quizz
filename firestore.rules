@@ -58,17 +58,79 @@ service cloud.firestore {
         || (
           exists(/databases/$(database)/documents/quiz_challenges/$(request.resource.data.challengeId))
           && get(/databases/$(database)/documents/quiz_challenges/$(request.resource.data.challengeId)).data.quizId == request.resource.data.quizId
+          && get(/databases/$(database)/documents/quiz_challenges/$(request.resource.data.challengeId)).data.status == 'started'
+          && signedIn()
+          && request.resource.data.userId == request.auth.uid
+          && (
+            get(/databases/$(database)/documents/quiz_challenges/$(request.resource.data.challengeId)).data.creatorId == request.auth.uid
+            || get(/databases/$(database)/documents/quiz_challenges/$(request.resource.data.challengeId)).data.opponentId == request.auth.uid
+          )
         );
       allow update, delete: if false;
     }
 
     match /quiz_challenges/{challengeId} {
+      function canJoinWaitingRoom() {
+        return signedIn()
+          && resource.data.status == 'waiting'
+          && resource.data.opponentId == null
+          && request.auth.uid != resource.data.creatorId
+          && request.resource.data.opponentId == request.auth.uid
+          && request.resource.data.opponentName is string
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['opponentId', 'opponentName']);
+      }
+
+      function validReadyTransition() {
+        return (
+          request.resource.data.status == resource.data.status
+          && request.resource.data.startedAt == resource.data.startedAt
+        ) || (
+          resource.data.status == 'waiting'
+          && request.resource.data.status == 'started'
+          && request.resource.data.creatorReady == true
+          && request.resource.data.opponentReady == true
+          && request.resource.data.startedAt == request.time
+        );
+      }
+
+      function canUpdateCreatorReady() {
+        return signedIn()
+          && request.auth.uid == resource.data.creatorId
+          && resource.data.status == 'waiting'
+          && resource.data.creatorReady == false
+          && request.resource.data.creatorReady == true
+          && request.resource.data.opponentReady == resource.data.opponentReady
+          && request.resource.data.opponentId == resource.data.opponentId
+          && request.resource.data.opponentName == resource.data.opponentName
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['creatorReady', 'status', 'startedAt'])
+          && validReadyTransition();
+      }
+
+      function canUpdateOpponentReady() {
+        return signedIn()
+          && request.auth.uid == resource.data.opponentId
+          && resource.data.opponentId != null
+          && resource.data.status == 'waiting'
+          && resource.data.opponentReady == false
+          && request.resource.data.opponentReady == true
+          && request.resource.data.creatorReady == resource.data.creatorReady
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['opponentReady', 'status', 'startedAt'])
+          && validReadyTransition();
+      }
+
       allow read: if true;
       allow create: if signedIn()
         && request.resource.data.creatorId == request.auth.uid
         && request.resource.data.quizId is string
-        && request.resource.data.quizTitle is string;
-      allow update: if false;
+        && request.resource.data.quizTitle is string
+        && request.resource.data.creatorName is string
+        && request.resource.data.creatorReady == false
+        && request.resource.data.opponentId == null
+        && request.resource.data.opponentName == null
+        && request.resource.data.opponentReady == false
+        && request.resource.data.status == 'waiting'
+        && request.resource.data.startedAt == null;
+      allow update: if canJoinWaitingRoom() || canUpdateCreatorReady() || canUpdateOpponentReady();
       allow delete: if signedIn() && resource.data.creatorId == request.auth.uid;
     }
 

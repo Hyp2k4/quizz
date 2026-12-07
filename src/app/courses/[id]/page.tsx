@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, use, useRef } from "react";
-import { getQuizById, saveQuizResult, QuizData, QuizResult, createNotification, getQuizLeaderboard, getChallengeLeaderboard, createQuizChallenge, getQuizChallenge, verifyQuizAccessCode, reportQuestionIssue, recordQuizView, getQuizzesBySubject, getQuizResultById, syncSubjectWrongQuestions, getSubjectWrongQuestions } from "@/services/quizService";
+import { getQuizById, saveQuizResult, QuizData, QuizResult, QuizChallenge, createNotification, getQuizLeaderboard, getChallengeLeaderboard, createQuizChallenge, subscribeToQuizChallenge, joinQuizChallenge, setQuizChallengeReady, verifyQuizAccessCode, reportQuestionIssue, recordQuizView, getQuizzesBySubject, getQuizResultById, syncSubjectWrongQuestions, getSubjectWrongQuestions } from "@/services/quizService";
 import { ReportDialog } from "@/components/quiz/ReportDialog";
 import { AnswerRevealModeSelector, type AnswerRevealMode } from "@/components/quiz/AnswerRevealModeSelector";
 import { Navbar } from "@/components/layout/Navbar";
@@ -13,7 +13,7 @@ import { useRouter } from "next/navigation";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { toast } from "sonner";
-import { Trophy, CheckCircle, XCircle, AlertCircle, PlayCircle, Flame, Zap, Lock, Key, Layers, Flag, LogIn, ArrowLeft, BookOpen, RotateCcw, Lightbulb, Brain } from "lucide-react";
+import { Trophy, CheckCircle, XCircle, AlertCircle, PlayCircle, Flame, Zap, Lock, Key, Layers, Flag, LogIn, ArrowLeft, BookOpen, RotateCcw, Lightbulb, Brain, Users, Clock3, Copy, Share2 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { Character, Expression } from "@/components/character/Character";
 import { motion, AnimatePresence } from "framer-motion";
@@ -405,6 +405,10 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
     const [isReadyToStart, setIsReadyToStart] = useState(false);
     const [leaderboardVersion, setLeaderboardVersion] = useState(0);
     const [challengeContext, setChallengeContext] = useState<{ quizId: string; challengeId: string } | null>(null);
+    const [challengeRoom, setChallengeRoom] = useState<QuizChallenge | null>(null);
+    const [challengeLoading, setChallengeLoading] = useState(false);
+    const [challengeError, setChallengeError] = useState(false);
+    const [challengeBusy, setChallengeBusy] = useState(false);
     const [challengeUrl, setChallengeUrl] = useState("");
     const [assignmentId, setAssignmentId] = useState<string | null>(null);
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
@@ -491,27 +495,46 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
     useEffect(() => {
         const requestedChallengeId = new URLSearchParams(window.location.search).get("challenge");
-        if (!requestedChallengeId) {
-            return;
+        if (requestedChallengeId) {
+            setChallengeLoading(true);
+            setChallengeError(false);
+            setChallengeContext({ quizId: id, challengeId: requestedChallengeId });
+            setChallengeUrl(window.location.href);
+            setIsReadyToStart(false);
         }
+    }, [id]);
 
-        let cancelled = false;
-        getQuizChallenge(requestedChallengeId).then(challenge => {
-            if (cancelled) return;
-            if (challenge?.quizId === id) {
-                setChallengeContext({ quizId: id, challengeId: challenge.id });
-            } else {
-                setChallengeContext(null);
-                toast.error(language === 'vi' ? 'Thử thách không tồn tại hoặc không dành cho bài này.' : 'This challenge is unavailable for this quiz.');
+    useEffect(() => {
+        const challengeId = challengeContext?.quizId === id ? challengeContext.challengeId : null;
+        if (!challengeId) return;
+
+        setChallengeLoading(true);
+        setChallengeError(false);
+        return subscribeToQuizChallenge(
+            challengeId,
+            challenge => {
+                if (!challenge || challenge.quizId !== id) {
+                    setChallengeRoom(null);
+                    setChallengeError(true);
+                    setChallengeLoading(false);
+                    return;
+                }
+
+                setChallengeRoom(challenge);
+                setIsReadyToStart(
+                    challenge.status === "started"
+                    && challenge.creatorReady
+                    && challenge.opponentReady
+                );
+                setChallengeLoading(false);
+            },
+            error => {
+                console.error("Could not subscribe to quiz challenge:", error);
+                setChallengeError(true);
+                setChallengeLoading(false);
             }
-        }).catch(error => {
-            if (cancelled) return;
-            console.error("Could not verify quiz challenge:", error);
-            setChallengeContext(null);
-            toast.error(language === 'vi' ? 'Không thể tải thử thách. Bạn vẫn có thể làm bài thông thường.' : 'Could not load this challenge. You can still take the quiz normally.');
-        });
-        return () => { cancelled = true; };
-    }, [id, language]);
+        );
+    }, [challengeContext?.challengeId, challengeContext?.quizId, id]);
 
 
     // Record view only once when quiz is loaded AND user is logged in
@@ -616,6 +639,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
             toast.error(language === 'vi' ? 'Đăng nhập để tạo thử thách.' : 'Sign in to create a challenge.');
             return;
         }
+        setChallengeBusy(true);
         try {
             const newChallengeId = await createQuizChallenge(
                 quiz.id,
@@ -624,18 +648,86 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                 user.displayName || user.email || 'Student'
             );
             const url = `${window.location.origin}/courses/${quiz.id}?challenge=${newChallengeId}`;
+            setChallengeLoading(true);
+            setChallengeError(false);
             setChallengeContext({ quizId: quiz.id, challengeId: newChallengeId });
             setChallengeUrl(url);
             try {
                 await navigator.clipboard.writeText(url);
-                toast.success(language === 'vi' ? 'Đã tạo thử thách và sao chép liên kết!' : 'Challenge created and link copied!');
+                toast.success(language === 'vi' ? 'Đã tạo phòng chờ và sao chép lời mời!' : 'Waiting room created and invite link copied!');
             } catch (copyError) {
                 console.error('Could not copy challenge link:', copyError);
-                toast.success(language === 'vi' ? 'Đã tạo thử thách. Sao chép liên kết bên dưới để chia sẻ.' : 'Challenge created. Copy the link below to share.');
+                toast.success(language === 'vi' ? 'Đã tạo phòng chờ. Sao chép liên kết để mời bạn.' : 'Waiting room created. Copy the link to invite your friend.');
             }
         } catch (error) {
             console.error('Error creating challenge:', error);
             toast.error(language === 'vi' ? 'Không thể tạo thử thách. Vui lòng thử lại.' : 'Could not create challenge. Please try again.');
+        } finally {
+            setChallengeBusy(false);
+        }
+    };
+
+    const handleJoinChallenge = async () => {
+        if (!user || !activeChallengeId) return;
+        setChallengeBusy(true);
+        try {
+            await joinQuizChallenge(
+                activeChallengeId,
+                user.uid,
+                user.displayName || user.email || (language === "vi" ? "Người chơi" : "Player")
+            );
+            toast.success(language === "vi" ? "Bạn đã vào phòng chờ." : "You joined the waiting room.");
+        } catch (error) {
+            console.error("Could not join quiz challenge:", error);
+            toast.error(error instanceof Error && error.message === "Challenge is full"
+                ? (language === "vi" ? "Phòng chờ đã đủ người." : "This waiting room is full.")
+                : (language === "vi" ? "Không thể vào phòng chờ. Hãy thử lại." : "Could not join the waiting room. Please try again."));
+        } finally {
+            setChallengeBusy(false);
+        }
+    };
+
+    const handleChallengeReady = async () => {
+        if (!user || !activeChallengeId) return;
+        setChallengeBusy(true);
+        try {
+            await setQuizChallengeReady(activeChallengeId, user.uid);
+        } catch (error) {
+            console.error("Could not update challenge readiness:", error);
+            toast.error(language === "vi" ? "Không thể cập nhật trạng thái sẵn sàng." : "Could not update your ready status.");
+        } finally {
+            setChallengeBusy(false);
+        }
+    };
+
+    const handleCopyChallengeLink = async () => {
+        if (!challengeUrl) return;
+        try {
+            await navigator.clipboard.writeText(challengeUrl);
+            toast.success(language === "vi" ? "Đã sao chép liên kết mời." : "Invite link copied.");
+        } catch (error) {
+            console.error("Could not copy challenge link:", error);
+            toast.error(language === "vi" ? "Không thể sao chép liên kết." : "Could not copy the invite link.");
+        }
+    };
+
+    const handleShareChallengeLink = async () => {
+        if (!challengeUrl) return;
+        if (!navigator.share) {
+            await handleCopyChallengeLink();
+            return;
+        }
+
+        try {
+            await navigator.share({
+                title: quiz?.title || (language === "vi" ? "Thách đấu quiz" : "Quiz challenge"),
+                text: language === "vi" ? "Tham gia phòng thách đấu với mình nhé!" : "Join my quiz challenge!",
+                url: challengeUrl
+            });
+        } catch (error) {
+            if (error instanceof Error && error.name === "AbortError") return;
+            console.error("Could not share challenge link:", error);
+            toast.error(language === "vi" ? "Không thể chia sẻ liên kết." : "Could not share the invite link.");
         }
     };
 
@@ -1010,6 +1102,156 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
         </Card>
     );
 
+    const renderChallengeLobby = () => {
+        if (challengeLoading || !challengeRoom) {
+            return (
+                <Card className="mx-auto max-w-xl p-8 text-center">
+                    <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-200">
+                        {challengeError ? <AlertCircle className="h-7 w-7" /> : <Clock3 className="h-7 w-7 animate-pulse" />}
+                    </div>
+                    <h2 className="text-xl font-bold">
+                        {challengeError
+                            ? (language === "vi" ? "Không thể mở phòng chờ" : "Could not open waiting room")
+                            : (language === "vi" ? "Đang kết nối phòng chờ..." : "Connecting to waiting room...")}
+                    </h2>
+                    <p className="mt-2 text-sm text-[rgb(var(--muted-foreground))]">
+                        {challengeError
+                            ? (language === "vi" ? "Phòng có thể đã bị đóng hoặc liên kết không hợp lệ." : "The room may have closed or the invite link is invalid.")
+                            : (language === "vi" ? "Đang đồng bộ người chơi và trạng thái sẵn sàng." : "Syncing players and ready status.")}
+                    </p>
+                </Card>
+            );
+        }
+
+        const creatorReady = challengeRoom.creatorReady === true;
+        const opponentReady = challengeRoom.opponentReady === true;
+        const isCreator = user?.uid === challengeRoom.creatorId;
+        const isOpponent = user?.uid === challengeRoom.opponentId;
+        const isParticipant = isCreator || isOpponent;
+        const canJoin = !!user && !isParticipant && !challengeRoom.opponentId && challengeRoom.status === "waiting";
+        const ready = isCreator ? creatorReady : opponentReady;
+
+        const playerStatus = (isReady: boolean, joined: boolean) => {
+            if (!joined) return language === "vi" ? "Đang chờ tham gia" : "Waiting to join";
+            return isReady
+                ? (language === "vi" ? "Đã sẵn sàng" : "Ready")
+                : (language === "vi" ? "Chưa sẵn sàng" : "Not ready");
+        };
+
+        return (
+            <Card className="mx-auto max-w-xl overflow-hidden shadow-xl">
+                <div className="winter-hero p-6 text-white sm:p-8">
+                    <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-semibold">
+                        <Users className="h-4 w-4" />
+                        {language === "vi" ? "Phòng thách đấu" : "Challenge room"}
+                    </div>
+                    <h2 className="text-2xl font-black sm:text-3xl">
+                        {language === "vi" ? "Chờ cả hai người sẵn sàng" : "Waiting for both players"}
+                    </h2>
+                    <p className="mt-2 text-sm text-sky-50/85">
+                        {language === "vi"
+                            ? "Mỗi người chơi cần vào phòng và bấm Sẵn sàng. Bài quiz chỉ bắt đầu khi cả hai đã xác nhận."
+                            : "Both players must join and press Ready. The quiz starts only after both confirm."}
+                    </p>
+                </div>
+
+                <div className="space-y-4 p-5 sm:p-7">
+                    <div className="space-y-3">
+                        {[
+                            {
+                                label: language === "vi" ? "Người tạo phòng" : "Room host",
+                                name: challengeRoom.creatorName,
+                                joined: true,
+                                ready: creatorReady
+                            },
+                            {
+                                label: language === "vi" ? "Bạn bè" : "Friend",
+                                name: challengeRoom.opponentName,
+                                joined: !!challengeRoom.opponentId,
+                                ready: opponentReady
+                            }
+                        ].map(player => (
+                            <div key={player.label} className="flex items-center justify-between gap-3 rounded-2xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] p-4">
+                                <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-[rgb(var(--muted-foreground))]">{player.label}</p>
+                                    <p className="truncate font-bold">{player.name || (language === "vi" ? "Đang chờ người chơi..." : "Waiting for player...")}</p>
+                                </div>
+                                <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${
+                                    player.ready
+                                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200"
+                                        : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
+                                }`}>
+                                    {player.ready ? <CheckCircle className="h-3.5 w-3.5" /> : <Clock3 className="h-3.5 w-3.5" />}
+                                    {playerStatus(player.ready, player.joined)}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+
+                    {!user ? (
+                        <div className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-center dark:border-sky-900 dark:bg-sky-950/30">
+                            <p className="text-sm text-[rgb(var(--muted-foreground))]">
+                                {language === "vi" ? "Đăng nhập để tham gia phòng thách đấu." : "Sign in to join this challenge room."}
+                            </p>
+                            <Button onClick={() => login()} className="w-full gap-2">
+                                <LogIn className="h-4 w-4" />
+                                {language === "vi" ? "Đăng nhập với Google" : "Sign in with Google"}
+                            </Button>
+                        </div>
+                    ) : canJoin ? (
+                        <Button onClick={handleJoinChallenge} disabled={challengeBusy} className="w-full gap-2 rounded-xl">
+                            <Users className="h-4 w-4" />
+                            {challengeBusy
+                                ? (language === "vi" ? "Đang vào phòng..." : "Joining room...")
+                                : (language === "vi" ? "Vào phòng chờ" : "Join waiting room")}
+                        </Button>
+                    ) : isParticipant ? (
+                        <Button
+                            onClick={handleChallengeReady}
+                            disabled={challengeBusy || ready || challengeRoom.status === "started"}
+                            className="w-full gap-2 rounded-xl"
+                        >
+                            <CheckCircle className="h-4 w-4" />
+                            {challengeBusy
+                                ? (language === "vi" ? "Đang cập nhật..." : "Updating...")
+                                : ready
+                                    ? (language === "vi" ? "Bạn đã sẵn sàng — đang chờ người còn lại" : "You're ready — waiting for the other player")
+                                    : (language === "vi" ? "Sẵn sàng" : "I'm ready")}
+                        </Button>
+                    ) : (
+                        <p role="status" className="rounded-xl bg-amber-50 p-4 text-center text-sm font-medium text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
+                            {language === "vi" ? "Phòng đã có đủ người chơi." : "This room already has both players."}
+                        </p>
+                    )}
+
+                    {isCreator && challengeUrl && (
+                        <div className="space-y-2 border-t border-[rgb(var(--border))] pt-4">
+                            <label htmlFor="challenge-invite-link" className="text-sm font-semibold">
+                                {language === "vi" ? "Mời bạn bằng liên kết này" : "Invite your friend with this link"}
+                            </label>
+                            <div className="flex gap-2">
+                                <Input
+                                    id="challenge-invite-link"
+                                    aria-label={language === "vi" ? "Liên kết mời thách đấu" : "Challenge invite link"}
+                                    readOnly
+                                    value={challengeUrl}
+                                    onFocus={event => event.currentTarget.select()}
+                                    className="min-w-0"
+                                />
+                                <Button type="button" variant="outline" size="icon" onClick={handleShareChallengeLink} aria-label={language === "vi" ? "Chọn bạn để chia sẻ lời mời" : "Choose a friend to share the invite"} title={language === "vi" ? "Chia sẻ lời mời" : "Share invite"}>
+                                    <Share2 className="h-4 w-4" />
+                                </Button>
+                                <Button type="button" variant="outline" size="icon" onClick={handleCopyChallengeLink} aria-label={language === "vi" ? "Sao chép liên kết mời" : "Copy invite link"}>
+                                    <Copy className="h-4 w-4" />
+                                </Button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </Card>
+        );
+    };
+
     return (
         <div className="min-h-screen bg-[rgb(var(--background))]">
             <Navbar />
@@ -1057,6 +1299,8 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                             </div>}
                         </div>
                     </Card>
+                ) : activeChallengeId && !isReadyToStart ? (
+                    renderChallengeLobby()
                 ) : !isReadyToStart ? (
                     renderStartGate()
                 ) : (
