@@ -14,7 +14,7 @@ import {
     Trash2,
     X,
 } from "lucide-react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
@@ -233,7 +233,7 @@ export function MusicChatWidget() {
     }, []);
 
     useEffect(() => {
-        if (!isOpen || !activeTrack) {
+        if (!activeTrack) {
             playerRef.current?.destroy();
             playerRef.current = null;
             soundCloudPlayerRef.current = null;
@@ -325,7 +325,7 @@ export function MusicChatWidget() {
         return () => {
             cancelled = true;
         };
-    }, [activeTrack, handleTrackFinished, isOpen, language]);
+    }, [activeTrack, handleTrackFinished, language]);
 
     useEffect(() => {
         if (isOpen && activeTab === "chat") {
@@ -508,16 +508,16 @@ export function MusicChatWidget() {
 
     return (
         <div className="fixed bottom-6 left-6 z-50 flex flex-col items-start">
-            <AnimatePresence>
-                {isOpen && (
-                    <motion.section
-                        initial={{ opacity: 0, y: 20, scale: 0.96 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 20, scale: 0.96 }}
-                        transition={{ duration: 0.18 }}
-                        aria-label={language === "vi" ? "Chatbot phát nhạc" : "Music chatbot"}
-                        className="mb-4 flex h-[min(680px,calc(100vh-110px))] w-[380px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
-                    >
+            <motion.section
+                initial={false}
+                animate={isOpen
+                    ? { opacity: 1, y: 0, scale: 1 }
+                    : { opacity: 0, y: 20, scale: 0.96 }}
+                transition={{ duration: 0.18 }}
+                aria-label={language === "vi" ? "Chatbot phát nhạc" : "Music chatbot"}
+                aria-hidden={!isOpen}
+                className={`absolute bottom-16 left-0 flex h-[min(680px,calc(100vh-110px))] w-[380px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 ${isOpen ? "" : "pointer-events-none"}`}
+            >
                         <div className="flex items-center justify-between bg-gradient-to-r from-violet-600 to-sky-500 p-4 text-white">
                             <div className="flex items-center gap-3">
                                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20">
@@ -640,9 +640,7 @@ export function MusicChatWidget() {
                         )}
 
                         {error && <p role="alert" className="border-t border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{error}</p>}
-                    </motion.section>
-                )}
-            </AnimatePresence>
+            </motion.section>
 
             <motion.button
                 type="button"
