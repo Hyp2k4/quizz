@@ -29,6 +29,22 @@ interface ChatResponse {
     quota?: ChatQuota;
 }
 
+async function readApiJson<T>(response: Response, language: string): Promise<T> {
+    if (!response.headers.get("content-type")?.includes("application/json")) {
+        throw new Error(language === "vi"
+            ? `API chat trả về trang không phải JSON (HTTP ${response.status}). Hãy kiểm tra terminal của máy chủ.`
+            : `The chat API returned a non-JSON page (HTTP ${response.status}). Check the server terminal.`);
+    }
+
+    try {
+        return await response.json() as T;
+    } catch {
+        throw new Error(language === "vi"
+            ? "API chat trả về JSON không hợp lệ."
+            : "The chat API returned invalid JSON.");
+    }
+}
+
 const initialMessages: ChatMessage[] = [{
     role: "assistant",
     text: "Xin chào! Bạn có thể hỏi mình về bài học, kiến thức hoặc nhờ giải thích một câu hỏi.",
@@ -70,7 +86,7 @@ export function AIChatWidget() {
                     headers: { Authorization: `Bearer ${idToken}` },
                     cache: "no-store",
                 });
-                const result = await response.json() as ChatQuota & { error?: string };
+                const result = await readApiJson<ChatQuota & { error?: string }>(response, language);
                 if (!response.ok) {
                     if (result.error === "MISSING_FIREBASE_SERVICE_ACCOUNT") {
                         if (!cancelled) {
@@ -136,7 +152,7 @@ export function AIChatWidget() {
                 },
                 body: JSON.stringify({ messages: requestHistory }),
             });
-            const result = await response.json() as ChatResponse;
+            const result = await readApiJson<ChatResponse>(response, language);
 
             if (!response.ok) {
                 if (result.error === "INSUFFICIENT_SNOWY_COINS" && typeof result.balance === "number") {
