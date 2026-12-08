@@ -35,6 +35,7 @@ service cloud.firestore {
         && (
           isClassOwner(get(studySessionPath(sessionId)).data.classId)
           || isClassMember(get(studySessionPath(sessionId)).data.classId)
+          || get(studySessionPath(sessionId)).data.shareAccess == 'link'
         );
     }
     
@@ -219,13 +220,14 @@ service cloud.firestore {
     }
 
     match /classroom_study_sessions/{sessionId} {
-      allow read: if isClassOwner(resource.data.classId) || isClassMember(resource.data.classId);
+      allow read: if canAccessStudySession(sessionId);
       allow create: if signedIn()
         && isClassOwner(request.resource.data.classId)
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.quizId is string
         && exists(/databases/$(database)/documents/quizzes/$(request.resource.data.quizId))
         && get(/databases/$(database)/documents/quizzes/$(request.resource.data.quizId)).data.visibility == 'public'
+        && request.resource.data.shareAccess == 'link'
         && request.resource.data.status == 'active'
         && request.resource.data.currentQuestionIndex == 0
         && request.resource.data.answerRevealed == false;
@@ -234,6 +236,7 @@ service cloud.firestore {
         && request.resource.data.classId == resource.data.classId
         && request.resource.data.ownerId == resource.data.ownerId
         && request.resource.data.quizId == resource.data.quizId
+        && request.resource.data.shareAccess == resource.data.shareAccess
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['currentQuestionIndex', 'answerRevealed', 'status', 'updatedAt'])
         && request.resource.data.currentQuestionIndex is int

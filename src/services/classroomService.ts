@@ -66,6 +66,7 @@ export interface StudySession {
     ownerName: string;
     quizId: string;
     quizTitle: string;
+    shareAccess: "link";
     status: "active" | "ended";
     currentQuestionIndex: number;
     answerRevealed: boolean;
@@ -182,6 +183,7 @@ export async function createStudySession(
         ownerName,
         quizId: quiz.id,
         quizTitle: quiz.title,
+        shareAccess: "link",
         status: "active",
         currentQuestionIndex: 0,
         answerRevealed: false

@@ -3,7 +3,7 @@
 import { FormEvent, use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, BookOpen, Check, Send, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, Send, Share2, Users } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -23,7 +23,7 @@ import { toast } from "sonner";
 
 export default function StudySessionPage({ params }: { params: Promise<{ sessionId: string }> }) {
     const { sessionId } = use(params);
-    const { user, loading: authLoading } = useAuth();
+    const { user, loading: authLoading, login } = useAuth();
     const { language } = useLanguage();
     const isVietnamese = language === "vi";
     const [session, setSession] = useState<StudySession | null>(null);
@@ -122,6 +122,31 @@ export default function StudySessionPage({ params }: { params: Promise<{ session
         }
     };
 
+    const shareRoom = async () => {
+        if (!session) return;
+        const url = window.location.href;
+        try {
+            if (navigator.share) {
+                await navigator.share({
+                    title: session.quizTitle,
+                    text: isVietnamese ? "Tham gia phòng học cùng mình!" : "Join my study room!",
+                    url
+                });
+                return;
+            }
+        } catch (err) {
+            if (err instanceof DOMException && err.name === "AbortError") return;
+            console.error("Could not open the share dialog:", err);
+        }
+        try {
+            await navigator.clipboard.writeText(url);
+            toast.success(isVietnamese ? "Đã sao chép link phòng học." : "Study room link copied.");
+        } catch (err) {
+            console.error("Could not copy the study room link:", err);
+            toast.error(isVietnamese ? "Không thể chia sẻ phòng. Hãy sao chép URL trên trình duyệt." : "Could not share the room. Copy the browser URL instead.");
+        }
+    };
+
     const toggleOption = (option: string) => {
         if (!isOwner || session?.answerRevealed) return;
         if (question?.type === "multiple") {
@@ -143,6 +168,9 @@ export default function StudySessionPage({ params }: { params: Promise<{ session
                 <main className="mx-auto max-w-xl px-4 pt-36 text-center">
                     <Card><CardContent className="p-8">
                         <p className="font-semibold">{isVietnamese ? "Đăng nhập để tham gia phòng học." : "Sign in to join this study room."}</p>
+                        <Button className="mt-4" onClick={() => void login()}>
+                            {isVietnamese ? "Đăng nhập với Google" : "Sign in with Google"}
+                        </Button>
                     </CardContent></Card>
                 </main>
             </div>
@@ -171,14 +199,22 @@ export default function StudySessionPage({ params }: { params: Promise<{ session
                                     <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
                                         {isVietnamese ? `Chủ phòng: ${session.ownerName}` : `Host: ${session.ownerName}`}
                                     </p>
+                                    <p className="mt-1 text-xs text-[rgb(var(--muted-foreground))]">
+                                        {isVietnamese ? "Ai có link và đăng nhập đều có thể tham gia." : "Anyone with the link can join after signing in."}
+                                    </p>
                                 </div>
-                                <div className="flex items-center gap-2 rounded-xl bg-[rgb(var(--secondary))] px-4 py-3">
-                                    <Users className="h-5 w-5 text-sky-600" />
-                                    <span className="font-semibold">
-                                        {session.status === "active"
-                                            ? (isVietnamese ? "Đang học" : "In progress")
-                                            : (isVietnamese ? "Đã kết thúc" : "Ended")}
-                                    </span>
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <div className="flex items-center gap-2 rounded-xl bg-[rgb(var(--secondary))] px-4 py-3">
+                                        <Users className="h-5 w-5 text-sky-600" />
+                                        <span className="font-semibold">
+                                            {session.status === "active"
+                                                ? (isVietnamese ? "Đang học" : "In progress")
+                                                : (isVietnamese ? "Đã kết thúc" : "Ended")}
+                                        </span>
+                                    </div>
+                                    <Button onClick={() => void shareRoom()} variant="outline" className="gap-2">
+                                        <Share2 className="h-4 w-4" />{isVietnamese ? "Chia sẻ phòng" : "Share room"}
+                                    </Button>
                                 </div>
                             </CardContent>
                         </Card>

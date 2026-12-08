@@ -18,6 +18,12 @@ match /quiz_imports/{userId}/{imageId} {
 }
 ```
 
+## Shared study rooms
+
+Class owners can start a study room from the Classroom page by selecting a public quiz. The host controls the quiz; participants can follow along, chat, and optionally join voice. Room links are accessible to anyone who has the link and signs in.
+
+Deploy the updated `firestore.rules` before using shared rooms so link access, chat, and voice signaling have the intended permissions. Microphone access requires HTTPS (or localhost). Voice currently uses peer-to-peer WebRTC with a public STUN server and no TURN relay, so connections may fail on restrictive networks; use a TURN service or an SFU for more reliable or larger-group voice.
+
 ## Getting Started
 
 First, run the development server:
