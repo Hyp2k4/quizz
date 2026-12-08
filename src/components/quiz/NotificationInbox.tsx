@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { getNotifications, markNotificationAsRead, Notification } from "@/services/quizService";
+import { getNotifications, markNotificationAsRead, Notification, subscribeToNotifications } from "@/services/quizService";
 import { useAuth } from "@/contexts/AuthContext";
 import { Bell, CheckCircle2, MessageSquare, AlertTriangle, ExternalLink, Inbox, X, Clock, Flag } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -17,9 +17,19 @@ export function NotificationInbox() {
     const unreadCount = notifications.filter(n => !n.read).length;
 
     useEffect(() => {
-        if (user) {
-            loadNotifications();
+        if (!user) {
+            setNotifications([]);
+            setLoading(false);
+            return;
         }
+        setLoading(true);
+        return subscribeToNotifications(user.uid, items => {
+            setNotifications(items);
+            setLoading(false);
+        }, error => {
+            console.error("Error subscribing to notifications:", error);
+            setLoading(false);
+        });
     }, [user]);
 
     const loadNotifications = async () => {

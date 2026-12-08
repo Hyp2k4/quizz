@@ -22,10 +22,12 @@ match /quiz_imports/{userId}/{imageId} {
 
 Class owners can create two separate room types from the Classroom page:
 
-- **Group quiz room:** select a public quiz. The host controls the questions while participants follow along and use text chat.
+- **Group quiz room:** select a public quiz. The host controls the questions while participants follow along and can use voice and text chat.
 - **Group voice room:** an independent voice chat with text chat; no quiz is selected.
 
 Room links are accessible to anyone who has the link and signs in.
+
+Signed-in users publish classroom-scoped activity while using the app. Class members can see active users and their current quiz in the Classroom activity dialog, then send an in-app invitation to an open room. Class owners can remove members, and members can leave a class themselves.
 
 Deploy the updated `firestore.rules` before using shared rooms so link access, chat, and voice signaling have the intended permissions. Microphone access requires HTTPS (or localhost). Voice currently uses peer-to-peer WebRTC with a public STUN server and no TURN relay, so connections may fail on restrictive networks; use a TURN service or an SFU for more reliable or larger-group voice.
 

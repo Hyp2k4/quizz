@@ -376,6 +376,23 @@ export default function StudySessionPage({ params }: { params: Promise<{ session
 
                             <Card className="flex min-h-[480px] flex-col">
                                 <CardContent className="flex flex-1 flex-col p-5">
+                                    {session.roomType !== "voice" && (
+                                        <div className="mb-5 rounded-xl border border-[rgb(var(--border))] p-4">
+                                            <h2 className="mb-2 font-bold">{isVietnamese ? "Voice chat" : "Voice chat"}</h2>
+                                            {session.status === "active" ? (
+                                                <StudyVoiceChat
+                                                    sessionId={sessionId}
+                                                    userId={user.uid}
+                                                    userName={user.displayName || user.email || (isVietnamese ? "Học viên" : "Student")}
+                                                    language={language}
+                                                />
+                                            ) : (
+                                                <p className="text-sm text-[rgb(var(--muted-foreground))]">
+                                                    {isVietnamese ? "Buổi học đã kết thúc, voice chat đã đóng." : "The study session has ended and voice chat is closed."}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
                                     <h2 className="mb-4 font-bold">{isVietnamese ? "Trò chuyện" : "Room chat"}</h2>
                                     <div className="flex-1 space-y-3 overflow-y-auto rounded-xl bg-[rgb(var(--secondary))] p-3">
                                         {messages.map(message => (

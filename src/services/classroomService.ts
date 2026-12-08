@@ -35,6 +35,26 @@ export interface ClassroomMember {
     joinedAt?: Timestamp;
 }
 
+export interface ClassroomPresence {
+    id: string;
+    classId: string;
+    userId: string;
+    displayName: string;
+    activityType: "quiz" | "practice" | "voice" | "app";
+    activityTitle: string | null;
+    quizId: string | null;
+    quizTitle: string | null;
+    isActive: boolean;
+    lastActive?: Timestamp;
+}
+
+export interface PresenceActivity {
+    activityType: ClassroomPresence["activityType"];
+    activityTitle: string | null;
+    quizId: string | null;
+    quizTitle: string | null;
+}
+
 export interface ClassAssignment {
     id: string;
     classId: string;
@@ -115,7 +135,10 @@ export async function createClassroom(ownerId: string, ownerName: string, title:
             });
             return true;
         });
-        if (created) return { id: classroomRef.id, title: title.trim(), ownerId, ownerName, joinCode };
+        if (created) {
+            if (typeof window !== "undefined") window.dispatchEvent(new Event("classroom-memberships-changed"));
+            return { id: classroomRef.id, title: title.trim(), ownerId, ownerName, joinCode };
+        }
     }
     throw new Error("Could not allocate a unique class join code.");
 }
@@ -137,6 +160,7 @@ export async function joinClassroom(joinCode: string, user: { uid: string; displ
         joinCode: normalizedCode,
         joinedAt: serverTimestamp()
     });
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("classroom-memberships-changed"));
 }
 
 export async function getMyClassrooms(userId: string): Promise<Classroom[]> {
@@ -163,6 +187,73 @@ export async function getMyClassrooms(userId: string): Promise<Classroom[]> {
 export async function getClassroomMembers(classId: string): Promise<ClassroomMember[]> {
     const snapshot = await getDocs(query(collection(db, "classroom_memberships"), where("classId", "==", classId)));
     return snapshot.docs.map(item => ({ id: item.id, ...item.data() } as ClassroomMember));
+}
+
+export function subscribeToClassroomMembers(
+    classId: string,
+    onChange: (members: ClassroomMember[]) => void,
+    onError: (error: Error) => void
+) {
+    return onSnapshot(
+        query(collection(db, "classroom_memberships"), where("classId", "==", classId)),
+        snapshot => onChange(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as ClassroomMember))),
+        onError
+    );
+}
+
+export function subscribeToClassroomMembership(
+    classId: string,
+    userId: string,
+    onChange: (isMember: boolean) => void,
+    onError: (error: Error) => void
+) {
+    return onSnapshot(doc(db, "classroom_memberships", `${classId}_${userId}`), snapshot => {
+        onChange(snapshot.exists());
+    }, onError);
+}
+
+export async function removeClassroomMember(classId: string, userId: string): Promise<void> {
+    const presenceSnapshot = await getDocs(query(
+        collection(db, "classroom_presence"),
+        where("classId", "==", classId)
+    ));
+    const memberPresence = presenceSnapshot.docs.find(item => item.data().userId === userId);
+    if (memberPresence) await deleteDoc(memberPresence.ref);
+    await deleteDoc(doc(db, "classroom_memberships", `${classId}_${userId}`));
+}
+
+export async function leaveClassroom(classId: string, userId: string): Promise<void> {
+    await removeClassroomMember(classId, userId);
+    if (typeof window !== "undefined") window.dispatchEvent(new Event("classroom-memberships-changed"));
+}
+
+export async function updateClassroomPresence(
+    classId: string,
+    userId: string,
+    displayName: string,
+    activity: PresenceActivity,
+    isActive = true
+): Promise<void> {
+    await setDoc(doc(db, "classroom_presence", `${classId}_${userId}`), {
+        classId,
+        userId,
+        displayName,
+        ...activity,
+        isActive,
+        lastActive: serverTimestamp()
+    }, { merge: true });
+}
+
+export function subscribeToClassroomPresence(
+    classId: string,
+    onChange: (presence: ClassroomPresence[]) => void,
+    onError: (error: Error) => void
+) {
+    return onSnapshot(
+        query(collection(db, "classroom_presence"), where("classId", "==", classId)),
+        snapshot => onChange(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as ClassroomPresence))),
+        onError
+    );
 }
 
 export async function getClassAssignments(classId: string): Promise<ClassAssignment[]> {
@@ -228,6 +319,22 @@ export async function getClassStudySessions(classId: string): Promise<StudySessi
         .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
 }
 
+export function subscribeToClassStudySessions(
+    classId: string,
+    onChange: (sessions: StudySession[]) => void,
+    onError: (error: Error) => void
+) {
+    return onSnapshot(
+        query(collection(db, "classroom_study_sessions"), where("classId", "==", classId)),
+        snapshot => onChange(
+            snapshot.docs
+                .map(item => ({ id: item.id, ...item.data() } as StudySession))
+                .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt))
+        ),
+        onError
+    );
+}
+
 export function subscribeToStudySession(
     sessionId: string,
     onChange: (session: StudySession | null) => void,
@@ -236,6 +343,11 @@ export function subscribeToStudySession(
     return onSnapshot(doc(db, "classroom_study_sessions", sessionId), snapshot => {
         onChange(snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } as StudySession : null);
     }, onError);
+}
+
+export async function getStudySessionById(sessionId: string): Promise<StudySession | null> {
+    const snapshot = await getDoc(doc(db, "classroom_study_sessions", sessionId));
+    return snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } as StudySession : null;
 }
 
 export async function updateStudySession(

@@ -2,10 +2,12 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, Clipboard, GraduationCap, Plus, Users } from "lucide-react";
+import { Activity, ArrowRight, BookOpen, Clipboard, GraduationCap, LogOut, Plus, Users, UserX } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ClassroomActivityDialog } from "@/components/classroom/ClassroomActivityDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { getUserQuizzes, QuizData } from "@/services/quizService";
@@ -14,6 +16,7 @@ import {
     ClassAssignment,
     Classroom,
     ClassroomMember,
+    ClassroomPresence,
     StudySession,
     createClassAssignment,
     createClassroom,
@@ -21,10 +24,15 @@ import {
     createVoiceStudyRoom,
     getAssignmentSubmissions,
     getClassAssignments,
-    getClassroomMembers,
     getClassStudySessions,
     getMyClassrooms,
-    joinClassroom
+    joinClassroom,
+    leaveClassroom,
+    removeClassroomMember,
+    subscribeToClassroomMembership,
+    subscribeToClassroomMembers,
+    subscribeToClassroomPresence,
+    subscribeToClassStudySessions
 } from "@/services/classroomService";
 import { toast } from "sonner";
 
@@ -34,6 +42,7 @@ export default function ClassroomPage() {
     const [classrooms, setClassrooms] = useState<Classroom[]>([]);
     const [selectedId, setSelectedId] = useState("");
     const [members, setMembers] = useState<ClassroomMember[]>([]);
+    const [presenceEntries, setPresenceEntries] = useState<ClassroomPresence[]>([]);
     const [assignments, setAssignments] = useState<ClassAssignment[]>([]);
     const [studySessions, setStudySessions] = useState<StudySession[]>([]);
     const [submissions, setSubmissions] = useState<Record<string, AssignmentSubmission[]>>({});
@@ -43,13 +52,28 @@ export default function ClassroomPage() {
     const [assignmentTitle, setAssignmentTitle] = useState("");
     const [quizId, setQuizId] = useState("");
     const [studyQuizId, setStudyQuizId] = useState("");
+    const [presenceOpen, setPresenceOpen] = useState(false);
+    const [memberToKick, setMemberToKick] = useState<ClassroomMember | null>(null);
+    const [confirmLeave, setConfirmLeave] = useState(false);
     const [dueDate, setDueDate] = useState("");
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
+    const [currentTime, setCurrentTime] = useState(Date.now());
     const [error, setError] = useState("");
     const selectedClass = classrooms.find(classroom => classroom.id === selectedId) || null;
     const isOwner = !!user && selectedClass?.ownerId === user.uid;
     const assignableQuizzes = useMemo(() => quizzes.filter(quiz => quiz.visibility === "public"), [quizzes]);
+    const activePresence = useMemo(() => presenceEntries.filter(person =>
+        person.isActive && !!person.lastActive && currentTime - person.lastActive.toMillis() < 60_000
+    ), [currentTime, presenceEntries]);
+    const activeQuizCounts = useMemo(() => {
+        const counts = new Map<string, number>();
+        activePresence.forEach(person => {
+            if (person.quizTitle) counts.set(person.quizTitle, (counts.get(person.quizTitle) || 0) + 1);
+        });
+        return Array.from(counts.entries());
+    }, [activePresence]);
+    const activeStudyRooms = useMemo(() => studySessions.filter(session => session.status === "active"), [studySessions]);
 
     const reloadClassrooms = useCallback(async () => {
         if (!user) return [];
@@ -87,13 +111,9 @@ export default function ClassroomPage() {
             return;
         }
         Promise.all([
-            getClassroomMembers(selectedClass.id),
-            getClassAssignments(selectedClass.id),
-            getClassStudySessions(selectedClass.id)
-        ]).then(async ([memberData, assignmentData, studySessionData]) => {
-            setMembers(memberData);
+            getClassAssignments(selectedClass.id)
+        ]).then(async ([assignmentData]) => {
             setAssignments(assignmentData);
-            setStudySessions(studySessionData);
             const submissionLists = await Promise.all(
                 assignmentData.map(async assignment => ({
                     id: assignment.id,
@@ -110,6 +130,62 @@ export default function ClassroomPage() {
             setError(language === "vi" ? "Không thể tải thông tin chi tiết của lớp." : "Could not load class details.");
         });
     }, [selectedClass, user, language]);
+
+    useEffect(() => {
+        if (!selectedClass) {
+            setMembers([]);
+            setPresenceEntries([]);
+            return;
+        }
+        const unsubscribeMembers = subscribeToClassroomMembers(
+            selectedClass.id,
+            setMembers,
+            err => {
+                console.error("Could not subscribe to classroom members:", err);
+                toast.error(language === "vi" ? "Không thể tải thành viên lớp." : "Could not load class members.");
+            }
+        );
+        const unsubscribePresence = subscribeToClassroomPresence(
+            selectedClass.id,
+            setPresenceEntries,
+            err => {
+                console.error("Could not subscribe to classroom presence:", err);
+                toast.error(language === "vi" ? "Không thể tải trạng thái hoạt động." : "Could not load activity status.");
+            }
+        );
+        const unsubscribeSessions = subscribeToClassStudySessions(
+            selectedClass.id,
+            setStudySessions,
+            err => {
+                console.error("Could not subscribe to study rooms:", err);
+                toast.error(language === "vi" ? "Không thể tải danh sách phòng học." : "Could not load study rooms.");
+            }
+        );
+        return () => {
+            unsubscribeMembers();
+            unsubscribePresence();
+            unsubscribeSessions();
+        };
+    }, [language, selectedClass]);
+
+    useEffect(() => {
+        const interval = window.setInterval(() => setCurrentTime(Date.now()), 10_000);
+        return () => window.clearInterval(interval);
+    }, []);
+
+    useEffect(() => {
+        if (!selectedClass || !user || isOwner) return;
+        return subscribeToClassroomMembership(selectedClass.id, user.uid, isMember => {
+            if (isMember) return;
+            window.dispatchEvent(new Event("classroom-memberships-changed"));
+            toast.info(language === "vi" ? "Bạn đã bị xóa khỏi lớp học." : "You were removed from this class.");
+            void reloadClassrooms().then(remaining => {
+                setSelectedId(remaining[0]?.id || "");
+            });
+        }, err => {
+            console.error("Could not monitor classroom membership:", err);
+        });
+    }, [isOwner, language, reloadClassrooms, selectedClass, user]);
 
     const handleCreateClass = async (event: FormEvent) => {
         event.preventDefault();
@@ -211,6 +287,45 @@ export default function ClassroomPage() {
         } finally {
             setBusy(false);
         }
+    };
+
+    const handleKickMember = async (member: ClassroomMember | null) => {
+        if (!selectedClass || !member || !isOwner) return;
+        setBusy(true);
+        try {
+            await removeClassroomMember(selectedClass.id, member.userId);
+            setMembers(current => current.filter(item => item.userId !== member.userId));
+            setPresenceEntries(current => current.filter(item => item.userId !== member.userId));
+            toast.success(language === "vi" ? `Đã xóa ${member.displayName} khỏi lớp.` : `${member.displayName} was removed from the class.`);
+        } catch (err) {
+            console.error("Could not remove classroom member:", err);
+            toast.error(language === "vi" ? "Không thể xóa thành viên khỏi lớp." : "Could not remove the member.");
+        } finally {
+            setBusy(false);
+            setMemberToKick(null);
+        }
+    };
+
+    const handleLeaveClass = async () => {
+        if (!selectedClass || !user || isOwner) return;
+        const leavingClassId = selectedClass.id;
+        setBusy(true);
+        try {
+            await leaveClassroom(leavingClassId, user.uid);
+            const remaining = await reloadClassrooms();
+            setSelectedId(remaining[0]?.id || "");
+            toast.success(language === "vi" ? "Bạn đã rời lớp học." : "You left the class.");
+        } catch (err) {
+            console.error("Could not leave classroom:", err);
+            toast.error(language === "vi" ? "Không thể rời lớp học." : "Could not leave the class.");
+        } finally {
+            setBusy(false);
+            setConfirmLeave(false);
+        }
+    };
+
+    const openPresencePopup = () => {
+        setPresenceOpen(true);
     };
 
     const copyJoinCode = async () => {
@@ -323,15 +438,24 @@ export default function ClassroomPage() {
                                                 <p className="text-sm text-[rgb(var(--muted-foreground))]">{isOwner ? (language === "vi" ? "Lớp do bạn quản lý" : "Class you manage") : (language === "vi" ? "Lớp học" : "Class")}</p>
                                                 <h2 className="mt-1 text-2xl font-black">{selectedClass.title}</h2>
                                             </div>
-                                            <div className="flex items-center gap-5">
+                                            <div className="flex flex-wrap items-center gap-3">
                                                 <div className="text-center">
                                                     <Users className="mx-auto h-5 w-5 text-sky-600" />
                                                     <span className="text-sm font-bold">{members.length}</span>
                                                 </div>
+                                                <Button variant="outline" onClick={openPresencePopup} className="gap-2">
+                                                    <Activity className="h-4 w-4 text-emerald-500" />
+                                                    {activePresence.length} {language === "vi" ? "đang hoạt động" : "active"}
+                                                </Button>
                                                 {isOwner && (
                                                     <button onClick={copyJoinCode} className="flex items-center gap-2 rounded-xl border border-[rgb(var(--border))] px-4 py-3 font-mono font-bold tracking-widest hover:bg-[rgb(var(--secondary))]">
                                                         {selectedClass.joinCode}<Clipboard className="h-4 w-4" />
                                                     </button>
+                                                )}
+                                                {!isOwner && (
+                                                    <Button variant="outline" onClick={() => setConfirmLeave(true)} disabled={busy} className="gap-2 text-red-600">
+                                                        <LogOut className="h-4 w-4" />{language === "vi" ? "Rời lớp" : "Leave class"}
+                                                    </Button>
                                                 )}
                                             </div>
                                         </CardContent>
@@ -378,7 +502,7 @@ export default function ClassroomPage() {
                                                     </Button>
                                                 </form>
                                                 <p className="mt-2 text-sm text-[rgb(var(--muted-foreground))]">
-                                                    {language === "vi" ? "Chỉ chủ phòng làm bài và điều khiển câu hỏi; các thành viên theo dõi tiến độ." : "Only the host answers and controls questions; members follow the progress."}
+                                                    {language === "vi" ? "Chỉ chủ phòng làm bài và điều khiển câu hỏi; các thành viên theo dõi tiến độ, bật mic hoặc nhắn tin để trao đổi." : "Only the host answers and controls questions; members follow along and can talk by voice or text chat."}
                                                 </p>
                                             </CardContent>
                                         </Card>
@@ -513,8 +637,19 @@ export default function ClassroomPage() {
                                             ) : (
                                                 <div className="grid gap-3 sm:grid-cols-2">
                                                     {members.map(member => (
-                                                        <div key={member.id} className="rounded-xl border border-[rgb(var(--border))] p-3">
-                                                            <p className="font-semibold">{member.displayName}</p>
+                                                        <div key={member.id} className="flex items-center justify-between gap-3 rounded-xl border border-[rgb(var(--border))] p-3">
+                                                            <p className="truncate font-semibold">{member.displayName}</p>
+                                                            {isOwner && (
+                                                                <Button
+                                                                    variant="outline"
+                                                                    size="sm"
+                                                                    disabled={busy}
+                                                                    onClick={() => setMemberToKick(member)}
+                                                                    className="shrink-0 gap-2 text-red-600"
+                                                                >
+                                                                    <UserX className="h-4 w-4" />{language === "vi" ? "Xóa" : "Remove"}
+                                                                </Button>
+                                                            )}
                                                         </div>
                                                     ))}
                                                 </div>
@@ -527,6 +662,40 @@ export default function ClassroomPage() {
                     </div>
                 )}
             </main>
+            {presenceOpen && selectedClass && user && (
+                <ClassroomActivityDialog
+                    activeMembers={activePresence}
+                    quizCounts={activeQuizCounts}
+                    activeRooms={activeStudyRooms}
+                    currentUserId={user.uid}
+                    inviterName={user.displayName || user.email || (language === "vi" ? "Một thành viên lớp" : "A class member")}
+                    classTitle={selectedClass.title}
+                    language={language}
+                    onClose={() => setPresenceOpen(false)}
+                />
+            )}
+            <ConfirmDialog
+                isOpen={!!memberToKick}
+                title={language === "vi" ? "Xóa thành viên khỏi lớp?" : "Remove member from class?"}
+                description={language === "vi"
+                    ? `Bạn có chắc muốn xóa ${memberToKick?.displayName || "thành viên này"} khỏi lớp?`
+                    : `Are you sure you want to remove ${memberToKick?.displayName || "this member"} from the class?`}
+                confirmText={language === "vi" ? "Xóa thành viên" : "Remove member"}
+                cancelText={language === "vi" ? "Hủy" : "Cancel"}
+                variant="danger"
+                onConfirm={() => void handleKickMember(memberToKick)}
+                onCancel={() => setMemberToKick(null)}
+            />
+            <ConfirmDialog
+                isOpen={confirmLeave}
+                title={language === "vi" ? "Rời lớp học?" : "Leave this class?"}
+                description={language === "vi" ? "Bạn sẽ không còn thấy các phòng và bài tập của lớp này." : "You will no longer see this class's rooms or assignments."}
+                confirmText={language === "vi" ? "Rời lớp" : "Leave class"}
+                cancelText={language === "vi" ? "Ở lại" : "Stay"}
+                variant="danger"
+                onConfirm={() => void handleLeaveClass()}
+                onCancel={() => setConfirmLeave(false)}
+            />
         </div>
     );
 }

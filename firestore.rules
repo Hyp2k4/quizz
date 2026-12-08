@@ -169,7 +169,10 @@ service cloud.firestore {
     }
 
     match /classroom_memberships/{membershipId} {
-      allow read: if isClassOwner(resource.data.classId) || isClassMember(resource.data.classId);
+      allow get: if signedIn()
+        && membershipId.matches('.*_' + request.auth.uid + '$');
+      allow get: if isClassOwner(resource.data.classId) || isClassMember(resource.data.classId);
+      allow list: if isClassOwner(resource.data.classId) || isClassMember(resource.data.classId);
       allow create: if signedIn()
         && request.resource.data.userId == request.auth.uid
         && membershipId == request.resource.data.classId + "_" + request.auth.uid
@@ -178,6 +181,31 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/classroom_invites/$(request.resource.data.joinCode)).data.classroomId == request.resource.data.classId
         && get(classroomPath(request.resource.data.classId)).data.joinCode == request.resource.data.joinCode;
       allow update: if false;
+      allow delete: if signedIn()
+        && (resource.data.userId == request.auth.uid || isClassOwner(resource.data.classId));
+    }
+
+    match /classroom_presence/{presenceId} {
+      function canWriteOwnPresence() {
+        return signedIn()
+          && request.resource.data.userId == request.auth.uid
+          && presenceId == request.resource.data.classId + "_" + request.auth.uid
+          && (isClassOwner(request.resource.data.classId) || isClassMember(request.resource.data.classId))
+          && request.resource.data.displayName is string
+          && request.resource.data.activityType in ['quiz', 'practice', 'voice', 'app']
+          && request.resource.data.isActive is bool
+          && request.resource.data.lastActive == request.time;
+      }
+
+      allow get: if signedIn() && presenceId.matches('.*_' + request.auth.uid + '$');
+      allow get: if isClassOwner(resource.data.classId) || isClassMember(resource.data.classId);
+      allow list: if isClassOwner(resource.data.classId) || isClassMember(resource.data.classId);
+      allow create: if canWriteOwnPresence();
+      allow update: if canWriteOwnPresence()
+        && request.resource.data.classId == resource.data.classId
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['displayName', 'activityType', 'activityTitle', 'quizId', 'quizTitle', 'isActive', 'lastActive']);
       allow delete: if signedIn()
         && (resource.data.userId == request.auth.uid || isClassOwner(resource.data.classId));
     }
@@ -327,7 +355,7 @@ service cloud.firestore {
     // Default fallback
     match /{document=**} {
       allow read, write: if signedIn()
-        && !document.matches('^(quiz_results|quiz_challenges|classrooms|classroom_invites|classroom_memberships|class_assignments|class_assignment_submissions|classroom_study_sessions)(/.*)?$');
+        && !document.matches('^(quiz_results|quiz_challenges|classrooms|classroom_invites|classroom_memberships|classroom_presence|class_assignments|class_assignment_submissions|classroom_study_sessions)(/.*)?$');
     }
   }
 }
