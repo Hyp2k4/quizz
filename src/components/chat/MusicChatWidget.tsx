@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
     ListMusic,
     MessageCircle,
@@ -20,8 +20,11 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import {
+    createSoundCloudTrackId,
     deleteMusicTrack,
+    extractSoundCloudUrl,
     extractYouTubeVideoId,
+    getMusicTrackId,
     MusicTrack,
     saveMusicTrack,
     subscribeToMusicTracks,
@@ -59,7 +62,22 @@ interface YouTubeApi {
     PlayerState: { ENDED: number };
 }
 
+interface SoundCloudPlayer {
+    bind: (event: string, callback: () => void) => void;
+    pause: () => void;
+    play: () => void;
+    seekTo: (milliseconds: number) => void;
+}
+
+interface SoundCloudApi {
+    Widget: {
+        (iframe: HTMLIFrameElement): SoundCloudPlayer;
+        Events: { FINISH: string };
+    };
+}
+
 let youtubeApiPromise: Promise<YouTubeApi> | null = null;
+let soundCloudApiPromise: Promise<SoundCloudApi> | null = null;
 
 const loadYouTubeApi = () => {
     if (window.YT?.Player) return Promise.resolve(window.YT);
@@ -93,19 +111,59 @@ const loadYouTubeApi = () => {
     return youtubeApiPromise;
 };
 
+const loadSoundCloudApi = () => {
+    if (window.SC?.Widget) return Promise.resolve(window.SC);
+    if (soundCloudApiPromise) return soundCloudApiPromise;
+
+    soundCloudApiPromise = new Promise<SoundCloudApi>((resolve, reject) => {
+        let script = document.querySelector<HTMLScriptElement>('script[src="https://w.soundcloud.com/player/api.js"]');
+        if (!script) {
+            script = document.createElement("script");
+            script.src = "https://w.soundcloud.com/player/api.js";
+            script.async = true;
+            document.head.appendChild(script);
+        }
+
+        script.addEventListener("load", () => {
+            if (window.SC?.Widget) {
+                resolve(window.SC);
+            } else {
+                reject(new Error("SoundCloud player API did not initialize."));
+            }
+        }, { once: true });
+        script.addEventListener("error", () => reject(new Error("Failed to load SoundCloud player API.")), { once: true });
+    }).catch((loadError: Error) => {
+        soundCloudApiPromise = null;
+        throw loadError;
+    });
+
+    return soundCloudApiPromise;
+};
+
 const emptyTrackList: MusicTrack[] = [];
 
 declare global {
     interface Window {
         YT?: YouTubeApi;
         onYouTubeIframeAPIReady?: () => void;
+        SC?: SoundCloudApi;
     }
 }
 
 const initialMessages: ConversationMessage[] = [{
     role: "bot",
-    text: "Chào bạn! Gửi link YouTube để phát/lưu nhạc. Lệnh: “phát [tên bài]”, “tạm dừng”, “bài tiếp theo”, “lặp một bài”, “lặp playlist”, “xóa [tên bài]”.",
+    text: "Chào bạn! Gửi link YouTube hoặc SoundCloud để phát/lưu nhạc. Lệnh: “phát [tên bài]”, “tạm dừng”, “bài tiếp theo”, “lặp một bài”, “lặp playlist”, “xóa [tên bài]”.",
 }];
+
+const getSoundCloudTitle = (url: string) => {
+    const slug = new URL(url).pathname.split("/").filter(Boolean).pop();
+    if (!slug) return "SoundCloud";
+    try {
+        return decodeURIComponent(slug).replace(/[-_]+/g, " ").slice(0, 100) || "SoundCloud";
+    } catch {
+        return "SoundCloud";
+    }
+};
 
 export function MusicChatWidget() {
     const { user, loading, login } = useAuth();
@@ -120,6 +178,7 @@ export function MusicChatWidget() {
     const [error, setError] = useState("");
     const playerContainerRef = useRef<HTMLDivElement>(null);
     const playerRef = useRef<YouTubePlayer | null>(null);
+    const soundCloudPlayerRef = useRef<SoundCloudPlayer | null>(null);
     const tracksRef = useRef<MusicTrack[]>([]);
     const activeTrackRef = useRef<MusicTrack | null>(null);
     const repeatModeRef = useRef<RepeatMode>("off");
@@ -152,62 +211,121 @@ export function MusicChatWidget() {
         repeatModeRef.current = repeatMode;
     }, [repeatMode]);
 
+    const handleTrackFinished = useCallback((restart: () => void) => {
+        const currentMode = repeatModeRef.current;
+        if (currentMode === "one") {
+            restart();
+            return;
+        }
+
+        if (currentMode === "all" && tracksRef.current.length > 0) {
+            const currentTrack = activeTrackRef.current;
+            if (!currentTrack) return;
+            const currentId = getMusicTrackId(currentTrack);
+            const currentIndex = tracksRef.current.findIndex((track) => getMusicTrackId(track) === currentId);
+            const nextTrack = tracksRef.current[(currentIndex + 1) % tracksRef.current.length];
+            if (getMusicTrackId(nextTrack) === currentId) {
+                restart();
+            } else {
+                setActiveTrack(nextTrack);
+            }
+        }
+    }, []);
+
     useEffect(() => {
         if (!isOpen || !activeTrack) {
             playerRef.current?.destroy();
             playerRef.current = null;
+            soundCloudPlayerRef.current = null;
+            playerContainerRef.current?.replaceChildren();
             return;
         }
 
         let cancelled = false;
+        if (activeTrack.provider === "soundcloud" && activeTrack.url) {
+            playerRef.current?.destroy();
+            playerRef.current = null;
+            soundCloudPlayerRef.current = null;
+
+            const container = playerContainerRef.current;
+            if (!container) return;
+
+            const iframe = document.createElement("iframe");
+            iframe.src = `https://w.soundcloud.com/player/?url=${encodeURIComponent(activeTrack.url)}&auto_play=true&visual=false`;
+            iframe.allow = "autoplay";
+            iframe.title = `SoundCloud player: ${activeTrack.title}`;
+            iframe.className = "h-full w-full border-0";
+            container.replaceChildren(iframe);
+
+            void loadSoundCloudApi()
+                .then((soundCloud) => {
+                    if (cancelled) return;
+                    const player = soundCloud.Widget(iframe);
+                    soundCloudPlayerRef.current = player;
+                    player.bind(soundCloud.Widget.Events.FINISH, () => {
+                        handleTrackFinished(() => {
+                            player.seekTo(0);
+                            player.play();
+                        });
+                    });
+                })
+                .catch((loadError: Error) => {
+                    if (cancelled) return;
+                    console.error("Failed to initialize SoundCloud player:", loadError);
+                    setError(language === "vi" ? "Không thể tải trình phát SoundCloud." : "Could not load the SoundCloud player.");
+                });
+
+            return () => {
+                cancelled = true;
+                if (soundCloudPlayerRef.current) soundCloudPlayerRef.current = null;
+                iframe.remove();
+            };
+        }
+
+        if (activeTrack.provider === "soundcloud") {
+            console.error("Cannot initialize SoundCloud player without a valid track URL.");
+            return;
+        }
+
+        soundCloudPlayerRef.current = null;
+        playerContainerRef.current?.replaceChildren();
+        const videoId = activeTrack.videoId;
+        if (!videoId) {
+            console.error("Cannot initialize YouTube player without a valid video ID.");
+            return;
+        }
         void loadYouTubeApi()
             .then((youtube) => {
                 if (cancelled || !playerContainerRef.current) return;
 
                 if (playerRef.current) {
-                    playerRef.current.loadVideoById(activeTrack.videoId);
+                    playerRef.current.loadVideoById(videoId);
                     return;
                 }
 
                 playerRef.current = new youtube.Player(playerContainerRef.current, {
-                    videoId: activeTrack.videoId,
+                    videoId,
                     playerVars: { autoplay: 1, controls: 1, playsinline: 1 },
                     events: {
                         onStateChange: ({ data, target }) => {
                             if (data !== youtube.PlayerState.ENDED) return;
-
-                            const currentMode = repeatModeRef.current;
-                            if (currentMode === "one") {
+                            handleTrackFinished(() => {
                                 target.seekTo(0, true);
                                 target.playVideo();
-                                return;
-                            }
-
-                            if (currentMode === "all" && tracksRef.current.length > 0) {
-                                const currentIndex = tracksRef.current.findIndex(
-                                    (track) => track.videoId === activeTrackRef.current?.videoId
-                                );
-                                const nextTrack = tracksRef.current[(currentIndex + 1) % tracksRef.current.length];
-                                if (nextTrack.videoId === activeTrackRef.current?.videoId) {
-                                    target.seekTo(0, true);
-                                    target.playVideo();
-                                } else {
-                                    setActiveTrack(nextTrack);
-                                }
-                            }
+                            });
                         }
                     },
                 });
             })
             .catch((loadError: Error) => {
                 console.error("Failed to initialize YouTube player:", loadError);
-                setError("Không thể tải trình phát YouTube.");
+                setError(language === "vi" ? "Không thể tải trình phát YouTube." : "Could not load the YouTube player.");
             });
 
         return () => {
             cancelled = true;
         };
-    }, [activeTrack, isOpen]);
+    }, [activeTrack, handleTrackFinished, isOpen, language]);
 
     useEffect(() => {
         if (isOpen && activeTab === "chat") {
@@ -231,21 +349,40 @@ export function MusicChatWidget() {
         }
 
         const input = rawMessage.trim();
-        const youtubeUrl = input.match(/https?:\/\/\S+/i)?.[0]?.replace(/[),.!?]+$/, "");
+        const musicUrl = input.match(/https?:\/\/\S+/i)?.[0]?.replace(/[),.!?]+$/, "");
 
-        if (youtubeUrl) {
-            const videoId = extractYouTubeVideoId(youtubeUrl);
-            if (!videoId) {
-                addMessage({ role: "bot", text: "Link chưa hợp lệ. Hãy gửi link video YouTube hoặc YouTube Shorts." });
+        if (musicUrl) {
+            const videoId = extractYouTubeVideoId(musicUrl);
+            const soundCloudUrl = extractSoundCloudUrl(musicUrl);
+            if (!videoId && !soundCloudUrl) {
+                addMessage({ role: "bot", text: "Link chưa hợp lệ. Hãy gửi link video YouTube hoặc SoundCloud." });
                 return;
             }
 
             const title = input
-                .slice(0, input.indexOf(youtubeUrl))
+                .slice(0, input.indexOf(musicUrl))
                 .replace(/^\s*(thêm|lưu|phát|play|add|save)\s*/i, "")
                 .replace(/[\s|:–-]+$/, "")
-                .trim() || `YouTube ${videoId}`;
-            const track = { videoId, title };
+                .trim();
+            let track: MusicTrack;
+            if (soundCloudUrl) {
+                track = {
+                    trackId: createSoundCloudTrackId(soundCloudUrl),
+                    provider: "soundcloud",
+                    url: soundCloudUrl,
+                    title: title || getSoundCloudTitle(soundCloudUrl),
+                };
+            } else if (videoId) {
+                track = {
+                    trackId: videoId,
+                    provider: "youtube",
+                    videoId,
+                    title: title || `YouTube ${videoId}`,
+                };
+            } else {
+                addMessage({ role: "bot", text: "Link chưa hợp lệ. Hãy gửi link video YouTube hoặc SoundCloud." });
+                return;
+            }
             const saveOnly = /^\s*(thêm|lưu|add|save)\b/i.test(input);
 
             try {
@@ -253,7 +390,7 @@ export function MusicChatWidget() {
                 if (!saveOnly) playTrack(track);
                 addMessage({
                     role: "bot",
-                    text: saveOnly ? `Đã lưu “${title}” vào playlist của bạn.` : `Đang phát “${title}” và đã lưu vào playlist.`,
+                    text: saveOnly ? `Đã lưu “${track.title}” vào playlist của bạn.` : `Đang phát “${track.title}” và đã lưu vào playlist.`,
                 });
             } catch (saveError) {
                 console.error("Failed to save music track:", saveError);
@@ -282,17 +419,18 @@ export function MusicChatWidget() {
         }
 
         if (/^(tạm dừng|dừng|pause)\b/.test(normalized)) {
-            playerRef.current?.pauseVideo();
+            if (activeTrack?.provider === "soundcloud") soundCloudPlayerRef.current?.pause();
+            else playerRef.current?.pauseVideo();
             addMessage({ role: "bot", text: activeTrack ? "Đã gửi lệnh tạm dừng." : "Chưa có bài nào đang phát." });
             return;
         }
 
         if (/^(bài tiếp theo|tiếp theo|next)\b/.test(normalized)) {
             if (tracks.length === 0) {
-                addMessage({ role: "bot", text: "Playlist của bạn đang trống. Gửi link YouTube để thêm nhạc nhé." });
+                addMessage({ role: "bot", text: "Playlist của bạn đang trống. Gửi link YouTube hoặc SoundCloud để thêm nhạc nhé." });
                 return;
             }
-            const currentIndex = tracks.findIndex((track) => track.videoId === activeTrack?.videoId);
+            const currentIndex = tracks.findIndex((track) => getMusicTrackId(track) === (activeTrack ? getMusicTrackId(activeTrack) : ""));
             const nextTrack = tracks[(currentIndex + 1 + tracks.length) % tracks.length];
             playTrack(nextTrack);
             addMessage({ role: "bot", text: `Đang phát “${nextTrack.title}”.` });
@@ -308,8 +446,9 @@ export function MusicChatWidget() {
             }
 
             try {
-                await deleteMusicTrack(user.uid, track.videoId);
-                if (activeTrack?.videoId === track.videoId) setActiveTrack(null);
+                const trackId = getMusicTrackId(track);
+                await deleteMusicTrack(user.uid, trackId);
+                if (activeTrack && getMusicTrackId(activeTrack) === trackId) setActiveTrack(null);
                 addMessage({ role: "bot", text: `Đã xóa “${track.title}” khỏi playlist.` });
             } catch (deleteError) {
                 console.error("Failed to delete music track:", deleteError);
@@ -324,7 +463,7 @@ export function MusicChatWidget() {
                 ? tracks.find((item) => item.title.toLocaleLowerCase("vi").includes(titleQuery))
                 : tracks[0];
             if (!track) {
-                addMessage({ role: "bot", text: "Chưa tìm thấy bài trong playlist. Gửi link YouTube để phát hoặc lưu bài nhé." });
+                addMessage({ role: "bot", text: "Chưa tìm thấy bài trong playlist. Gửi link YouTube hoặc SoundCloud để phát hoặc lưu bài nhé." });
                 return;
             }
             playTrack(track);
@@ -335,12 +474,12 @@ export function MusicChatWidget() {
         if (/^(playlist|danh sách|nhạc của tôi)\b/.test(normalized)) {
             addMessage({
                 role: "bot",
-                text: tracks.length ? `Playlist cá nhân của bạn có ${tracks.length} bài. Mở tab “Playlist” để xem.` : "Playlist của bạn đang trống. Gửi link YouTube để bắt đầu thêm nhạc nhé.",
+                text: tracks.length ? `Playlist cá nhân của bạn có ${tracks.length} bài. Mở tab “Playlist” để xem.` : "Playlist của bạn đang trống. Gửi link YouTube hoặc SoundCloud để bắt đầu thêm nhạc nhé.",
             });
             return;
         }
 
-        addMessage({ role: "bot", text: "Mình có thể phát link YouTube, phát bài đã lưu, tạm dừng, chuyển bài, lặp một bài/playlist hoặc xóa bài. Gửi link YouTube để bắt đầu nhé." });
+        addMessage({ role: "bot", text: "Mình có thể phát link YouTube hoặc SoundCloud, phát bài đã lưu, tạm dừng, chuyển bài, lặp một bài/playlist hoặc xóa bài. Gửi link để bắt đầu nhé." });
     };
 
     const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -357,8 +496,9 @@ export function MusicChatWidget() {
     const handleDeleteTrack = async (track: MusicTrack) => {
         if (!user) return;
         try {
-            await deleteMusicTrack(user.uid, track.videoId);
-            if (activeTrack?.videoId === track.videoId) setActiveTrack(null);
+            const trackId = getMusicTrackId(track);
+            await deleteMusicTrack(user.uid, trackId);
+            if (activeTrack && getMusicTrackId(activeTrack) === trackId) setActiveTrack(null);
             setError("");
         } catch (deleteError) {
             console.error("Failed to delete music track:", deleteError);
@@ -428,7 +568,10 @@ export function MusicChatWidget() {
                                         variant="ghost"
                                         size="icon"
                                         aria-label={language === "vi" ? "Tạm dừng" : "Pause"}
-                                        onClick={() => playerRef.current?.pauseVideo()}
+                                        onClick={() => {
+                                            if (activeTrack.provider === "soundcloud") soundCloudPlayerRef.current?.pause();
+                                            else playerRef.current?.pauseVideo();
+                                        }}
                                         className="h-8 w-8 shrink-0"
                                     >
                                         <Pause className="h-4 w-4" />
@@ -462,7 +605,7 @@ export function MusicChatWidget() {
                                     <Input
                                         value={message}
                                         onChange={(event) => setMessage(event.target.value)}
-                                        placeholder={language === "vi" ? "Gửi link YouTube hoặc lệnh..." : "YouTube link or command..."}
+                                        placeholder={language === "vi" ? "Gửi link YouTube/SoundCloud hoặc lệnh..." : "YouTube/SoundCloud link or command..."}
                                         aria-label={language === "vi" ? "Tin nhắn cho chatbot nhạc" : "Message the music chatbot"}
                                         className="min-w-0 rounded-full bg-zinc-100 dark:bg-zinc-800"
                                     />
@@ -474,12 +617,12 @@ export function MusicChatWidget() {
                         ) : (
                             <div className="flex-1 space-y-2 overflow-y-auto p-3">
                                 {tracks.length === 0 ? (
-                                    <div className="px-3 py-8 text-center text-sm text-zinc-500">{language === "vi" ? "Playlist đang trống. Gửi link YouTube trong tab Chat để thêm nhạc." : "Your playlist is empty. Send a YouTube link in Chat to add music."}</div>
+                                    <div className="px-3 py-8 text-center text-sm text-zinc-500">{language === "vi" ? "Playlist đang trống. Gửi link YouTube hoặc SoundCloud trong tab Chat để thêm nhạc." : "Your playlist is empty. Send a YouTube or SoundCloud link in Chat to add music."}</div>
                                 ) : tracks.map((track) => (
-                                    <div key={track.videoId} className="flex items-center gap-2 rounded-xl border border-zinc-200 p-2 dark:border-zinc-800">
+                                    <div key={getMusicTrackId(track)} className="flex items-center gap-2 rounded-xl border border-zinc-200 p-2 dark:border-zinc-800">
                                         <button onClick={() => playTrack(track)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
                                             <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-violet-100 text-violet-600 dark:bg-violet-950 dark:text-violet-300">
-                                                {activeTrack?.videoId === track.videoId ? <Music2 className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                                                {activeTrack && getMusicTrackId(activeTrack) === getMusicTrackId(track) ? <Music2 className="h-4 w-4" /> : <Play className="h-4 w-4" />}
                                             </span>
                                             <span className="truncate text-sm font-medium">{track.title}</span>
                                         </button>

@@ -363,16 +363,33 @@ service cloud.firestore {
 
     }
 
-    match /music_playlists/{userId}/tracks/{videoId} {
+    match /music_playlists/{userId}/tracks/{trackId} {
       function isPlaylistOwner() {
         return signedIn() && request.auth.uid == userId;
       }
 
       allow read, delete: if isPlaylistOwner();
       allow create, update: if isPlaylistOwner()
-        && request.resource.data.keys().hasOnly(['videoId', 'title', 'addedAt'])
-        && request.resource.data.videoId == videoId
-        && videoId.matches('^[A-Za-z0-9_-]{11}$')
+        && request.resource.data.keys().hasOnly(['trackId', 'provider', 'videoId', 'url', 'title', 'addedAt'])
+        && request.resource.data.keys().hasAll(['trackId', 'provider', 'title', 'addedAt'])
+        && request.resource.data.trackId == trackId
+        && (
+          (request.resource.data.provider == 'youtube'
+            && request.resource.data.keys().hasAll(['videoId'])
+            && !request.resource.data.keys().hasAny(['url'])
+            && request.resource.data.videoId == trackId
+            && trackId.matches('^[A-Za-z0-9_-]{11}$'))
+          ||
+          (request.resource.data.provider == 'soundcloud'
+            && request.resource.data.keys().hasAll(['url'])
+            && !request.resource.data.keys().hasAny(['videoId'])
+            && trackId.matches('^sc-[A-Za-z0-9_-]+$')
+            && trackId.size() <= 1400
+            && request.resource.data.url is string
+            && request.resource.data.url.size() <= 1000
+            && (request.resource.data.url.matches('^https://(www\\.)?(m\\.)?soundcloud\\.com/.+$')
+              || request.resource.data.url.matches('^https://on\\.soundcloud\\.com/.+$')))
+        )
         && request.resource.data.title is string
         && request.resource.data.title.size() > 0
         && request.resource.data.title.size() <= 100
