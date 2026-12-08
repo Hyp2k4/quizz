@@ -104,12 +104,6 @@ export interface StudyMessage {
     createdAt?: Timestamp;
 }
 
-export interface StudyVoiceParticipant {
-    id: string;
-    userId: string;
-    userName: string;
-}
-
 export async function createClassroom(ownerId: string, ownerName: string, title: string): Promise<Classroom> {
     for (let attempt = 0; attempt < 5; attempt++) {
         const codeAlphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -389,30 +383,6 @@ export async function sendStudyMessage(
         text: normalizedText,
         createdAt: serverTimestamp()
     });
-}
-
-export function subscribeToStudyVoiceParticipants(
-    sessionId: string,
-    onChange: (participants: StudyVoiceParticipant[]) => void,
-    onError: (error: Error) => void
-) {
-    return onSnapshot(
-        collection(db, "classroom_study_sessions", sessionId, "voice_participants"),
-        snapshot => onChange(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as StudyVoiceParticipant))),
-        onError
-    );
-}
-
-export async function joinStudyVoice(sessionId: string, userId: string, userName: string): Promise<void> {
-    await setDoc(doc(db, "classroom_study_sessions", sessionId, "voice_participants", userId), {
-        userId,
-        userName,
-        joinedAt: serverTimestamp()
-    });
-}
-
-export async function leaveStudyVoice(sessionId: string, userId: string): Promise<void> {
-    await deleteDoc(doc(db, "classroom_study_sessions", sessionId, "voice_participants", userId));
 }
 
 export async function createClassAssignment(

@@ -29,7 +29,15 @@ Room links are accessible to anyone who has the link and signs in.
 
 Signed-in users publish classroom-scoped activity while using the app. Class members can see active users and their current quiz in the Classroom activity dialog, then send an in-app invitation to an open room. Class owners can remove members, and members can leave a class themselves.
 
-Deploy the updated `firestore.rules` before using shared rooms so link access, chat, and voice signaling have the intended permissions. Microphone access requires HTTPS (or localhost). Voice currently uses peer-to-peer WebRTC with a public STUN server and no TURN relay, so connections may fail on restrictive networks; use a TURN service or an SFU for more reliable or larger-group voice.
+Deploy the updated `firestore.rules` before using shared rooms. Voice uses LiveKit as an SFU, so participants publish one audio stream instead of connecting to every other participant. Configure these server-only variables from a LiveKit Cloud project:
+
+```text
+LIVEKIT_URL=wss://your-project.livekit.cloud
+LIVEKIT_API_KEY=your-api-key
+LIVEKIT_API_SECRET=your-api-secret
+```
+
+Do not prefix these values with `NEXT_PUBLIC_` or commit them. The app issues short-lived, room-scoped LiveKit tokens only after validating the signed-in Firebase user and access to the study room. Microphone access requires HTTPS (or localhost).
 
 ## Getting Started
 
