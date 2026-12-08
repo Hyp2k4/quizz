@@ -92,9 +92,24 @@ export interface StudySession {
     status: "active" | "ended";
     currentQuestionIndex: number;
     answerRevealed: boolean;
+    answererUserId?: string | null;
+    answererName?: string | null;
+    currentAnswer?: string | string[] | null;
     createdAt?: Timestamp;
     updatedAt?: Timestamp;
 }
+
+export interface StudyParticipant {
+    id: string;
+    userId: string;
+    userName: string;
+    lastActive?: Timestamp;
+}
+
+export type StudySessionUpdate = Partial<Pick<
+    StudySession,
+    "currentQuestionIndex" | "answerRevealed" | "status" | "answererUserId" | "answererName" | "currentAnswer"
+>>;
 
 export interface StudyMessage {
     id: string;
@@ -275,7 +290,10 @@ export async function createQuizStudyRoom(
         shareAccess: "link",
         status: "active",
         currentQuestionIndex: 0,
-        answerRevealed: false
+        answerRevealed: false,
+        answererUserId: null,
+        answererName: null,
+        currentAnswer: null
     };
     await setDoc(sessionRef, { ...session, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
     return { id: sessionRef.id, ...session };
@@ -297,7 +315,10 @@ export async function createVoiceStudyRoom(
         shareAccess: "link",
         status: "active",
         currentQuestionIndex: 0,
-        answerRevealed: false
+        answerRevealed: false,
+        answererUserId: null,
+        answererName: null,
+        currentAnswer: null
     };
     await setDoc(sessionRef, { ...session, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
     return { id: sessionRef.id, ...session };
@@ -346,10 +367,44 @@ export async function getStudySessionById(sessionId: string): Promise<StudySessi
 
 export async function updateStudySession(
     sessionId: string,
-    updates: Pick<StudySession, "currentQuestionIndex" | "answerRevealed" | "status">
+    updates: StudySessionUpdate
 ): Promise<void> {
     await updateDoc(doc(db, "classroom_study_sessions", sessionId), {
         ...updates,
+        updatedAt: serverTimestamp()
+    });
+}
+
+export function subscribeToStudyParticipants(
+    sessionId: string,
+    onChange: (participants: StudyParticipant[]) => void,
+    onError: (error: Error) => void
+) {
+    return onSnapshot(
+        collection(db, "classroom_study_sessions", sessionId, "participants"),
+        snapshot => onChange(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as StudyParticipant))),
+        onError
+    );
+}
+
+export async function updateStudyParticipantPresence(
+    sessionId: string,
+    userId: string,
+    userName: string
+): Promise<void> {
+    await setDoc(doc(db, "classroom_study_sessions", sessionId, "participants", userId), {
+        userId,
+        userName,
+        lastActive: serverTimestamp()
+    }, { merge: true });
+}
+
+export async function submitStudyAnswer(
+    sessionId: string,
+    answer: string | string[]
+): Promise<void> {
+    await updateDoc(doc(db, "classroom_study_sessions", sessionId), {
+        currentAnswer: answer,
         updatedAt: serverTimestamp()
     });
 }

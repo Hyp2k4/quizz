@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Plus, Save, Upload, FileUp, ArrowLeft, ClipboardList, Sparkles, Trash2, Eraser, Zap, X, Search, BookOpen, RotateCcw } from "lucide-react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/Button";
-import { Question, QuestionCard } from "@/components/quiz/QuestionCard";
+import { AnswerVerificationResult, Question, QuestionCard } from "@/components/quiz/QuestionCard";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -52,6 +52,36 @@ function stripLeadingLetterLabel(raw: string): string {
 }
 
 type AnswerAssignment = { qIdx: number; letterIndex: number; content: string };
+type AnswerCheckInput = {
+    id: string;
+    question: string;
+    questionType: Question["type"];
+    options: string[];
+    proposedAnswers: string[];
+};
+type AnswerCheckApiResponse = {
+    error?: string;
+    details?: string;
+    status?: number;
+    results?: Array<AnswerVerificationResult & { id: string }>;
+};
+
+const MAX_GEMINI_RETRIES = 3;
+const transientGeminiStatuses = new Set([429, 500, 502, 503, 504]);
+
+function retryDelayMs(retryAfter: string | null, attempt: number): number {
+    if (retryAfter) {
+        const seconds = Number(retryAfter);
+        const retryAt = Date.parse(retryAfter);
+        const suggestedDelay = Number.isFinite(seconds)
+            ? seconds * 1000
+            : retryAt - Date.now();
+        if (Number.isFinite(suggestedDelay) && suggestedDelay > 0) {
+            return Math.min(10_000, Math.max(500, suggestedDelay));
+        }
+    }
+    return Math.min(8_000, 1000 * (2 ** attempt) + Math.floor(Math.random() * 250));
+}
 
 function answerKeyPlainText(raw: string): string {
     return raw
@@ -211,6 +241,10 @@ function escapeImportedText(text: string): string {
         .replace(/'/g, "&#39;");
 }
 
+function normalizeAnswerCheckText(value: string): string {
+    return value.normalize("NFKC").replace(/\s+/g, " ").trim().toLocaleLowerCase();
+}
+
 export default function QuizBuilder() {
     const { t, language } = useLanguage();
     const { user, login } = useAuth();
@@ -252,12 +286,21 @@ export default function QuizBuilder() {
     const [searchQuery, setSearchQuery] = useState("");
     const [showResetFormatInput, setShowResetFormatInput] = useState(false);
     const [resetFormatRangeText, setResetFormatRangeText] = useState("");
+    const [answerChecks, setAnswerChecks] = useState<Record<string, AnswerVerificationResult>>({});
+    const [isCheckingAnswers, setIsCheckingAnswers] = useState(false);
+    const [answerCheckProgress, setAnswerCheckProgress] = useState<{ completed: number; total: number } | null>(null);
+    const questionsRef = useRef(questions);
+
+    useEffect(() => {
+        questionsRef.current = questions;
+    }, [questions]);
 
     // Load quiz for editing
     useEffect(() => {
         if (editId) {
             getQuizById(editId).then(data => {
                 if (data) {
+                    setAnswerChecks({});
                     setOriginalQuiz(data);
                     setTitle(data.title);
                     setDescription(data.description);
@@ -338,6 +381,12 @@ export default function QuizBuilder() {
         setQuestions(
             questions.map((q) => (q.id === id ? { ...q, ...updates } : q))
         );
+        setAnswerChecks(current => {
+            if (!current[id]) return current;
+            const next = { ...current };
+            delete next[id];
+            return next;
+        });
     };
 
     const ensureChoiceOptions = (question: Question): Question => {
@@ -353,6 +402,12 @@ export default function QuizBuilder() {
     const deleteQuestion = (id: string) => {
         if (questions.length === 1) return;
         setQuestions(questions.filter((q) => q.id !== id));
+        setAnswerChecks(current => {
+            if (!current[id]) return current;
+            const next = { ...current };
+            delete next[id];
+            return next;
+        });
     };
 
     const duplicateQuestion = (id: string) => {
@@ -372,6 +427,7 @@ export default function QuizBuilder() {
     };
 
     const deleteAllQuestions = () => {
+        setAnswerChecks({});
         setQuestions([{
             id: "1",
             text: "",
@@ -424,6 +480,219 @@ export default function QuizBuilder() {
         const tmp = document.createElement('div');
         tmp.innerHTML = html;
         return tmp.textContent || tmp.innerText || '';
+    };
+
+    const getAnswerCheckInput = (question: Question): AnswerCheckInput | null => {
+        const text = stripHtml(question.text).trim();
+        const proposedAnswers = question.correctAnswer.map(answer => stripHtml(answer).trim()).filter(Boolean);
+        if (!text || proposedAnswers.length === 0) return null;
+
+        if (question.type === "open") {
+            return proposedAnswers.length === 1
+                ? { id: question.id, question: text, questionType: question.type, options: [], proposedAnswers }
+                : null;
+        }
+
+        const options = question.options.map(option => stripHtml(option).trim()).filter(Boolean);
+        if (options.length < 2 || options.length > 12) return null;
+        if (question.type !== "multiple" && proposedAnswers.length !== 1) return null;
+        const normalizedOptions = new Set(options.map(normalizeAnswerCheckText));
+        if (proposedAnswers.some(answer => !normalizedOptions.has(normalizeAnswerCheckText(answer)))) {
+            return null;
+        }
+
+        return { id: question.id, question: text, questionType: question.type, options, proposedAnswers };
+    };
+
+    const answerCheckInputs = questions
+        .map(getAnswerCheckInput)
+        .filter((input): input is AnswerCheckInput => input !== null);
+
+    const handleCheckAllAnswers = async () => {
+        if (isCheckingAnswers) return;
+        const currentUser = auth.currentUser;
+        if (!user || !currentUser) {
+            toast.error(t.builder.alerts.loginReq);
+            login();
+            return;
+        }
+        if (answerCheckInputs.length === 0) {
+            toast.warning(language === "vi"
+                ? "Chưa có câu hỏi nào đủ nội dung và đáp án để kiểm tra."
+                : "No questions have enough content and answers to check.");
+            return;
+        }
+
+        const questionsToCheck = answerCheckInputs.filter(input => !answerChecks[input.id]);
+        const alreadyChecked = answerCheckInputs.length - questionsToCheck.length;
+        if (questionsToCheck.length === 0) {
+            toast.success(language === "vi"
+                ? "Tất cả câu hỏi đủ thông tin đã có kết quả. Hãy chỉnh sửa câu hỏi để kiểm tra lại."
+                : "All complete questions already have results. Edit a question to check it again.");
+            return;
+        }
+
+        setIsCheckingAnswers(true);
+        setAnswerCheckProgress({ completed: alreadyChecked, total: answerCheckInputs.length });
+        const toastId = toast.loading(language === "vi" ? "Đang kiểm tra đáp án..." : "Checking answers...");
+        let completed = alreadyChecked;
+
+        try {
+            const idToken = await currentUser.getIdToken();
+            for (let offset = 0; offset < questionsToCheck.length; offset += 10) {
+                const batch = questionsToCheck.slice(offset, offset + 10);
+                let response: Response | undefined;
+                let data: AnswerCheckApiResponse | null = null;
+                for (let retry = 0; retry <= MAX_GEMINI_RETRIES; retry++) {
+                    response = await fetch("/api/verify-answers", {
+                        method: "POST",
+                        headers: {
+                            Authorization: `Bearer ${idToken}`,
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({ questions: batch, language })
+                    });
+                    data = await response.json().catch(() => null) as AnswerCheckApiResponse | null;
+
+                    const upstreamStatus = data?.error === "GEMINI_UPSTREAM_ERROR"
+                        ? data.status
+                        : response.status;
+                    const transientUpstreamError = data?.error === "GEMINI_UPSTREAM_ERROR"
+                        && transientGeminiStatuses.has(upstreamStatus || 0);
+                    const transientGatewayError = !data && transientGeminiStatuses.has(response.status);
+                    if (
+                        response.ok
+                        || (!transientUpstreamError && !transientGatewayError)
+                        || retry === MAX_GEMINI_RETRIES
+                    ) {
+                        break;
+                    }
+
+                    toast.loading(
+                        language === "vi"
+                            ? `Gemini đang bận; đang thử lại (${retry + 1}/${MAX_GEMINI_RETRIES})...`
+                            : `Gemini is busy; retrying (${retry + 1}/${MAX_GEMINI_RETRIES})...`,
+                        { id: toastId }
+                    );
+                    const retryAfter = response.headers.get("Retry-After");
+                    await new Promise(resolve =>
+                        setTimeout(resolve, retryDelayMs(retryAfter, retry))
+                    );
+                }
+
+                if (!response) {
+                    throw new Error(language === "vi" ? "Không nhận được phản hồi từ máy chủ." : "No response from the server.");
+                }
+                if (!response.ok) {
+                    console.error("AI answer-check request failed:", response.status, data?.error, data?.details);
+                    const upstreamStatus = data?.status || response.status;
+                    const isTransientGeminiError = data?.error === "GEMINI_UPSTREAM_ERROR"
+                        && transientGeminiStatuses.has(upstreamStatus);
+                    const message = isTransientGeminiError
+                        ? `${language === "vi" ? "Gemini đang quá tải tạm thời" : "Gemini is temporarily busy"} (HTTP ${upstreamStatus}). ${language === "vi" ? `Đã tự thử lại ${MAX_GEMINI_RETRIES} lần.` : `Retried automatically ${MAX_GEMINI_RETRIES} times.`}${data?.details ? ` ${data.details}` : ""}`
+                        : data?.error === "MISSING_GEMINI_API_KEY"
+                        ? (language === "vi" ? "AI chưa được cấu hình trên máy chủ. Hãy thêm GEMINI_API_KEY vào Vercel rồi triển khai lại." : "AI is not configured. Add GEMINI_API_KEY to Vercel and redeploy.")
+                        : data?.error === "AUTH_REQUIRED"
+                            ? (language === "vi" ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." : "Your session expired. Please sign in again.")
+                            : data?.error === "AUTH_VALIDATION_FAILED"
+                                ? (language === "vi" ? "Máy chủ không xác thực được phiên đăng nhập. Hãy thử lại sau." : "The server could not validate your session. Please try again later.")
+                                : data?.error === "INVALID_ANSWER_REQUEST"
+                                    ? (language === "vi" ? "Một hoặc nhiều câu hỏi thiếu dữ liệu hợp lệ để kiểm tra." : "One or more questions contain invalid data.")
+                                    : data?.error === "GEMINI_UPSTREAM_ERROR"
+                                        ? `${language === "vi" ? "Gemini từ chối yêu cầu" : "Gemini rejected the request"} (HTTP ${data.status || response.status})${data.details ? `: ${data.details}` : "."}`
+                                        : data?.error === "AI_INVALID_RESPONSE"
+                                            ? (language === "vi" ? "Gemini trả về kết quả không hợp lệ. Hãy thử lại hoặc kiểm tra từng lô câu hỏi nhỏ hơn." : "Gemini returned an invalid response. Try again or check smaller batches.")
+                                            : `${language === "vi" ? "Không thể kiểm tra đáp án bằng AI" : "Could not check answers with AI"} (HTTP ${response.status}${data?.error ? `: ${data.error}` : ""}).`;
+                    throw new Error(message);
+                }
+
+                if (!Array.isArray(data?.results) || data.results.length !== batch.length) {
+                    throw new Error(language === "vi" ? "AI trả về kết quả không hợp lệ." : "AI returned an invalid response.");
+                }
+
+                const expectedIds = new Set(batch.map(item => item.id));
+                const batchResults: Record<string, AnswerVerificationResult> = {};
+                for (const result of data.results) {
+                    if (
+                        !expectedIds.has(result.id)
+                        || typeof result.isCorrect !== "boolean"
+                        || !Array.isArray(result.correctAnswers)
+                        || !result.correctAnswers.every(answer => typeof answer === "string")
+                        || typeof result.feedback !== "string"
+                        || batchResults[result.id]
+                    ) {
+                        throw new Error(language === "vi" ? "AI trả về kết quả không hợp lệ." : "AI returned an invalid response.");
+                    }
+
+                    const latestQuestion = questionsRef.current.find(question => question.id === result.id);
+                    const latestInput = latestQuestion ? getAnswerCheckInput(latestQuestion) : null;
+                    const checkedInput = batch.find(item => item.id === result.id);
+                    if (latestInput && checkedInput && JSON.stringify(latestInput) === JSON.stringify(checkedInput)) {
+                        batchResults[result.id] = {
+                            isCorrect: result.isCorrect,
+                            correctAnswers: result.correctAnswers,
+                            feedback: result.feedback
+                        };
+                    }
+                }
+
+                setAnswerChecks(current => ({ ...current, ...batchResults }));
+                completed += Object.keys(batchResults).length;
+                setAnswerCheckProgress({ completed, total: answerCheckInputs.length });
+            }
+
+            const skipped = questions.length - answerCheckInputs.length;
+            const checkedNow = completed - alreadyChecked;
+            const summary = language === "vi"
+                ? `${alreadyChecked > 0 ? `Đã kiểm tra thêm ${checkedNow} câu; tổng cộng ${completed} câu` : `Đã kiểm tra ${completed} câu`}${skipped > 0 ? `; bỏ qua ${skipped} câu chưa đủ thông tin` : ""}.`
+                : `${alreadyChecked > 0 ? `Checked ${checkedNow} more; ${completed} questions now have results` : `Checked ${completed} question${completed === 1 ? "" : "s"}`}${skipped > 0 ? `; skipped ${skipped} incomplete question${skipped === 1 ? "" : "s"}` : ""}.`;
+            toast.success(summary, { id: toastId });
+        } catch (error) {
+            if (!(error instanceof Error) || error.name !== "Error") {
+                console.error("Could not check all quiz answers:", error);
+            }
+            const message = error instanceof Error
+                ? error.message
+                : (language === "vi" ? "Đã xảy ra lỗi khi kiểm tra đáp án." : "An error occurred while checking answers.");
+            const checkedNow = completed - alreadyChecked;
+            const partialProgress = alreadyChecked > 0
+                ? (language === "vi"
+                    ? `Đã có kết quả cho ${alreadyChecked} câu và kiểm tra thêm ${checkedNow} câu trước khi xảy ra lỗi.`
+                    : `${alreadyChecked} questions already had results; checked ${checkedNow} more before the error.`)
+                : (language === "vi"
+                    ? `Đã kiểm tra ${checkedNow} câu trước khi xảy ra lỗi.`
+                    : `Checked ${checkedNow} questions before the error.`);
+            toast.error(completed > 0
+                ? `${message} ${partialProgress}`
+                : message, { id: toastId });
+        } finally {
+            setIsCheckingAnswers(false);
+            setAnswerCheckProgress(null);
+        }
+    };
+
+    const handleApplyAIAnswer = (questionId: string, result: AnswerVerificationResult) => {
+        const question = questions.find(item => item.id === questionId);
+        if (!question) return;
+
+        if (question.type === "open") {
+            const suggestedAnswer = result.correctAnswers[0]?.trim();
+            if (!suggestedAnswer) {
+                toast.error(language === "vi" ? "AI chưa đưa ra đáp án có thể áp dụng." : "AI did not provide an answer that can be applied.");
+                return;
+            }
+            updateQuestion(questionId, { correctAnswer: [suggestedAnswer] });
+            return;
+        }
+
+        const suggestedAnswers = result.correctAnswers.map(answer =>
+            question.options.find(option => normalizeAnswerCheckText(stripHtml(option)) === normalizeAnswerCheckText(answer))
+        ).filter((answer): answer is string => Boolean(answer));
+        if (suggestedAnswers.length === 0 || (question.type !== "multiple" && suggestedAnswers.length !== 1)) {
+            toast.error(language === "vi" ? "Đáp án AI gợi ý không khớp với lựa chọn hiện có." : "The AI answer does not match the available options.");
+            return;
+        }
+        updateQuestion(questionId, { correctAnswer: suggestedAnswers });
     };
 
     const resetFormatForQuestion = (q: Question): Question => ({
@@ -554,6 +823,7 @@ export default function QuizBuilder() {
 
         if (count > 0) {
             setQuestions(newQuestions);
+            setAnswerChecks({});
             toast.success(`Đã tự động nhận diện và cập nhật ${count} đáp án dựa trên nội dung!`);
             setAnswerKeyPaste("");
             setShowAnswerKeyPaste(false);
@@ -745,6 +1015,7 @@ export default function QuizBuilder() {
         if (!quickPaste.trim()) return;
         const newQs = parseTextToQuestions(quickPaste);
         if (newQs.length > 0) {
+            setAnswerChecks({});
             setQuestions(prev => [...prev.filter(q => q.text !== ""), ...newQs]);
             toast.success(`Đã thêm ${newQs.length} câu hỏi từ nội dung dán!`);
             setQuickPaste("");
@@ -787,6 +1058,7 @@ export default function QuizBuilder() {
             const newQuestions = parseTextToQuestions(text);
 
             if (newQuestions.length > 0) {
+                setAnswerChecks({});
                 setQuestions(prev => [...prev.filter(q => q.text !== ""), ...newQuestions]);
                 toast.success(t.builder.alerts.importSuccess.replace('{count}', String(newQuestions.length)), { id: toastId });
             } else {
@@ -919,6 +1191,7 @@ export default function QuizBuilder() {
                     imageUrl: imageUrls[index],
                 })
             );
+            setAnswerChecks({});
             setQuestions(prev => [...prev.filter(question => question.text.trim()), ...importedQuestions]);
             if (result.title && (!title.trim() || title === t.builder.untitled)) setTitle(result.title);
             if (result.description && !description.trim()) setDescription(result.description);
@@ -1095,6 +1368,24 @@ export default function QuizBuilder() {
                             {t.builder.cancel}
                         </Button>
                         <Button
+                            type="button"
+                            variant="outline"
+                            aria-label={language === "vi" ? "AI kiểm tra tất cả đáp án" : "Check all answers with AI"}
+                            title={language === "vi" ? "AI kiểm tra tất cả đáp án" : "Check all answers with AI"}
+                            className="rounded-full h-9 md:h-10 px-3 md:px-4 gap-2 text-xs font-bold border-sky-500/30 text-sky-700 dark:text-sky-300 hover:bg-sky-500/10"
+                            disabled={isCheckingAnswers || isSaving}
+                            onClick={handleCheckAllAnswers}
+                        >
+                            {isCheckingAnswers
+                                ? <div className="h-4 w-4 border-2 border-sky-500 border-t-transparent rounded-full animate-spin" />
+                                : <Sparkles className="h-4 w-4" />}
+                            <span className="hidden sm:inline">
+                                {isCheckingAnswers && answerCheckProgress
+                                    ? `${language === "vi" ? "Đang kiểm tra" : "Checking"} ${answerCheckProgress.completed}/${answerCheckProgress.total}`
+                                    : language === "vi" ? "AI kiểm tra tất cả" : "Check all with AI"}
+                            </span>
+                        </Button>
+                        <Button
                             onClick={handleSave}
                             className="rounded-full px-4 md:px-6 h-10 md:h-11 bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-black text-xs md:text-sm border-0 hover:opacity-90 min-w-[80px] md:min-w-[140px] shadow-xl transition-all hover:scale-[1.02] active:scale-95"
                             disabled={isSaving}
@@ -1114,6 +1405,11 @@ export default function QuizBuilder() {
                     </div>
                 </div>
             </div>
+            <p className="text-center text-xs text-zinc-500 dark:text-zinc-400 -mt-5">
+                {language === "vi"
+                    ? "Khi bấm kiểm tra, nội dung câu hỏi và đáp án sẽ được gửi đến Gemini. Hãy xem lại gợi ý AI trước khi lưu."
+                    : "Clicking check sends question and answer text to Gemini. Review AI suggestions before saving."}
+            </p>
 
             {/* Quiz Header Info */}
             <div className="space-y-4 text-center mt-8 px-4">
@@ -1481,6 +1777,8 @@ export default function QuizBuilder() {
                                 onDelete={deleteQuestion}
                                 onDuplicate={duplicateQuestion}
                                 onFocus={handleFocusQuestion}
+                                answerCheck={answerChecks[q.id]}
+                                onApplyAIAnswer={handleApplyAIAnswer}
                             />
                         </div>
                     ))}

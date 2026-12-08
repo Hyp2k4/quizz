@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
-import { Plus, Trash2, HelpCircle, Lightbulb, Image, AlertTriangle, User as UserIcon, Highlighter, RotateCcw } from "lucide-react";
+import { Plus, Trash2, HelpCircle, Lightbulb, Image, AlertTriangle, User as UserIcon, Highlighter, RotateCcw, CheckCircle2, XCircle } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { UserPresence } from "@/services/quizService";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -56,9 +56,27 @@ interface QuestionCardProps {
     onDelete: (id: string) => void;
     onDuplicate: (id: string) => void;
     onFocus?: (id: string | null) => void;
+    answerCheck?: AnswerVerificationResult;
+    onApplyAIAnswer?: (questionId: string, result: AnswerVerificationResult) => void;
 }
 
-export function QuestionCard({ question, index, activeEditors = [], onUpdate, onDelete, onDuplicate, onFocus }: QuestionCardProps) {
+export interface AnswerVerificationResult {
+    isCorrect: boolean;
+    correctAnswers: string[];
+    feedback: string;
+}
+
+export function QuestionCard({
+    question,
+    index,
+    activeEditors = [],
+    onUpdate,
+    onDelete,
+    onDuplicate,
+    onFocus,
+    answerCheck,
+    onApplyAIAnswer
+}: QuestionCardProps) {
     const { t, language } = useLanguage();
     const [showCollisionWarning, setShowCollisionWarning] = useState(false);
     const [isAcknowledged, setIsAcknowledged] = useState(false);
@@ -199,6 +217,34 @@ export function QuestionCard({ question, index, activeEditors = [], onUpdate, on
         tmp.innerHTML = html;
         return tmp.textContent || tmp.innerText || '';
     };
+
+    const renderAnswerCheck = () => answerCheck ? (
+        <div className={`space-y-2 rounded-xl border p-3 text-sm ${answerCheck.isCorrect
+            ? "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200"
+            : "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"}`}>
+            <p className="flex items-center gap-2 font-semibold">
+                {answerCheck.isCorrect
+                    ? <CheckCircle2 className="h-4 w-4" />
+                    : <XCircle className="h-4 w-4" />}
+                {answerCheck.isCorrect
+                    ? (language === "vi" ? "Đáp án có vẻ đúng" : "The answer appears correct")
+                    : (language === "vi" ? "Đáp án chưa chính xác" : "The answer is not correct")}
+            </p>
+            <p>{answerCheck.feedback}</p>
+            <p>
+                <strong>{language === "vi" ? "Đáp án chính xác:" : "Correct answer:"}</strong>{" "}
+                {answerCheck.correctAnswers.join(", ")}
+            </p>
+            {!answerCheck.isCorrect && onApplyAIAnswer && (
+                <Button type="button" size="sm" variant="outline" onClick={() => onApplyAIAnswer(question.id, answerCheck)}>
+                    {language === "vi" ? "Dùng đáp án AI gợi ý" : "Use AI answer"}
+                </Button>
+            )}
+            <p className="text-xs opacity-75">
+                {language === "vi" ? "Hãy kiểm tra lại gợi ý của AI trước khi lưu." : "Review the AI suggestion before saving."}
+            </p>
+        </div>
+    ) : null;
 
     // Reset all formatting from selected text
     const resetFormat = () => {
@@ -393,6 +439,7 @@ export function QuestionCard({ question, index, activeEditors = [], onUpdate, on
                                 <span>Reset định dạng</span>
                             </Button>
                         </div>
+                        {renderAnswerCheck()}
                     </div>
                 )}
 
@@ -453,6 +500,7 @@ export function QuestionCard({ question, index, activeEditors = [], onUpdate, on
                                 style={{ fontSize: question.answerFontSize ? `${question.answerFontSize}px` : undefined }}
                             />
                         </div>
+                        {renderAnswerCheck()}
                         {question.answerImageUrl && (
                             <div className="relative aspect-video rounded-xl overflow-hidden bg-zinc-100 group/ansimg max-w-sm mx-auto">
                                 <img src={question.answerImageUrl} alt="Answer" className="w-full h-full object-contain" />

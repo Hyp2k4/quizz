@@ -249,6 +249,34 @@ service cloud.firestore {
 
     match /classroom_study_sessions/{sessionId} {
       allow read: if canAccessStudySession(sessionId);
+      function canWriteStudyPresence(participantId) {
+        return canAccessStudySession(sessionId)
+          && signedIn()
+          && request.auth.uid == participantId
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.userName is string
+          && request.resource.data.userName.size() > 0
+          && request.resource.data.userName.size() <= 80
+          && request.resource.data.lastActive == request.time
+          && request.resource.data.keys().hasOnly(['userId', 'userName', 'lastActive']);
+      }
+
+      function canAnswerCurrentQuestion() {
+        return canAccessStudySession(sessionId)
+          && resource.data.status == 'active'
+          && resource.data.roomType == 'quiz'
+          && resource.data.answerRevealed == false
+          && resource.data.answererUserId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['currentAnswer', 'updatedAt'])
+          && request.resource.data.updatedAt == request.time
+          && (
+            (request.resource.data.currentAnswer is string
+              && request.resource.data.currentAnswer.size() <= 4000)
+            || (request.resource.data.currentAnswer is list
+              && request.resource.data.currentAnswer.size() <= 100)
+          );
+      }
+
       allow create: if signedIn()
         && isClassOwner(request.resource.data.classId)
         && request.resource.data.ownerId == request.auth.uid
@@ -271,8 +299,12 @@ service cloud.firestore {
         )
         && request.resource.data.status == 'active'
         && request.resource.data.currentQuestionIndex == 0
-        && request.resource.data.answerRevealed == false;
-      allow update: if signedIn()
+        && request.resource.data.answerRevealed == false
+        && request.resource.data.answererUserId == null
+        && request.resource.data.answererName == null
+        && request.resource.data.currentAnswer == null;
+      allow update: if (
+        signedIn()
         && request.auth.uid == resource.data.ownerId
         && request.resource.data.classId == resource.data.classId
         && request.resource.data.ownerId == resource.data.ownerId
@@ -282,12 +314,41 @@ service cloud.firestore {
         && request.resource.data.quizTitle == resource.data.quizTitle
         && request.resource.data.shareAccess == resource.data.shareAccess
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['currentQuestionIndex', 'answerRevealed', 'status', 'updatedAt'])
+          .hasOnly([
+            'currentQuestionIndex', 'answerRevealed', 'status',
+            'answererUserId', 'answererName', 'currentAnswer', 'updatedAt'
+          ])
         && request.resource.data.currentQuestionIndex is int
         && request.resource.data.currentQuestionIndex >= 0
         && request.resource.data.answerRevealed is bool
-        && request.resource.data.status in ['active', 'ended'];
+        && request.resource.data.status in ['active', 'ended']
+        && (!('answererUserId' in request.resource.data.keys())
+          || request.resource.data.answererUserId == null
+          || request.resource.data.answererUserId is string)
+        && (!('answererName' in request.resource.data.keys())
+          || request.resource.data.answererName == null
+          || request.resource.data.answererName is string)
+        && (
+          !('currentAnswer' in request.resource.data.keys())
+          ||
+          request.resource.data.currentAnswer == null
+          || request.resource.data.currentAnswer is string
+          || request.resource.data.currentAnswer is list
+        )
+      ) || canAnswerCurrentQuestion();
       allow delete: if false;
+
+      match /participants/{participantId} {
+        allow read: if canAccessStudySession(sessionId);
+        allow create: if canWriteStudyPresence(participantId);
+        allow update: if canWriteStudyPresence(participantId)
+          && resource.data.userId == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['userName', 'lastActive']);
+        allow delete: if signedIn()
+          && (request.auth.uid == participantId
+            || (exists(studySessionPath(sessionId))
+              && get(studySessionPath(sessionId)).data.ownerId == request.auth.uid));
+      }
 
       match /messages/{messageId} {
         allow read: if canAccessStudySession(sessionId);

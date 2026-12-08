@@ -18,11 +18,15 @@ match /quiz_imports/{userId}/{imageId} {
 }
 ```
 
+## AI answer checks
+
+In the quiz builder, use **Check all with AI** to check every question that has enough information: question text and a proposed answer, plus choices for choice questions. Incomplete questions are skipped and reported. The builder checks questions in batches, retries temporary Gemini overloads, and shows each result beside its question; if a batch still fails, a later click resumes the questions without results. Suggested answers can be applied to the draft. Question and answer text is sent to Gemini only when the button is clicked; review AI suggestions before saving. Configure `GEMINI_API_KEY` as a server-side environment variable in local development and on the deployment host.
+
 ## Shared study rooms
 
 Class owners can create two separate room types from the Classroom page:
 
-- **Group quiz room:** select a public quiz. The host controls the questions while participants follow along and can use voice and text chat.
+- **Group quiz room:** select a public quiz. For each question, the host can choose an active room participant to answer; only that person can select or submit an answer, and the room follows along. The host still controls question navigation and answer reveal. Participants can also use voice and text chat.
 - **Group voice room:** an independent voice chat with text chat; no quiz is selected.
 
 Room links are accessible to anyone who has the link and signs in.
