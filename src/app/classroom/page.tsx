@@ -14,11 +14,14 @@ import {
     ClassAssignment,
     Classroom,
     ClassroomMember,
+    StudySession,
     createClassAssignment,
     createClassroom,
+    createStudySession,
     getAssignmentSubmissions,
     getClassAssignments,
     getClassroomMembers,
+    getClassStudySessions,
     getMyClassrooms,
     joinClassroom
 } from "@/services/classroomService";
@@ -31,12 +34,14 @@ export default function ClassroomPage() {
     const [selectedId, setSelectedId] = useState("");
     const [members, setMembers] = useState<ClassroomMember[]>([]);
     const [assignments, setAssignments] = useState<ClassAssignment[]>([]);
+    const [studySessions, setStudySessions] = useState<StudySession[]>([]);
     const [submissions, setSubmissions] = useState<Record<string, AssignmentSubmission[]>>({});
     const [quizzes, setQuizzes] = useState<QuizData[]>([]);
     const [classTitle, setClassTitle] = useState("");
     const [joinCode, setJoinCode] = useState("");
     const [assignmentTitle, setAssignmentTitle] = useState("");
     const [quizId, setQuizId] = useState("");
+    const [studyQuizId, setStudyQuizId] = useState("");
     const [dueDate, setDueDate] = useState("");
     const [loading, setLoading] = useState(true);
     const [busy, setBusy] = useState(false);
@@ -76,15 +81,18 @@ export default function ClassroomPage() {
         if (!selectedClass || !user) {
             setMembers([]);
             setAssignments([]);
+            setStudySessions([]);
             setSubmissions({});
             return;
         }
         Promise.all([
             getClassroomMembers(selectedClass.id),
-            getClassAssignments(selectedClass.id)
-        ]).then(async ([memberData, assignmentData]) => {
+            getClassAssignments(selectedClass.id),
+            getClassStudySessions(selectedClass.id)
+        ]).then(async ([memberData, assignmentData, studySessionData]) => {
             setMembers(memberData);
             setAssignments(assignmentData);
+            setStudySessions(studySessionData);
             const submissionLists = await Promise.all(
                 assignmentData.map(async assignment => ({
                     id: assignment.id,
@@ -159,6 +167,28 @@ export default function ClassroomPage() {
         } catch (err) {
             console.error("Could not create assignment:", err);
             toast.error(language === "vi" ? "Không thể giao bài. Hãy kiểm tra quyền sở hữu lớp và thử lại." : "Could not create assignment. Check class permissions and try again.");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleStartStudySession = async (event: FormEvent) => {
+        event.preventDefault();
+        const selectedQuiz = assignableQuizzes.find(quiz => quiz.id === studyQuizId);
+        if (!selectedClass || !selectedQuiz || !user || !isOwner) return;
+        setBusy(true);
+        try {
+            await createStudySession(
+                selectedClass,
+                { id: selectedQuiz.id!, title: selectedQuiz.title },
+                user.displayName || user.email || (language === "vi" ? "Giáo viên" : "Teacher")
+            );
+            setStudyQuizId("");
+            setStudySessions(await getClassStudySessions(selectedClass.id));
+            toast.success(language === "vi" ? "Đã mở phòng học cùng nhau." : "Study room started.");
+        } catch (err) {
+            console.error("Could not start study session:", err);
+            toast.error(language === "vi" ? "Không thể mở phòng học. Hãy thử lại." : "Could not start the study room. Please try again.");
         } finally {
             setBusy(false);
         }
@@ -309,6 +339,63 @@ export default function ClassroomPage() {
                                             </CardContent>
                                         </Card>
                                     )}
+
+                                    {isOwner && (
+                                        <Card>
+                                            <CardContent className="p-6">
+                                                <h3 className="mb-4 text-lg font-bold">{language === "vi" ? "Học cùng nhau" : "Study together"}</h3>
+                                                <form onSubmit={handleStartStudySession} className="flex flex-col gap-3 sm:flex-row">
+                                                    <select
+                                                        required
+                                                        value={studyQuizId}
+                                                        onChange={event => setStudyQuizId(event.target.value)}
+                                                        className="h-11 min-w-0 flex-1 rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] px-3"
+                                                    >
+                                                        <option value="">{language === "vi" ? "Chọn bài để học cùng" : "Choose a quiz to study"}</option>
+                                                        {assignableQuizzes.map(quiz => <option key={quiz.id} value={quiz.id}>{quiz.title}</option>)}
+                                                    </select>
+                                                    <Button disabled={busy || !studyQuizId} className="gap-2">
+                                                        <Plus className="h-4 w-4" />{language === "vi" ? "Mở phòng học" : "Start study room"}
+                                                    </Button>
+                                                </form>
+                                                <p className="mt-2 text-sm text-[rgb(var(--muted-foreground))]">
+                                                    {language === "vi" ? "Chỉ chủ phòng điều khiển câu hỏi; thành viên theo dõi, chat và có thể tham gia voice." : "Only the host controls questions; members follow along, chat, and can join voice."}
+                                                </p>
+                                            </CardContent>
+                                        </Card>
+                                    )}
+
+                                    <Card>
+                                        <CardContent className="p-6">
+                                            <h3 className="mb-4 text-lg font-bold">{language === "vi" ? "Phòng học cùng nhau" : "Study rooms"}</h3>
+                                            {studySessions.length === 0 ? (
+                                                <p className="text-sm text-[rgb(var(--muted-foreground))]">{language === "vi" ? "Chưa có buổi học nào." : "No study sessions yet."}</p>
+                                            ) : (
+                                                <div className="space-y-3">
+                                                    {studySessions.map(session => (
+                                                        <div key={session.id} className="flex flex-col gap-3 rounded-xl border border-[rgb(var(--border))] p-4 sm:flex-row sm:items-center sm:justify-between">
+                                                            <div>
+                                                                <p className="font-semibold">{session.quizTitle}</p>
+                                                                <p className="text-sm text-[rgb(var(--muted-foreground))]">
+                                                                    {session.status === "active"
+                                                                        ? (language === "vi" ? `Đang học · Chủ phòng: ${session.ownerName}` : `In progress · Host: ${session.ownerName}`)
+                                                                        : (language === "vi" ? `Đã kết thúc · Chủ phòng: ${session.ownerName}` : `Ended · Host: ${session.ownerName}`)}
+                                                                </p>
+                                                            </div>
+                                                            <Link href={`/classroom/study/${session.id}`}>
+                                                                <Button variant="outline" className="gap-2">
+                                                                    {session.status === "active"
+                                                                        ? (language === "vi" ? "Vào phòng" : "Join room")
+                                                                        : (language === "vi" ? "Xem buổi học" : "View session")}
+                                                                    <ArrowRight className="h-4 w-4" />
+                                                                </Button>
+                                                            </Link>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
+                                        </CardContent>
+                                    </Card>
 
                                     <Card>
                                         <CardContent className="p-6">

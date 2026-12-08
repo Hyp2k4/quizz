@@ -1,0 +1,343 @@
+"use client";
+
+import { FormEvent, use, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { ArrowLeft, ArrowRight, BookOpen, Check, Send, Users } from "lucide-react";
+import { Navbar } from "@/components/layout/Navbar";
+import { Button } from "@/components/ui/Button";
+import { Card, CardContent } from "@/components/ui/Card";
+import { StudyVoiceChat } from "@/components/classroom/StudyVoiceChat";
+import { useAuth } from "@/contexts/AuthContext";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { getQuizById, QuizData } from "@/services/quizService";
+import {
+    sendStudyMessage,
+    StudyMessage,
+    StudySession,
+    subscribeToStudyMessages,
+    subscribeToStudySession,
+    updateStudySession
+} from "@/services/classroomService";
+import { toast } from "sonner";
+
+export default function StudySessionPage({ params }: { params: Promise<{ sessionId: string }> }) {
+    const { sessionId } = use(params);
+    const { user, loading: authLoading } = useAuth();
+    const { language } = useLanguage();
+    const isVietnamese = language === "vi";
+    const [session, setSession] = useState<StudySession | null>(null);
+    const [quiz, setQuiz] = useState<QuizData | null>(null);
+    const [messages, setMessages] = useState<StudyMessage[]>([]);
+    const [answer, setAnswer] = useState<string | string[]>("");
+    const [messageText, setMessageText] = useState("");
+    const [loading, setLoading] = useState(true);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
+    const messagesEndRef = useRef<HTMLDivElement>(null);
+    const isOwner = !!user && session?.ownerId === user.uid;
+    const question = useMemo(
+        () => quiz?.questions?.[session?.currentQuestionIndex ?? -1] || null,
+        [quiz, session?.currentQuestionIndex]
+    );
+    const activeSessionId = session?.id;
+    const activeQuizId = session?.quizId;
+
+    useEffect(() => {
+        if (authLoading) return;
+        if (!user) {
+            setLoading(false);
+            return;
+        }
+        return subscribeToStudySession(sessionId, nextSession => {
+            setSession(nextSession);
+            setLoading(false);
+            if (!nextSession) setError(isVietnamese ? "Không tìm thấy phòng học." : "Study room not found.");
+        }, err => {
+            console.error("Could not subscribe to study session:", err);
+            setError(isVietnamese ? "Bạn không có quyền truy cập phòng này." : "You do not have access to this room.");
+            setLoading(false);
+        });
+    }, [authLoading, isVietnamese, sessionId, user]);
+
+    useEffect(() => {
+        if (!activeQuizId) return;
+        let cancelled = false;
+        getQuizById(activeQuizId).then(data => {
+            if (!data) throw new Error("The selected quiz no longer exists.");
+            if (!cancelled) setQuiz(data);
+        }).catch(err => {
+            console.error("Could not load study quiz:", err);
+            if (!cancelled) setError(isVietnamese ? "Không thể tải bài trắc nghiệm." : "Could not load the quiz.");
+        });
+        return () => { cancelled = true; };
+    }, [activeQuizId, isVietnamese]);
+
+    useEffect(() => {
+        if (!activeSessionId) return;
+        return subscribeToStudyMessages(activeSessionId, setMessages, err => {
+            console.error("Could not subscribe to study chat:", err);
+            setError(isVietnamese ? "Không thể tải cuộc trò chuyện." : "Could not load room chat.");
+        });
+    }, [activeSessionId, isVietnamese]);
+
+    useEffect(() => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }, [messages]);
+
+    useEffect(() => {
+        setAnswer(question?.type === "multiple" ? [] : "");
+    }, [question?.id, question?.type]);
+
+    const updateProgress = async (updates: Pick<StudySession, "currentQuestionIndex" | "answerRevealed" | "status">) => {
+        if (!session || !isOwner) return;
+        setBusy(true);
+        try {
+            await updateStudySession(session.id, updates);
+        } catch (err) {
+            console.error("Could not update study session:", err);
+            toast.error(isVietnamese ? "Không thể cập nhật tiến độ." : "Could not update the study progress.");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleSendMessage = async (event: FormEvent) => {
+        event.preventDefault();
+        if (!user || !messageText.trim() || busy) return;
+        setBusy(true);
+        try {
+            await sendStudyMessage(
+                sessionId,
+                user.uid,
+                user.displayName || user.email || (isVietnamese ? "Học viên" : "Student"),
+                messageText
+            );
+            setMessageText("");
+        } catch (err) {
+            console.error("Could not send study message:", err);
+            toast.error(isVietnamese ? "Không thể gửi tin nhắn." : "Could not send the message.");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const toggleOption = (option: string) => {
+        if (!isOwner || session?.answerRevealed) return;
+        if (question?.type === "multiple") {
+            const current = Array.isArray(answer) ? answer : [];
+            setAnswer(current.includes(option) ? current.filter(item => item !== option) : [...current, option]);
+        } else {
+            setAnswer(option);
+        }
+    };
+
+    if (authLoading || loading) {
+        return <div className="min-h-screen pt-32 text-center">{isVietnamese ? "Đang tải..." : "Loading..."}</div>;
+    }
+
+    if (!user) {
+        return (
+            <div className="min-h-screen bg-[rgb(var(--background))]">
+                <Navbar />
+                <main className="mx-auto max-w-xl px-4 pt-36 text-center">
+                    <Card><CardContent className="p-8">
+                        <p className="font-semibold">{isVietnamese ? "Đăng nhập để tham gia phòng học." : "Sign in to join this study room."}</p>
+                    </CardContent></Card>
+                </main>
+            </div>
+        );
+    }
+
+    return (
+        <div className="min-h-screen bg-[rgb(var(--background))]">
+            <Navbar />
+            <main className="mx-auto max-w-7xl space-y-6 px-4 pb-20 pt-32 md:px-6">
+                <Link href="/classroom" className="inline-flex items-center gap-2 text-sm font-semibold text-sky-600 hover:underline">
+                    <ArrowLeft className="h-4 w-4" />{isVietnamese ? "Quay lại lớp học" : "Back to classroom"}
+                </Link>
+
+                {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">{error}</p>}
+
+                {!session ? (
+                    <Card><CardContent className="p-8 text-center">{isVietnamese ? "Phòng học không tồn tại hoặc bạn không có quyền truy cập." : "This room does not exist or you do not have access."}</CardContent></Card>
+                ) : (
+                    <>
+                        <Card>
+                            <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+                                <div>
+                                    <p className="text-sm font-semibold text-sky-600">{isVietnamese ? "HỌC CÙNG NHAU" : "STUDY TOGETHER"}</p>
+                                    <h1 className="mt-1 text-2xl font-black">{session.quizTitle}</h1>
+                                    <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
+                                        {isVietnamese ? `Chủ phòng: ${session.ownerName}` : `Host: ${session.ownerName}`}
+                                    </p>
+                                </div>
+                                <div className="flex items-center gap-2 rounded-xl bg-[rgb(var(--secondary))] px-4 py-3">
+                                    <Users className="h-5 w-5 text-sky-600" />
+                                    <span className="font-semibold">
+                                        {session.status === "active"
+                                            ? (isVietnamese ? "Đang học" : "In progress")
+                                            : (isVietnamese ? "Đã kết thúc" : "Ended")}
+                                    </span>
+                                </div>
+                            </CardContent>
+                        </Card>
+
+                        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+                            <div className="space-y-6">
+                                <Card>
+                                    <CardContent className="p-6">
+                                        {!quiz ? (
+                                            <p>{isVietnamese ? "Đang tải bài học..." : "Loading quiz..."}</p>
+                                        ) : !question ? (
+                                            <div className="py-8 text-center">
+                                                <Check className="mx-auto mb-3 h-10 w-10 text-emerald-500" />
+                                                <h2 className="text-xl font-bold">{isVietnamese ? "Buổi học đã hoàn thành" : "Study session complete"}</h2>
+                                            </div>
+                                        ) : (
+                                            <>
+                                                <div className="mb-5 flex items-center justify-between gap-3">
+                                                    <span className="rounded-full bg-sky-100 px-3 py-1 text-sm font-bold text-sky-800 dark:bg-sky-950 dark:text-sky-200">
+                                                        {isVietnamese ? "Câu" : "Question"} {session.currentQuestionIndex + 1} / {quiz.questions.length}
+                                                    </span>
+                                                    {!isOwner && <span className="text-sm text-[rgb(var(--muted-foreground))]">{isVietnamese ? "Đang theo dõi chủ phòng" : "Following the host"}</span>}
+                                                </div>
+                                                <h2 className="mb-5 text-lg font-bold" dangerouslySetInnerHTML={{ __html: question.text }} />
+                                                {question.imageUrl && <Image src={question.imageUrl} alt="" width={800} height={500} unoptimized className="mb-5 max-h-80 w-auto rounded-xl object-contain" />}
+                                                {question.type === "open" ? (
+                                                    <textarea
+                                                        value={typeof answer === "string" ? answer : ""}
+                                                        onChange={event => isOwner && setAnswer(event.target.value)}
+                                                        readOnly={!isOwner || session.answerRevealed}
+                                                        placeholder={isVietnamese ? "Chủ phòng nhập câu trả lời..." : "Host enters an answer..."}
+                                                        className="min-h-28 w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-3"
+                                                    />
+                                                ) : (
+                                                    <div className="space-y-2">
+                                                        {question.options?.map((option, index) => {
+                                                            const selected = Array.isArray(answer) ? answer.includes(option) : answer === option;
+                                                            const correct = session.answerRevealed && question.correctAnswer?.includes(option);
+                                                            return (
+                                                                <button
+                                                                    type="button"
+                                                                    key={`${index}-${option}`}
+                                                                    disabled={!isOwner || session.answerRevealed}
+                                                                    onClick={() => toggleOption(option)}
+                                                                    className={`flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors ${correct ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/30" : selected ? "border-sky-500 bg-sky-50 dark:bg-sky-950/30" : "border-[rgb(var(--border))]"} ${isOwner && !session.answerRevealed ? "hover:bg-[rgb(var(--secondary))]" : ""}`}
+                                                                >
+                                                                    <span className="mt-0.5 h-4 w-4 shrink-0 rounded-full border border-current text-center text-xs">{selected ? "✓" : ""}</span>
+                                                                    <span className="flex-1" dangerouslySetInnerHTML={{ __html: option }} />
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                )}
+                                                {session.answerRevealed && (
+                                                    <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-900 dark:bg-emerald-950/20">
+                                                        <p className="font-bold text-emerald-800 dark:text-emerald-300">{isVietnamese ? "Đáp án đúng" : "Correct answer"}</p>
+                                                        {question.type === "open" ? (
+                                                            <p className="mt-1">{question.correctAnswer?.[0] || (isVietnamese ? "Chưa có đáp án mẫu." : "No model answer provided.")}</p>
+                                                        ) : (
+                                                            <p className="mt-1">{question.correctAnswer?.join(", ") || (isVietnamese ? "Chưa có đáp án." : "No correct answer set.")}</p>
+                                                        )}
+                                                        {question.explanation && <p className="mt-2 text-sm">{question.explanation}</p>}
+                                                    </div>
+                                                )}
+                                                {isOwner && session.status === "active" && (
+                                                    <div className="mt-6 flex flex-wrap justify-between gap-3 border-t border-[rgb(var(--border))] pt-4">
+                                                        <Button
+                                                            variant="outline"
+                                                            disabled={busy || session.currentQuestionIndex === 0}
+                                                            onClick={() => void updateProgress({ currentQuestionIndex: session.currentQuestionIndex - 1, answerRevealed: false, status: "active" })}
+                                                            className="gap-2"
+                                                        >
+                                                            <ArrowLeft className="h-4 w-4" />{isVietnamese ? "Câu trước" : "Previous"}
+                                                        </Button>
+                                                        <div className="flex flex-wrap gap-2">
+                                                            <Button
+                                                                variant="outline"
+                                                                disabled={busy || session.answerRevealed}
+                                                                onClick={() => void updateProgress({ currentQuestionIndex: session.currentQuestionIndex, answerRevealed: true, status: "active" })}
+                                                            >
+                                                                {isVietnamese ? "Hiện đáp án" : "Reveal answer"}
+                                                            </Button>
+                                                            <Button
+                                                                disabled={busy}
+                                                                onClick={() => void updateProgress({
+                                                                    currentQuestionIndex: Math.min(session.currentQuestionIndex + 1, quiz.questions.length),
+                                                                    answerRevealed: false,
+                                                                    status: "active"
+                                                                })}
+                                                                className="gap-2"
+                                                            >
+                                                                {isVietnamese ? "Câu tiếp" : "Next"}<ArrowRight className="h-4 w-4" />
+                                                            </Button>
+                                                        </div>
+                                                    </div>
+                                                )}
+                                                {session.status === "ended" && <p className="mt-5 text-center text-sm font-semibold text-[rgb(var(--muted-foreground))]">{isVietnamese ? "Chủ phòng đã kết thúc buổi học." : "The host ended this study session."}</p>}
+                                            </>
+                                        )}
+                                        {isOwner && session.status === "active" && (
+                                            <div className="mt-4 flex justify-end">
+                                                <Button variant="outline" disabled={busy} onClick={() => void updateProgress({
+                                                    currentQuestionIndex: quiz?.questions.length ?? session.currentQuestionIndex,
+                                                    answerRevealed: false,
+                                                    status: "ended"
+                                                })}>
+                                                    {isVietnamese ? "Kết thúc buổi học" : "End session"}
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </CardContent>
+                                </Card>
+
+                                {session.status === "active" && (
+                                    <Card>
+                                        <CardContent className="p-6">
+                                            <h2 className="mb-4 flex items-center gap-2 font-bold"><BookOpen className="h-5 w-5 text-sky-600" />{isVietnamese ? "Trao đổi bằng giọng nói" : "Voice chat"}</h2>
+                                            <StudyVoiceChat
+                                                sessionId={sessionId}
+                                                userId={user.uid}
+                                                userName={user.displayName || user.email || (isVietnamese ? "Học viên" : "Student")}
+                                                language={language}
+                                            />
+                                        </CardContent>
+                                    </Card>
+                                )}
+                            </div>
+
+                            <Card className="flex min-h-[480px] flex-col">
+                                <CardContent className="flex flex-1 flex-col p-5">
+                                    <h2 className="mb-4 font-bold">{isVietnamese ? "Trò chuyện" : "Room chat"}</h2>
+                                    <div className="flex-1 space-y-3 overflow-y-auto rounded-xl bg-[rgb(var(--secondary))] p-3">
+                                        {messages.map(message => (
+                                            <div key={message.id} className={`max-w-[90%] rounded-xl bg-[rgb(var(--card))] p-3 ${message.userId === user.uid ? "ml-auto" : ""}`}>
+                                                <p className="mb-1 text-xs font-bold text-sky-600">{message.userName}</p>
+                                                <p className="whitespace-pre-wrap break-words text-sm">{message.text}</p>
+                                            </div>
+                                        ))}
+                                        {messages.length === 0 && <p className="py-8 text-center text-sm text-[rgb(var(--muted-foreground))]">{isVietnamese ? "Hãy bắt đầu cuộc trò chuyện." : "Start the conversation."}</p>}
+                                        <div ref={messagesEndRef} />
+                                    </div>
+                                    <form onSubmit={handleSendMessage} className="mt-3 flex gap-2">
+                                        <input
+                                            value={messageText}
+                                            onChange={event => setMessageText(event.target.value)}
+                                            maxLength={1000}
+                                            placeholder={isVietnamese ? "Nhập tin nhắn..." : "Type a message..."}
+                                            className="h-11 min-w-0 flex-1 rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] px-3"
+                                        />
+                                        <Button aria-label={isVietnamese ? "Gửi tin nhắn" : "Send message"} disabled={busy || !messageText.trim()} className="px-3">
+                                            <Send className="h-4 w-4" />
+                                        </Button>
+                                    </form>
+                                </CardContent>
+                            </Card>
+                        </div>
+                    </>
+                )}
+            </main>
+        </div>
+    );
+}

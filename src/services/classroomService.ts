@@ -1,13 +1,19 @@
 import {
     collection,
+    deleteDoc,
     doc,
     getDoc,
     getDocs,
+    addDoc,
+    limit,
+    onSnapshot,
+    orderBy,
     query,
     runTransaction,
     serverTimestamp,
     setDoc,
     Timestamp,
+    updateDoc,
     where
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
@@ -51,6 +57,34 @@ export interface AssignmentSubmission {
     totalQuestions: number;
     timeTakenMs: number;
     submittedAt?: Timestamp;
+}
+
+export interface StudySession {
+    id: string;
+    classId: string;
+    ownerId: string;
+    ownerName: string;
+    quizId: string;
+    quizTitle: string;
+    status: "active" | "ended";
+    currentQuestionIndex: number;
+    answerRevealed: boolean;
+    createdAt?: Timestamp;
+    updatedAt?: Timestamp;
+}
+
+export interface StudyMessage {
+    id: string;
+    userId: string;
+    userName: string;
+    text: string;
+    createdAt?: Timestamp;
+}
+
+export interface StudyVoiceParticipant {
+    id: string;
+    userId: string;
+    userName: string;
 }
 
 export async function createClassroom(ownerId: string, ownerName: string, title: string): Promise<Classroom> {
@@ -133,6 +167,112 @@ export async function getClassAssignments(classId: string): Promise<ClassAssignm
     return snapshot.docs
         .map(item => ({ id: item.id, ...item.data() } as ClassAssignment))
         .sort((a, b) => toMillis(a.dueAt) - toMillis(b.dueAt));
+}
+
+export async function createStudySession(
+    classroom: Classroom,
+    quiz: { id: string; title: string },
+    ownerName: string
+): Promise<StudySession> {
+    if (!quiz.id) throw new Error("Invalid study session details.");
+    const sessionRef = doc(collection(db, "classroom_study_sessions"));
+    const session: Omit<StudySession, "id"> = {
+        classId: classroom.id,
+        ownerId: classroom.ownerId,
+        ownerName,
+        quizId: quiz.id,
+        quizTitle: quiz.title,
+        status: "active",
+        currentQuestionIndex: 0,
+        answerRevealed: false
+    };
+    await setDoc(sessionRef, { ...session, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    return { id: sessionRef.id, ...session };
+}
+
+export async function getClassStudySessions(classId: string): Promise<StudySession[]> {
+    const snapshot = await getDocs(query(
+        collection(db, "classroom_study_sessions"),
+        where("classId", "==", classId)
+    ));
+    return snapshot.docs
+        .map(item => ({ id: item.id, ...item.data() } as StudySession))
+        .sort((a, b) => toMillis(b.createdAt) - toMillis(a.createdAt));
+}
+
+export function subscribeToStudySession(
+    sessionId: string,
+    onChange: (session: StudySession | null) => void,
+    onError: (error: Error) => void
+) {
+    return onSnapshot(doc(db, "classroom_study_sessions", sessionId), snapshot => {
+        onChange(snapshot.exists() ? { id: snapshot.id, ...snapshot.data() } as StudySession : null);
+    }, onError);
+}
+
+export async function updateStudySession(
+    sessionId: string,
+    updates: Pick<StudySession, "currentQuestionIndex" | "answerRevealed" | "status">
+): Promise<void> {
+    await updateDoc(doc(db, "classroom_study_sessions", sessionId), {
+        ...updates,
+        updatedAt: serverTimestamp()
+    });
+}
+
+export function subscribeToStudyMessages(
+    sessionId: string,
+    onChange: (messages: StudyMessage[]) => void,
+    onError: (error: Error) => void
+) {
+    const messagesQuery = query(
+        collection(db, "classroom_study_sessions", sessionId, "messages"),
+        orderBy("createdAt", "desc"),
+        limit(100)
+    );
+    return onSnapshot(messagesQuery, snapshot => {
+        onChange(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as StudyMessage)).reverse());
+    }, onError);
+}
+
+export async function sendStudyMessage(
+    sessionId: string,
+    userId: string,
+    userName: string,
+    text: string
+): Promise<void> {
+    const normalizedText = text.trim();
+    if (!normalizedText || normalizedText.length > 1000) throw new Error("Message must be between 1 and 1000 characters.");
+    await addDoc(collection(db, "classroom_study_sessions", sessionId, "messages"), {
+        userId,
+        userName,
+        text: normalizedText,
+        createdAt: serverTimestamp()
+    });
+}
+
+export function subscribeToStudyVoiceParticipants(
+    sessionId: string,
+    onChange: (participants: StudyVoiceParticipant[]) => void,
+    onError: (error: Error) => void
+) {
+    return onSnapshot(
+        collection(db, "classroom_study_sessions", sessionId, "voice_participants"),
+        snapshot => onChange(snapshot.docs.map(item => ({ id: item.id, ...item.data() } as StudyVoiceParticipant))),
+        onError
+    );
+}
+
+export async function joinStudyVoice(sessionId: string, userId: string, userName: string): Promise<void> {
+    await setDoc(doc(db, "classroom_study_sessions", sessionId, "voice_participants", userId), {
+        userId,
+        userName,
+        joinedAt: serverTimestamp()
+    });
+}
+
+export async function leaveStudyVoice(sessionId: string, userId: string): Promise<void> {
+    await deleteDoc(doc(db, "classroom_study_sessions", sessionId, "voice_participants", userId));
 }
 
 export async function createClassAssignment(

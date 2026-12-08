@@ -24,6 +24,19 @@ service cloud.firestore {
     function assignmentPath(assignmentId) {
       return /databases/$(database)/documents/class_assignments/$(assignmentId);
     }
+
+    function studySessionPath(sessionId) {
+      return /databases/$(database)/documents/classroom_study_sessions/$(sessionId);
+    }
+
+    function canAccessStudySession(sessionId) {
+      return signedIn()
+        && exists(studySessionPath(sessionId))
+        && (
+          isClassOwner(get(studySessionPath(sessionId)).data.classId)
+          || isClassMember(get(studySessionPath(sessionId)).data.classId)
+        );
+    }
     
     // Quizzes collection
     match /quizzes/{quizId} {
@@ -205,6 +218,80 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /classroom_study_sessions/{sessionId} {
+      allow read: if isClassOwner(resource.data.classId) || isClassMember(resource.data.classId);
+      allow create: if signedIn()
+        && isClassOwner(request.resource.data.classId)
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.quizId is string
+        && exists(/databases/$(database)/documents/quizzes/$(request.resource.data.quizId))
+        && get(/databases/$(database)/documents/quizzes/$(request.resource.data.quizId)).data.visibility == 'public'
+        && request.resource.data.status == 'active'
+        && request.resource.data.currentQuestionIndex == 0
+        && request.resource.data.answerRevealed == false;
+      allow update: if signedIn()
+        && request.auth.uid == resource.data.ownerId
+        && request.resource.data.classId == resource.data.classId
+        && request.resource.data.ownerId == resource.data.ownerId
+        && request.resource.data.quizId == resource.data.quizId
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['currentQuestionIndex', 'answerRevealed', 'status', 'updatedAt'])
+        && request.resource.data.currentQuestionIndex is int
+        && request.resource.data.currentQuestionIndex >= 0
+        && request.resource.data.answerRevealed is bool
+        && request.resource.data.status in ['active', 'ended'];
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if canAccessStudySession(sessionId);
+        allow create: if canAccessStudySession(sessionId)
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.userName is string
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 1000;
+        allow update, delete: if false;
+      }
+
+      match /voice_participants/{userId} {
+        allow read: if canAccessStudySession(sessionId);
+        allow create, update: if canAccessStudySession(sessionId)
+          && request.auth.uid == userId
+          && request.resource.data.userId == request.auth.uid
+          && request.resource.data.userName is string;
+        allow delete: if canAccessStudySession(sessionId)
+          && (request.auth.uid == userId
+            || request.auth.uid == get(studySessionPath(sessionId)).data.ownerId);
+      }
+
+      match /voice_signals/{pairId} {
+        allow read: if canAccessStudySession(sessionId);
+        allow create: if canAccessStudySession(sessionId)
+          && request.resource.data.participantIds is list
+          && request.resource.data.participantIds.size() == 2
+          && request.auth.uid in request.resource.data.participantIds
+          && exists(/databases/$(database)/documents/classroom_study_sessions/$(sessionId)/voice_participants/$(request.resource.data.participantIds[0]))
+          && exists(/databases/$(database)/documents/classroom_study_sessions/$(sessionId)/voice_participants/$(request.resource.data.participantIds[1]));
+        allow update: if canAccessStudySession(sessionId)
+          && request.auth.uid in resource.data.participantIds
+          && request.resource.data.participantIds == resource.data.participantIds
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['offer', 'answer']);
+        allow delete: if false;
+
+        match /{candidateType}/{candidateId} {
+          allow read: if canAccessStudySession(sessionId)
+            && candidateType in ['offerCandidates', 'answerCandidates'];
+          allow create: if canAccessStudySession(sessionId)
+            && candidateType in ['offerCandidates', 'answerCandidates']
+            && request.resource.data.senderId == request.auth.uid
+            && request.auth.uid in get(
+              /databases/$(database)/documents/classroom_study_sessions/$(sessionId)/voice_signals/$(pairId)
+            ).data.participantIds;
+          allow update, delete: if false;
+        }
+      }
+    }
+
     // Notifications
     match /notifications/{notifId} {
       allow read, update: if request.auth != null && request.auth.uid == resource.data.userId;
@@ -221,7 +308,7 @@ service cloud.firestore {
     // Default fallback
     match /{document=**} {
       allow read, write: if signedIn()
-        && !document.matches('^(quiz_results|quiz_challenges|classrooms|classroom_invites|classroom_memberships|class_assignments|class_assignment_submissions)(/.*)?$');
+        && !document.matches('^(quiz_results|quiz_challenges|classrooms|classroom_invites|classroom_memberships|class_assignments|class_assignment_submissions|classroom_study_sessions)(/.*)?$');
     }
   }
 }
