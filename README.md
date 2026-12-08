@@ -22,6 +22,12 @@ match /quiz_imports/{userId}/{imageId} {
 
 In the quiz builder, use **Check all with AI** to check every question that has enough information: question text and a proposed answer, plus choices for choice questions. Incomplete questions are skipped and reported. The builder checks questions in batches, retries temporary Gemini overloads, and shows each result beside its question; if a batch still fails, a later click resumes the questions without results. Suggested answers can be applied to the draft. Question and answer text is sent to Gemini only when the button is clicked; review AI suggestions before saving. Configure `GEMINI_API_KEY` as a server-side environment variable in local development and on the deployment host.
 
+## AI chat quota
+
+The AI chat provides 10 free questions per signed-in user each calendar month. Further questions cost 100 Snowy Coins each. Failed Gemini requests do not consume a free question or coins. The quota and coin deduction use Firebase Admin transactions; deploy the updated `firestore.rules` to block client access to `ai_chat_quotas`.
+
+Configure `FIREBASE_SERVICE_ACCOUNT_JSON` as a server-only environment variable in `.env.local` and on the deployment host. Its value must be the JSON contents of a Firebase service-account key for this project. Never commit or share this private key. `GEMINI_API_KEY` must also be set on the server.
+
 ## Shared study rooms
 
 Class owners can create two separate room types from the Classroom page:

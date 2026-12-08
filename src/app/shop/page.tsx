@@ -6,7 +6,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Character, Gender } from "@/components/character/Character";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, runTransaction } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { toast } from "sonner";
 import { ShoppingBag, Coins, Loader2, Sparkles } from "lucide-react";
@@ -58,16 +58,30 @@ export default function ShopPage() {
         setLoading(true);
         try {
             const userRef = doc(db, "users", user.uid);
-            const currentQuantity = inventory[item.id!] || 0;
-            await updateDoc(userRef, {
-                snowyCoins: coins - item.price,
-                [`inventory.${item.id}`]: currentQuantity + 1
+            const itemId = item.id;
+            if (!itemId) throw new Error("SHOP_ITEM_ID_MISSING");
+            await runTransaction(db, async (transaction) => {
+                const userSnapshot = await transaction.get(userRef);
+                if (!userSnapshot.exists()) throw new Error("USER_PROFILE_NOT_FOUND");
+                const profile = userSnapshot.data();
+                const balance = typeof profile.snowyCoins === "number" ? Math.floor(profile.snowyCoins) : 0;
+                if (balance < item.price) throw new Error("NOT_ENOUGH_SNOWY_COINS");
+                const currentInventory = profile.inventory as Record<string, number> | undefined;
+                const currentQuantity = typeof currentInventory?.[itemId] === "number"
+                    ? currentInventory[itemId]
+                    : 0;
+                transaction.update(userRef, {
+                    snowyCoins: balance - item.price,
+                    [`inventory.${itemId}`]: currentQuantity + 1
+                });
             });
             await refreshUserData();
             toast.success(language === 'vi' ? 'Mua thành công!' : 'Purchased successfully!');
         } catch (error) {
             console.error(error);
-            toast.error(language === 'vi' ? 'Có lỗi xảy ra.' : 'An error occurred.');
+            toast.error(error instanceof Error && error.message === "NOT_ENOUGH_SNOWY_COINS"
+                ? (language === 'vi' ? 'Không đủ Snowy Coins!' : 'Not enough Snowy Coins!')
+                : (language === 'vi' ? 'Có lỗi xảy ra.' : 'An error occurred.'));
         }
         setLoading(false);
     };

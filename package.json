@@ -13,6 +13,7 @@
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",
     "firebase": "^12.7.0",
+    "firebase-admin": "^14.5.1",
     "framer-motion": "^12.23.26",
     "livekit-client": "^2.26.2",
     "livekit-server-sdk": "^2.20.1",
