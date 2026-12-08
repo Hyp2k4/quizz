@@ -17,7 +17,8 @@ import {
     StudySession,
     createClassAssignment,
     createClassroom,
-    createStudySession,
+    createQuizStudyRoom,
+    createVoiceStudyRoom,
     getAssignmentSubmissions,
     getClassAssignments,
     getClassroomMembers,
@@ -172,23 +173,41 @@ export default function ClassroomPage() {
         }
     };
 
-    const handleStartStudySession = async (event: FormEvent) => {
+    const handleStartQuizRoom = async (event: FormEvent) => {
         event.preventDefault();
         const selectedQuiz = assignableQuizzes.find(quiz => quiz.id === studyQuizId);
         if (!selectedClass || !selectedQuiz || !user || !isOwner) return;
         setBusy(true);
         try {
-            await createStudySession(
+            await createQuizStudyRoom(
                 selectedClass,
                 { id: selectedQuiz.id!, title: selectedQuiz.title },
                 user.displayName || user.email || (language === "vi" ? "Giáo viên" : "Teacher")
             );
             setStudyQuizId("");
             setStudySessions(await getClassStudySessions(selectedClass.id));
-            toast.success(language === "vi" ? "Đã mở phòng học cùng nhau." : "Study room started.");
+            toast.success(language === "vi" ? "Đã mở phòng trắc nghiệm cùng nhau." : "Quiz room started.");
         } catch (err) {
-            console.error("Could not start study session:", err);
-            toast.error(language === "vi" ? "Không thể mở phòng học. Hãy thử lại." : "Could not start the study room. Please try again.");
+            console.error("Could not start quiz room:", err);
+            toast.error(language === "vi" ? "Không thể mở phòng trắc nghiệm. Hãy thử lại." : "Could not start the quiz room. Please try again.");
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const handleStartVoiceRoom = async () => {
+        if (!selectedClass || !user || !isOwner) return;
+        setBusy(true);
+        try {
+            await createVoiceStudyRoom(
+                selectedClass,
+                user.displayName || user.email || (language === "vi" ? "Giáo viên" : "Teacher")
+            );
+            setStudySessions(await getClassStudySessions(selectedClass.id));
+            toast.success(language === "vi" ? "Đã mở phòng voice chat." : "Voice room started.");
+        } catch (err) {
+            console.error("Could not start voice room:", err);
+            toast.error(language === "vi" ? "Không thể mở phòng voice chat. Hãy thử lại." : "Could not start the voice room. Please try again.");
         } finally {
             setBusy(false);
         }
@@ -343,8 +362,8 @@ export default function ClassroomPage() {
                                     {isOwner && (
                                         <Card>
                                             <CardContent className="p-6">
-                                                <h3 className="mb-4 text-lg font-bold">{language === "vi" ? "Học cùng nhau" : "Study together"}</h3>
-                                                <form onSubmit={handleStartStudySession} className="flex flex-col gap-3 sm:flex-row">
+                                                <h3 className="mb-4 text-lg font-bold">{language === "vi" ? "Phòng trắc nghiệm cùng nhau" : "Group quiz room"}</h3>
+                                                <form onSubmit={handleStartQuizRoom} className="flex flex-col gap-3 sm:flex-row">
                                                     <select
                                                         required
                                                         value={studyQuizId}
@@ -355,19 +374,35 @@ export default function ClassroomPage() {
                                                         {assignableQuizzes.map(quiz => <option key={quiz.id} value={quiz.id}>{quiz.title}</option>)}
                                                     </select>
                                                     <Button disabled={busy || !studyQuizId} className="gap-2">
-                                                        <Plus className="h-4 w-4" />{language === "vi" ? "Mở phòng học" : "Start study room"}
+                                                        <Plus className="h-4 w-4" />{language === "vi" ? "Mở phòng trắc nghiệm" : "Start quiz room"}
                                                     </Button>
                                                 </form>
                                                 <p className="mt-2 text-sm text-[rgb(var(--muted-foreground))]">
-                                                    {language === "vi" ? "Chỉ chủ phòng điều khiển câu hỏi; thành viên theo dõi, chat và có thể tham gia voice." : "Only the host controls questions; members follow along, chat, and can join voice."}
+                                                    {language === "vi" ? "Chỉ chủ phòng làm bài và điều khiển câu hỏi; các thành viên theo dõi tiến độ." : "Only the host answers and controls questions; members follow the progress."}
                                                 </p>
+                                            </CardContent>
+                                        </Card>
+                                    )}
+
+                                    {isOwner && (
+                                        <Card>
+                                            <CardContent className="flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
+                                                <div>
+                                                    <h3 className="text-lg font-bold">{language === "vi" ? "Phòng voice chat cùng nhau" : "Group voice room"}</h3>
+                                                    <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
+                                                        {language === "vi" ? "Phòng trò chuyện bằng giọng nói riêng, không gắn với bài trắc nghiệm." : "A dedicated voice room, separate from any quiz."}
+                                                    </p>
+                                                </div>
+                                                <Button onClick={() => void handleStartVoiceRoom()} disabled={busy} className="gap-2">
+                                                    <Plus className="h-4 w-4" />{language === "vi" ? "Mở phòng voice" : "Start voice room"}
+                                                </Button>
                                             </CardContent>
                                         </Card>
                                     )}
 
                                     <Card>
                                         <CardContent className="p-6">
-                                            <h3 className="mb-4 text-lg font-bold">{language === "vi" ? "Phòng học cùng nhau" : "Study rooms"}</h3>
+                                            <h3 className="mb-4 text-lg font-bold">{language === "vi" ? "Các phòng đang mở và đã kết thúc" : "Study rooms"}</h3>
                                             {studySessions.length === 0 ? (
                                                 <p className="text-sm text-[rgb(var(--muted-foreground))]">{language === "vi" ? "Chưa có buổi học nào." : "No study sessions yet."}</p>
                                             ) : (
@@ -375,17 +410,25 @@ export default function ClassroomPage() {
                                                     {studySessions.map(session => (
                                                         <div key={session.id} className="flex flex-col gap-3 rounded-xl border border-[rgb(var(--border))] p-4 sm:flex-row sm:items-center sm:justify-between">
                                                             <div>
-                                                                <p className="font-semibold">{session.quizTitle}</p>
+                                                                <p className="font-semibold">
+                                                                    {session.roomTitle || session.quizTitle || (session.roomType === "voice" ? (language === "vi" ? "Phòng voice chat" : "Voice room") : (language === "vi" ? "Phòng trắc nghiệm" : "Quiz room"))}
+                                                                </p>
                                                                 <p className="text-sm text-[rgb(var(--muted-foreground))]">
+                                                                    {session.roomType === "voice"
+                                                                        ? (language === "vi" ? "Voice chat" : "Voice chat")
+                                                                        : (language === "vi" ? "Trắc nghiệm" : "Quiz")}
+                                                                    {" · "}
                                                                     {session.status === "active"
-                                                                        ? (language === "vi" ? `Đang học · Chủ phòng: ${session.ownerName}` : `In progress · Host: ${session.ownerName}`)
+                                                                        ? (language === "vi" ? `Đang mở · Chủ phòng: ${session.ownerName}` : `Open · Host: ${session.ownerName}`)
                                                                         : (language === "vi" ? `Đã kết thúc · Chủ phòng: ${session.ownerName}` : `Ended · Host: ${session.ownerName}`)}
                                                                 </p>
                                                             </div>
                                                             <Link href={`/classroom/study/${session.id}`}>
                                                                 <Button variant="outline" className="gap-2">
                                                                     {session.status === "active"
-                                                                        ? (language === "vi" ? "Vào phòng" : "Join room")
+                                                                        ? (session.roomType === "voice"
+                                                                            ? (language === "vi" ? "Vào phòng voice" : "Join voice room")
+                                                                            : (language === "vi" ? "Vào phòng trắc nghiệm" : "Join quiz room"))
                                                                         : (language === "vi" ? "Xem buổi học" : "View session")}
                                                                     <ArrowRight className="h-4 w-4" />
                                                                 </Button>

@@ -64,8 +64,10 @@ export interface StudySession {
     classId: string;
     ownerId: string;
     ownerName: string;
-    quizId: string;
-    quizTitle: string;
+    roomType?: "quiz" | "voice";
+    roomTitle?: string;
+    quizId: string | null;
+    quizTitle: string | null;
     shareAccess: "link";
     status: "active" | "ended";
     currentQuestionIndex: number;
@@ -170,7 +172,7 @@ export async function getClassAssignments(classId: string): Promise<ClassAssignm
         .sort((a, b) => toMillis(a.dueAt) - toMillis(b.dueAt));
 }
 
-export async function createStudySession(
+export async function createQuizStudyRoom(
     classroom: Classroom,
     quiz: { id: string; title: string },
     ownerName: string
@@ -181,8 +183,32 @@ export async function createStudySession(
         classId: classroom.id,
         ownerId: classroom.ownerId,
         ownerName,
+        roomType: "quiz",
+        roomTitle: quiz.title,
         quizId: quiz.id,
         quizTitle: quiz.title,
+        shareAccess: "link",
+        status: "active",
+        currentQuestionIndex: 0,
+        answerRevealed: false
+    };
+    await setDoc(sessionRef, { ...session, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    return { id: sessionRef.id, ...session };
+}
+
+export async function createVoiceStudyRoom(
+    classroom: Classroom,
+    ownerName: string
+): Promise<StudySession> {
+    const sessionRef = doc(collection(db, "classroom_study_sessions"));
+    const session: Omit<StudySession, "id"> = {
+        classId: classroom.id,
+        ownerId: classroom.ownerId,
+        ownerName,
+        roomType: "voice",
+        roomTitle: `Voice chat - ${classroom.title}`,
+        quizId: null,
+        quizTitle: null,
         shareAccess: "link",
         status: "active",
         currentQuestionIndex: 0,

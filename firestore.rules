@@ -224,10 +224,23 @@ service cloud.firestore {
       allow create: if signedIn()
         && isClassOwner(request.resource.data.classId)
         && request.resource.data.ownerId == request.auth.uid
-        && request.resource.data.quizId is string
-        && exists(/databases/$(database)/documents/quizzes/$(request.resource.data.quizId))
-        && get(/databases/$(database)/documents/quizzes/$(request.resource.data.quizId)).data.visibility == 'public'
         && request.resource.data.shareAccess == 'link'
+        && request.resource.data.roomType in ['quiz', 'voice']
+        && request.resource.data.roomTitle is string
+        && (
+          (
+            request.resource.data.roomType == 'quiz'
+            && request.resource.data.quizId is string
+            && request.resource.data.quizTitle is string
+            && exists(/databases/$(database)/documents/quizzes/$(request.resource.data.quizId))
+            && get(/databases/$(database)/documents/quizzes/$(request.resource.data.quizId)).data.visibility == 'public'
+          )
+          || (
+            request.resource.data.roomType == 'voice'
+            && request.resource.data.quizId == null
+            && request.resource.data.quizTitle == null
+          )
+        )
         && request.resource.data.status == 'active'
         && request.resource.data.currentQuestionIndex == 0
         && request.resource.data.answerRevealed == false;
@@ -235,7 +248,10 @@ service cloud.firestore {
         && request.auth.uid == resource.data.ownerId
         && request.resource.data.classId == resource.data.classId
         && request.resource.data.ownerId == resource.data.ownerId
+        && (!('roomType' in resource.data.keys()) || request.resource.data.roomType == resource.data.roomType)
+        && (!('roomTitle' in resource.data.keys()) || request.resource.data.roomTitle == resource.data.roomTitle)
         && request.resource.data.quizId == resource.data.quizId
+        && request.resource.data.quizTitle == resource.data.quizTitle
         && request.resource.data.shareAccess == resource.data.shareAccess
         && request.resource.data.diff(resource.data).affectedKeys()
           .hasOnly(['currentQuestionIndex', 'answerRevealed', 'status', 'updatedAt'])

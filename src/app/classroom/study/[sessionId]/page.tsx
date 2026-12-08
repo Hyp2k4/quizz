@@ -3,7 +3,7 @@
 import { FormEvent, use, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowLeft, ArrowRight, BookOpen, Check, Send, Share2, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Send, Share2, Users } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -41,7 +41,12 @@ export default function StudySessionPage({ params }: { params: Promise<{ session
         [quiz, session?.currentQuestionIndex]
     );
     const activeSessionId = session?.id;
-    const activeQuizId = session?.quizId;
+    const activeQuizId = session?.roomType === "voice" ? null : session?.quizId;
+    const roomTitle = session?.roomTitle || session?.quizTitle || (
+        session?.roomType === "voice"
+            ? (isVietnamese ? "Phòng voice chat" : "Voice room")
+            : (isVietnamese ? "Phòng trắc nghiệm" : "Quiz room")
+    );
 
     useEffect(() => {
         if (authLoading) return;
@@ -128,8 +133,8 @@ export default function StudySessionPage({ params }: { params: Promise<{ session
         try {
             if (navigator.share) {
                 await navigator.share({
-                    title: session.quizTitle,
-                    text: isVietnamese ? "Tham gia phòng học cùng mình!" : "Join my study room!",
+                    title: roomTitle,
+                    text: isVietnamese ? "Tham gia phòng cùng mình!" : "Join my room!",
                     url
                 });
                 return;
@@ -194,8 +199,12 @@ export default function StudySessionPage({ params }: { params: Promise<{ session
                         <Card>
                             <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
                                 <div>
-                                    <p className="text-sm font-semibold text-sky-600">{isVietnamese ? "HỌC CÙNG NHAU" : "STUDY TOGETHER"}</p>
-                                    <h1 className="mt-1 text-2xl font-black">{session.quizTitle}</h1>
+                                    <p className="text-sm font-semibold text-sky-600">
+                                        {session.roomType === "voice"
+                                            ? (isVietnamese ? "VOICE CHAT CÙNG NHAU" : "GROUP VOICE CHAT")
+                                            : (isVietnamese ? "TRẮC NGHIỆM CÙNG NHAU" : "GROUP QUIZ")}
+                                    </p>
+                                    <h1 className="mt-1 text-2xl font-black">{roomTitle}</h1>
                                     <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
                                         {isVietnamese ? `Chủ phòng: ${session.ownerName}` : `Host: ${session.ownerName}`}
                                     </p>
@@ -223,6 +232,40 @@ export default function StudySessionPage({ params }: { params: Promise<{ session
                             <div className="space-y-6">
                                 <Card>
                                     <CardContent className="p-6">
+                                        {session.roomType === "voice" ? (
+                                            <div className="space-y-5">
+                                                <div>
+                                                    <h2 className="text-xl font-bold">{isVietnamese ? "Phòng voice chat" : "Voice chat room"}</h2>
+                                                    <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
+                                                        {isVietnamese ? "Bật mic khi bạn sẵn sàng trò chuyện. Phòng này không có bài trắc nghiệm." : "Turn on your mic when you're ready. This room has no quiz."}
+                                                    </p>
+                                                </div>
+                                                {session.status === "active" ? (
+                                                    <StudyVoiceChat
+                                                        sessionId={sessionId}
+                                                        userId={user.uid}
+                                                        userName={user.displayName || user.email || (isVietnamese ? "Học viên" : "Student")}
+                                                        language={language}
+                                                    />
+                                                ) : (
+                                                    <p className="text-sm font-semibold text-[rgb(var(--muted-foreground))]">
+                                                        {isVietnamese ? "Chủ phòng đã kết thúc voice chat." : "The host ended this voice room."}
+                                                    </p>
+                                                )}
+                                                {isOwner && session.status === "active" && (
+                                                    <div className="flex justify-end border-t border-[rgb(var(--border))] pt-4">
+                                                        <Button variant="outline" disabled={busy} onClick={() => void updateProgress({
+                                                            currentQuestionIndex: 0,
+                                                            answerRevealed: false,
+                                                            status: "ended"
+                                                        })}>
+                                                            {isVietnamese ? "Kết thúc phòng" : "End room"}
+                                                        </Button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <>
                                         {!quiz ? (
                                             <p>{isVietnamese ? "Đang tải bài học..." : "Loading quiz..."}</p>
                                         ) : !question ? (
@@ -325,22 +368,10 @@ export default function StudySessionPage({ params }: { params: Promise<{ session
                                                 </Button>
                                             </div>
                                         )}
+                                            </>
+                                        )}
                                     </CardContent>
                                 </Card>
-
-                                {session.status === "active" && (
-                                    <Card>
-                                        <CardContent className="p-6">
-                                            <h2 className="mb-4 flex items-center gap-2 font-bold"><BookOpen className="h-5 w-5 text-sky-600" />{isVietnamese ? "Trao đổi bằng giọng nói" : "Voice chat"}</h2>
-                                            <StudyVoiceChat
-                                                sessionId={sessionId}
-                                                userId={user.uid}
-                                                userName={user.displayName || user.email || (isVietnamese ? "Học viên" : "Student")}
-                                                language={language}
-                                            />
-                                        </CardContent>
-                                    </Card>
-                                )}
                             </div>
 
                             <Card className="flex min-h-[480px] flex-col">
