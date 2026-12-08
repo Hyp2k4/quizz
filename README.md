@@ -26,7 +26,7 @@ In the quiz builder, use **Check all with AI** to check every question that has 
 
 The AI chat provides 10 free questions per signed-in user each calendar month. Further questions cost 100 Snowy Coins each. Failed Gemini requests do not consume a free question or coins. The quota and coin deduction use Firebase Admin transactions; deploy the updated `firestore.rules` to block client access to `ai_chat_quotas`.
 
-Configure `FIREBASE_SERVICE_ACCOUNT_JSON` as a server-only environment variable in `.env.local` and on the deployment host. Its value must be the JSON contents of a Firebase service-account key for this project. Never commit or share this private key. `GEMINI_API_KEY` must also be set on the server.
+The server requires Node.js 22.x for the Firebase Admin SDK. Configure `FIREBASE_SERVICE_ACCOUNT_JSON` as a server-only environment variable in `.env.local` and on the deployment host. Its value must be the JSON contents of a Firebase service-account key for this project. Never commit or share this private key. `GEMINI_API_KEY` must also be set on the server.
 
 ## Shared study rooms
 
