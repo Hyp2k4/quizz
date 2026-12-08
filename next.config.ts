@@ -9,6 +9,7 @@ const withPwaConfig = withPWA({
 
 const nextConfig: NextConfig = {
   turbopack: {},
+  serverExternalPackages: ["firebase-admin"],
 };
 
 export default withPwaConfig(nextConfig);
