@@ -5,7 +5,7 @@ import { translations } from "@/i18n/translations";
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
-const MAX_BATCH_SIZE = 40;
+const MAX_BATCH_SIZE = 60;
 const MAX_REQUEST_LENGTH = 16_000;
 const MAX_TEXT_LENGTH = 800;
 const RATE_LIMIT = 15;
@@ -44,12 +44,12 @@ function addStringLeaves(value: unknown) {
 
 addStringLeaves(translations.en);
 
-function isRateLimited(ip: string): boolean {
+function consumeRateLimit(ip: string): number | null {
     const now = Date.now();
     const recentRequests = (requestTimesByIp.get(ip) || []).filter(time => now - time < RATE_WINDOW_MS);
     if (recentRequests.length >= RATE_LIMIT) {
         requestTimesByIp.set(ip, recentRequests);
-        return true;
+        return Math.max(1, Math.ceil((recentRequests[0] + RATE_WINDOW_MS - now) / 1000));
     }
 
     recentRequests.push(now);
@@ -61,7 +61,7 @@ function isRateLimited(ip: string): boolean {
         });
     }
 
-    return false;
+    return null;
 }
 
 function samePlaceholders(source: string, translated: string): boolean {
@@ -135,9 +135,6 @@ export async function POST(request: Request) {
     const ip = request.headers.get("x-real-ip")
         || request.headers.get("x-forwarded-for")?.split(",")[0].trim()
         || "unknown";
-    if (isRateLimited(ip)) {
-        return NextResponse.json({ error: "RATE_LIMITED" }, { status: 429 });
-    }
 
     const results = new Map<number, string>();
     const uncachedTexts: string[] = [];
@@ -152,6 +149,14 @@ export async function POST(request: Request) {
     });
 
     if (uncachedTexts.length > 0) {
+        const retryAfter = consumeRateLimit(ip);
+        if (retryAfter !== null) {
+            return NextResponse.json(
+                { error: "RATE_LIMITED" },
+                { status: 429, headers: { "Retry-After": String(retryAfter) } }
+            );
+        }
+
         const apiKey = process.env.GEMINI_API_KEY;
         if (!apiKey) {
             return NextResponse.json({ error: "MISSING_GEMINI_API_KEY" }, { status: 503 });
@@ -191,8 +196,26 @@ export async function POST(request: Request) {
             );
 
             if (!upstream.ok) {
-                console.error("AI UI translation request failed:", upstream.status);
-                return NextResponse.json({ error: "TRANSLATION_PROVIDER_ERROR" }, { status: 502 });
+                const details = await upstream.text();
+                let message = "";
+                let status = "";
+                try {
+                    const parsed = JSON.parse(details);
+                    message = typeof parsed.error?.message === "string" ? parsed.error.message : "";
+                    status = typeof parsed.error?.status === "string" ? parsed.error.status : "";
+                } catch {
+                    message = details;
+                }
+                const safeMessage = message.replaceAll(apiKey, "[redacted]").slice(0, 400);
+                console.error("AI UI translation request failed:", upstream.status, status, safeMessage);
+                const retryAfter = upstream.headers.get("retry-after");
+                return NextResponse.json(
+                    { error: "TRANSLATION_PROVIDER_ERROR" },
+                    {
+                        status: 502,
+                        headers: retryAfter ? { "Retry-After": retryAfter } : undefined,
+                    }
+                );
             }
 
             const responseBody = await upstream.json();

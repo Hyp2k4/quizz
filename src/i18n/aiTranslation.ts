@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import type { Language } from "@/i18n/translations";
 
 const STORAGE_KEY = "ai-ui-translations-vi-v1";
-const BATCH_SIZE = 40;
+const BATCH_SIZE = 60;
 const MAX_BATCH_TEXT_LENGTH = 7000;
 const cache = new Map<string, string>();
 const pending = new Set<string>();
@@ -16,6 +16,7 @@ let enabled = false;
 let flushScheduled = false;
 let requestInProgress = false;
 let errorToastShown = false;
+let retryAt = 0;
 
 function notifySubscribers() {
     subscribers.forEach(subscriber => subscriber());
@@ -54,10 +55,11 @@ function persistCache() {
 function scheduleFlush() {
     if (!enabled || flushScheduled || requestInProgress || pending.size === 0) return;
     flushScheduled = true;
+    const delay = Math.max(250, retryAt - Date.now());
     window.setTimeout(() => {
         flushScheduled = false;
         void flushPendingTranslations();
-    }, 250);
+    }, delay);
 }
 
 async function flushPendingTranslations() {
@@ -80,11 +82,23 @@ async function flushPendingTranslations() {
             body: JSON.stringify({ texts: sources }),
             cache: "no-store",
         });
+
+        const body: unknown = await response.json().catch(() => null);
         if (!response.ok) {
-            throw new Error(`UI translation request failed with status ${response.status}`);
+            if (response.status === 429 || response.headers.has("retry-after")) {
+                const retryAfter = Number(response.headers.get("retry-after"));
+                retryAt = Date.now() + (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 5000);
+                sources.forEach(source => pending.add(source));
+                return;
+            }
+
+            const errorCode = body && typeof body === "object"
+                && typeof (body as { error?: unknown }).error === "string"
+                ? (body as { error: string }).error
+                : "UNKNOWN_ERROR";
+            throw new Error(`UI translation request failed with status ${response.status}: ${errorCode}`);
         }
 
-        const body: unknown = await response.json();
         if (!body || typeof body !== "object" || !Array.isArray((body as { translations?: unknown }).translations)) {
             throw new Error("UI translation response has an invalid format");
         }
@@ -121,7 +135,10 @@ async function flushPendingTranslations() {
         console.error("AI UI translation failed:", error);
         if (!errorToastShown) {
             errorToastShown = true;
-            toast.error("AI translation unavailable / Không thể dịch bằng AI; using built-in translations / tiếp tục dùng bản dịch có sẵn.");
+            const missingKey = error instanceof Error && error.message.includes("MISSING_GEMINI_API_KEY");
+            toast.error(missingKey
+                ? "AI translation unavailable: server is missing GEMINI_API_KEY / Máy chủ chưa cấu hình GEMINI_API_KEY; using built-in translations / tiếp tục dùng bản dịch có sẵn."
+                : "AI translation unavailable / Không thể dịch bằng AI; using built-in translations / tiếp tục dùng bản dịch có sẵn.");
         }
     } finally {
         requestInProgress = false;
