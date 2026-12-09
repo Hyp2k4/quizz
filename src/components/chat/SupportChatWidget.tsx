@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -91,8 +92,8 @@ export function SupportChatWidget() {
                         {/* Header */}
                         <div className="bg-sky-500 text-white p-4 flex justify-between items-center">
                             <div>
-                                <h3 className="font-bold text-lg">{language === 'vi' ? 'Hỗ trợ & Thông báo' : 'Support & Announcements'}</h3>
-                                <p className="text-xs text-sky-100">{language === 'vi' ? 'Trực tiếp với Quản trị viên' : 'Directly with Admin'}</p>
+                                <h3 className="font-bold text-lg">{translateUI(language, 'Hỗ trợ & Thông báo', 'Support & Announcements')}</h3>
+                                <p className="text-xs text-sky-100">{translateUI(language, 'Trực tiếp với Quản trị viên', 'Directly with Admin')}</p>
                             </div>
                             <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)} className="text-white hover:bg-white/20 h-8 w-8 rounded-full p-0">
                                 <X className="h-5 w-5" />
@@ -104,7 +105,7 @@ export function SupportChatWidget() {
                             {messages.length === 0 ? (
                                 <div className="text-center text-zinc-400 text-sm mt-10 space-y-2">
                                     <MessageCircle className="h-10 w-10 mx-auto opacity-20" />
-                                    <p>{language === 'vi' ? 'Bạn có cần hỗ trợ gì không?' : 'Do you need any help?'}</p>
+                                    <p>{translateUI(language, 'Bạn có cần hỗ trợ gì không?', 'Do you need any help?')}</p>
                                 </div>
                             ) : (
                                 messages.map((msg, idx) => {
@@ -137,7 +138,7 @@ export function SupportChatWidget() {
                                 <Input
                                     value={newMessage}
                                     onChange={(e) => setNewMessage(e.target.value)}
-                                    placeholder={language === 'vi' ? 'Nhập tin nhắn...' : 'Type a message...'}
+                                    placeholder={translateUI(language, 'Nhập tin nhắn...', 'Type a message...')}
                                     className="flex-1 rounded-full bg-zinc-100 dark:bg-zinc-800 border-none focus-visible:ring-1 focus-visible:ring-sky-500"
                                 />
                                 <Button type="submit" disabled={!newMessage.trim()} className="rounded-full h-10 w-10 p-0 bg-sky-500 hover:bg-sky-600 text-white shrink-0">

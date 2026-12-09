@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState, use, useRef, Suspense } from "react";
 import {
@@ -96,7 +97,7 @@ function PracticeQuestion({
                                         <div className="w-full rounded-xl border bg-white dark:bg-black/20 overflow-hidden">
                                             {/* Bài làm của học sinh có highlight từ khớp */}
                                             <div className="p-4 border-b border-zinc-100 dark:border-zinc-800">
-                                                <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">{language === 'vi' ? 'Bài làm của bạn' : 'Your Answer'}</p>
+                                                <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">{translateUI(language, 'Bài làm của bạn', 'Your Answer')}</p>
                                                 <p className="text-zinc-800 dark:text-zinc-200 text-base leading-relaxed">
                                                     {(() => {
                                                         const uStr = selected as string || "";
@@ -105,7 +106,7 @@ function PracticeQuestion({
                                                         const cWords = res.matchedModelTokens.length || res.missingModelTokens.length
                                                             ? [...res.matchedModelTokens, ...res.missingModelTokens]
                                                             : [];
-                                                        if (!uStr.trim()) return <span className="italic text-zinc-400">{language === 'vi' ? '(Không có câu trả lời)' : '(No answer)'}</span>;
+                                                        if (!uStr.trim()) return <span className="italic text-zinc-400">{translateUI(language, '(Không có câu trả lời)', '(No answer)')}</span>;
                                                         return uStr.split(/(\s+)/).map((wordOrSpace, idx) => {
                                                             if (!wordOrSpace.trim()) return <span key={idx}>{wordOrSpace}</span>;
                                                             const cleanWord = wordOrSpace.toLowerCase().replace(/[.,!?;:()]/g, "");
@@ -119,7 +120,7 @@ function PracticeQuestion({
                                                     })()}
                                                 </p>
                                                 <p className="text-xs font-semibold mt-2 text-zinc-400">
-                                                    {language === 'vi' ? 'Tỉ lệ khớp:' : 'Match rate:'} {(() => {
+                                                    {translateUI(language, 'Tỉ lệ khớp:', 'Match rate:')} {(() => {
                                                         const uStr = selected as string || "";
                                                         const cStr = Array.isArray(question.correctAnswer) ? question.correctAnswer[0] : (question.correctAnswer || "");
                                                         const res = gradeOpenAnswer(uStr, cStr, (question.__openCfg as any) || undefined);
@@ -131,8 +132,8 @@ function PracticeQuestion({
                                             <div className={`p-4 ${isCorrect ? 'bg-green-50 dark:bg-green-900/15' : 'bg-red-50 dark:bg-red-900/15'}`}>
                                                 <p className={`text-xs font-bold uppercase tracking-wider mb-2 ${isCorrect ? 'text-green-600' : 'text-red-500'}`}>
                                                     {isCorrect
-                                                        ? (language === 'vi' ? '✓ Đúng – Đáp án mẫu' : '✓ Correct – Model Answer')
-                                                        : (language === 'vi' ? '✗ Chưa đúng – Đáp án mẫu' : '✗ Incorrect – Model Answer')}
+                                                        ? (translateUI(language, '✓ Đúng – Đáp án mẫu', '✓ Correct – Model Answer'))
+                                                        : (translateUI(language, '✗ Chưa đúng – Đáp án mẫu', '✗ Incorrect – Model Answer'))}
                                                 </p>
                                                 <p
                                                     className="text-sm font-medium text-zinc-800 dark:text-zinc-100 leading-relaxed"
@@ -146,7 +147,7 @@ function PracticeQuestion({
                                     ) : (
                                         <textarea
                                             className="w-full p-3 rounded-lg border bg-white dark:bg-black/20 min-h-[100px] outline-none focus:ring-2 ring-indigo-500/20 transition-all"
-                                            placeholder={language === 'vi' ? "Nhập câu trả lời của bạn..." : "Type your answer..."}
+                                            placeholder={translateUI(language, "Nhập câu trả lời của bạn...", "Type your answer...")}
                                             value={selected as string || ''}
                                             onChange={(e) => onChange(e.target.value)}
                                         />
@@ -201,7 +202,7 @@ function PracticeQuestion({
                                         className="text-amber-600 border-amber-200 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-full flex items-center gap-2 font-bold shadow-sm"
                                     >
                                         <Lightbulb className="h-4 w-4" />
-                                        {language === 'vi' ? 'Gợi ý thông minh' : 'Smart Hint'}
+                                        {translateUI(language, 'Gợi ý thông minh', 'Smart Hint')}
                                     </Button>
                                 ) : (
                                     <motion.div
@@ -214,7 +215,7 @@ function PracticeQuestion({
                                         </div>
                                         <div>
                                             <h4 className="font-bold text-amber-800 dark:text-amber-500 mb-1 text-sm">
-                                                {language === 'vi' ? 'Gợi ý' : 'Hint'}
+                                                {translateUI(language, 'Gợi ý', 'Hint')}
                                             </h4>
                                             <p className="text-sm text-amber-900/80 dark:text-amber-200/80 leading-relaxed font-medium">
                                                 {question.hint}
@@ -233,10 +234,10 @@ function PracticeQuestion({
                             >
                                 <div className="flex items-center gap-2 mb-2 text-indigo-600 dark:text-indigo-400 font-bold text-sm">
                                     <AlertCircle className="h-4 w-4" />
-                                    {language === 'vi' ? 'Giải thích & Đáp án' : 'Explanation & Answer'}
+                                    {translateUI(language, 'Giải thích & Đáp án', 'Explanation & Answer')}
                                 </div>
                                 <div className="text-sm space-y-2">
-                                    <p><span className="font-bold">{language === 'vi' ? 'Đáp án đúng' : 'Correct Answer'}:</span> {Array.isArray(question.correctAnswer) ? question.correctAnswer.join(", ") : question.correctAnswer}</p>
+                                    <p><span className="font-bold">{translateUI(language, 'Đáp án đúng', 'Correct Answer')}:</span> {Array.isArray(question.correctAnswer) ? question.correctAnswer.join(", ") : question.correctAnswer}</p>
                                     {question.explanation && <p className="text-zinc-600 dark:text-zinc-400 italic">"{question.explanation}"</p>}
                                 </div>
                             </motion.div>
@@ -249,7 +250,7 @@ function PracticeQuestion({
                             >
                                 <div className="flex items-center gap-2 mb-1 text-sky-600 dark:text-sky-400 font-bold text-xs">
                                     <AlertCircle className="h-3.5 w-3.5" />
-                                    {language === 'vi' ? 'Giải thích' : 'Explanation'}
+                                    {translateUI(language, 'Giải thích', 'Explanation')}
                                 </div>
                                 <p className="text-sm text-zinc-600 dark:text-zinc-400 italic">"{question.explanation}"</p>
                             </motion.div>
@@ -400,7 +401,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
     const handleStartPractice = () => {
         const selectedIds = Object.keys(selectedQuizzes).filter(id => selectedQuizzes[id]);
         if (selectedIds.length === 0) {
-            toast.error(language === 'vi' ? "Vui lòng chọn ít nhất 1 chương để luyện tập!" : "Please select at least 1 chapter to practice!");
+            toast.error(translateUI(language, "Vui lòng chọn ít nhất 1 chương để luyện tập!", "Please select at least 1 chapter to practice!"));
             return;
         }
 
@@ -415,7 +416,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
         });
 
         if (allQuestions.length === 0) {
-            toast.error(language === 'vi' ? "Các chương được chọn không có câu hỏi hợp lệ!" : "Selected chapters have no valid questions!");
+            toast.error(translateUI(language, "Các chương được chọn không có câu hỏi hợp lệ!", "Selected chapters have no valid questions!"));
             return;
         }
 
@@ -515,7 +516,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                     const userRef = doc(db, "users", user.uid);
                     await updateDoc(userRef, { snowyCoins: increment(earnedCoins) });
                     if (refreshUserData) await refreshUserData();
-                    toast.success(language === 'vi' ? `Hoàn thành! Bạn nhận được ${earnedCoins} Snowy Coins! ❄️` : `Completed! You earned ${earnedCoins} Snowy Coins! ❄️`);
+                    toast.success(translateUI(language, "Hoàn thành! Bạn nhận được {__AI_UI_0__} Snowy Coins! ❄️", "Completed! You earned {__AI_UI_0__} Snowy Coins! ❄️", [(earnedCoins)], [(earnedCoins)]));
                 } catch (err) {
                     console.error("Error adding coins", err);
                 }
@@ -572,10 +573,10 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                     </div>
                                     <div>
                                         <h1 className="text-3xl font-black text-zinc-900 dark:text-zinc-50">
-                                            {language === 'vi' ? `Luyện tập môn ${subject}` : `Practice: ${subject}`}
+                                            {translateUI(language, "Luyện tập môn {__AI_UI_0__}", "Practice: {__AI_UI_0__}", [(subject)], [(subject)])}
                                         </h1>
                                         <p className="text-zinc-500 text-sm mt-1">
-                                            {language === 'vi' ? 'Chọn chương/bài tập để tạo bộ câu hỏi ngẫu nhiên.' : 'Select chapters/exercises to generate a random question set.'}
+                                            {translateUI(language, 'Chọn chương/bài tập để tạo bộ câu hỏi ngẫu nhiên.', 'Select chapters/exercises to generate a random question set.')}
                                         </p>
                                     </div>
                                 </div>
@@ -587,12 +588,10 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                         <BookOpen className="h-10 w-10" />
                                     </div>
                                     <p className="text-zinc-500 max-w-sm mx-auto">
-                                        {language === 'vi'
-                                            ? 'Môn học này hiện chưa có chương/bài tập nào để luyện tập.'
-                                            : 'This subject does not have any chapters/exercises to practice yet.'}
+                                        {translateUI(language, 'Môn học này hiện chưa có chương/bài tập nào để luyện tập.', 'This subject does not have any chapters/exercises to practice yet.')}
                                     </p>
                                     <Button onClick={() => router.back()} className="rounded-2xl px-8 h-12 bg-sky-600">
-                                        {language === 'vi' ? 'Quay lại' : 'Go Back'}
+                                        {translateUI(language, 'Quay lại', 'Go Back')}
                                     </Button>
                                 </div>
                             ) : (
@@ -606,7 +605,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                         <div className="flex items-center gap-2">
                                             <BookOpen className="h-4 w-4 text-sky-500" />
                                             <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest">
-                                                {language === 'vi' ? `Danh sách chương (${selectedCount}/${quizzes.length} đã chọn)` : `Chapters (${selectedCount}/${quizzes.length} selected)`}
+                                                {translateUI(language, "Danh sách chương ({__AI_UI_0__}/{__AI_UI_1__} đã chọn)", "Chapters ({__AI_UI_0__}/{__AI_UI_1__} selected)", [(selectedCount), (quizzes.length)], [(selectedCount), (quizzes.length)])}
                                             </p>
                                         </div>
                                         <div className="flex items-center gap-2">
@@ -627,8 +626,8 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                                     className="text-xs font-bold text-sky-600 hover:text-sky-700 px-3 py-1 rounded-lg hover:bg-sky-50 dark:hover:bg-sky-950/20 transition-all"
                                                 >
                                                     {allSelected
-                                                        ? (language === 'vi' ? 'Bỏ tất cả' : 'Deselect All')
-                                                        : (language === 'vi' ? 'Chọn tất cả' : 'Select All')}
+                                                        ? (translateUI(language, 'Bỏ tất cả', 'Deselect All'))
+                                                        : (translateUI(language, 'Chọn tất cả', 'Select All'))}
                                                 </span>
                                             )}
                                             <motion.div
@@ -685,7 +684,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                                                         <span className="text-sm font-bold text-zinc-800 dark:text-zinc-100 line-clamp-1 flex items-center gap-1">
                                                                             {quiz.chapter !== undefined && quiz.chapter !== null && (quiz.chapter as any) !== "" ? (
                                                                                 <span className="text-sky-600 dark:text-sky-400 font-extrabold mr-1 shrink-0">
-                                                                                    [{language === 'vi' ? `Chương ${quiz.chapter}` : `Ch ${quiz.chapter}`}]
+                                                                                    [{translateUI(language, "Chương {__AI_UI_0__}", "Ch {__AI_UI_0__}", [(quiz.chapter)], [(quiz.chapter)])}]
                                                                                 </span>
                                                                             ) : null}
                                                                             <span>{quiz.title}</span>
@@ -693,7 +692,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                                                     </div>
                                                                 </div>
                                                                 <span className="text-xs font-semibold px-2.5 py-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 rounded-lg shrink-0">
-                                                                    {validCount} {language === 'vi' ? 'câu' : 'qs'}
+                                                                    {validCount} {translateUI(language, 'câu', 'qs')}
                                                                 </span>
                                                             </motion.div>
                                                         );
@@ -707,26 +706,26 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                     <div className="p-5 rounded-3xl bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-100 dark:border-zinc-800 space-y-3">
                                         <div className="flex justify-between items-center text-sm">
                                             <span className="text-zinc-500 font-medium">
-                                                {language === 'vi' ? 'Đã chọn:' : 'Selected Chapters:'}
+                                                {translateUI(language, 'Đã chọn:', 'Selected Chapters:')}
                                             </span>
                                             <span className="font-bold text-zinc-800 dark:text-zinc-200">
-                                                {selectedCount} / {quizzes.length} {language === 'vi' ? 'chương' : 'chapters'}
+                                                {selectedCount} / {quizzes.length} {translateUI(language, 'chương', 'chapters')}
                                             </span>
                                         </div>
                                         <div className="flex justify-between items-center text-sm">
                                             <span className="text-zinc-500 font-medium">
-                                                {language === 'vi' ? 'Tổng số câu hỏi hiện có:' : 'Available pool:'}
+                                                {translateUI(language, 'Tổng số câu hỏi hiện có:', 'Available pool:')}
                                             </span>
                                             <span className="font-bold text-zinc-800 dark:text-zinc-200">
-                                                {totalSelected} {language === 'vi' ? 'câu hỏi' : 'questions'}
+                                                {totalSelected} {translateUI(language, 'câu hỏi', 'questions')}
                                             </span>
                                         </div>
                                         <div className="flex justify-between items-center text-sm pt-2 border-t border-zinc-200/50 dark:border-zinc-800/50">
                                             <span className="text-zinc-500 font-bold">
-                                                {language === 'vi' ? 'Số câu trong bài luyện tập:' : 'Questions in practice set:'}
+                                                {translateUI(language, 'Số câu trong bài luyện tập:', 'Questions in practice set:')}
                                             </span>
                                             <span className="font-black text-sky-600 dark:text-sky-400 text-base">
-                                                {totalSelected > 40 ? '40' : totalSelected} {language === 'vi' ? 'câu ngẫu nhiên' : 'random questions'}
+                                                {totalSelected > 40 ? '40' : totalSelected} {translateUI(language, 'câu ngẫu nhiên', 'random questions')}
                                             </span>
                                         </div>
                                     </div>
@@ -743,10 +742,10 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                             disabled={selectedCount === 0 || totalSelected === 0}
                                             className="w-full h-16 rounded-3xl bg-sky-600 text-xl font-bold hover:scale-102 transition-all shadow-xl shadow-sky-500/20"
                                         >
-                                            {language === 'vi' ? 'Bắt đầu luyện tập' : 'Start Practice'}
+                                            {translateUI(language, 'Bắt đầu luyện tập', 'Start Practice')}
                                         </Button>
                                         <Button variant="ghost" onClick={() => router.back()} className="text-zinc-400 hover:text-zinc-600 h-12">
-                                            {language === 'vi' ? 'Quay lại' : 'Back'}
+                                            {translateUI(language, 'Quay lại', 'Back')}
                                         </Button>
                                     </div>
                                 </div>
@@ -769,31 +768,27 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                         </div>
                         <div className="space-y-4">
                             <h1 className="text-4xl font-black text-zinc-900 dark:text-zinc-50">
-                                {language === 'vi' ? `Ôn tập câu sai: ${subject}` : `Review Errors: ${subject}`}
+                                {translateUI(language, "Ôn tập câu sai: {__AI_UI_0__}", "Review Errors: {__AI_UI_0__}", [(subject)], [(subject)])}
                             </h1>
                             <p className="text-zinc-500 leading-relaxed">
                                 {noQuestions
-                                    ? (language === 'vi'
-                                        ? 'Chúc mừng! Bạn hiện tại không có câu hỏi nào bị trả lời sai trong môn học này.'
-                                        : 'Congratulations! You currently have no incorrect questions in this subject.')
-                                    : (language === 'vi'
-                                        ? 'Bạn đang ôn tập lại toàn bộ câu hỏi đã từng trả lời sai của môn học này. Hãy trả lời chính xác để tự động loại bỏ chúng khỏi danh sách ôn tập!'
-                                        : 'You are reviewing all questions you previously answered incorrectly. Answer correctly to automatically remove them from the review list!')}
+                                    ? (translateUI(language, 'Chúc mừng! Bạn hiện tại không có câu hỏi nào bị trả lời sai trong môn học này.', 'Congratulations! You currently have no incorrect questions in this subject.'))
+                                    : (translateUI(language, 'Bạn đang ôn tập lại toàn bộ câu hỏi đã từng trả lời sai của môn học này. Hãy trả lời chính xác để tự động loại bỏ chúng khỏi danh sách ôn tập!', 'You are reviewing all questions you previously answered incorrectly. Answer correctly to automatically remove them from the review list!'))}
                             </p>
                             {!noQuestions && (
                                 <div className="flex justify-center gap-6 py-4">
                                     <div className="flex items-center gap-2 text-zinc-600 font-bold bg-zinc-100 dark:bg-zinc-800 px-4 py-2 rounded-2xl">
-                                        <BookOpen className="h-5 w-5 text-sky-500" /> {questions.length} {language === 'vi' ? 'Câu hỏi' : 'Questions'}
+                                        <BookOpen className="h-5 w-5 text-sky-500" /> {questions.length} {translateUI(language, 'Câu hỏi', 'Questions')}
                                     </div>
                                     <div className="flex items-center gap-2 text-zinc-600 font-bold bg-zinc-100 dark:bg-zinc-800 px-4 py-2 rounded-2xl">
-                                        <Zap className="h-5 w-5 text-yellow-500" /> {language === 'vi' ? 'Không giới hạn' : 'Unlimited'}
+                                        <Zap className="h-5 w-5 text-yellow-500" /> {translateUI(language, 'Không giới hạn', 'Unlimited')}
                                     </div>
                                 </div>
                             )}
                         </div>
                         {noQuestions ? (
                             <Button onClick={() => router.push('/review')} className="w-full h-16 rounded-3xl bg-sky-600 text-xl font-bold hover:scale-105 transition-transform shadow-xl shadow-sky-500/20">
-                                {language === 'vi' ? 'Quay lại trang Ôn tập' : 'Back to Review'}
+                                {translateUI(language, 'Quay lại trang Ôn tập', 'Back to Review')}
                             </Button>
                         ) : (
                             <>
@@ -803,7 +798,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                     language={language}
                                 />
                                 <Button onClick={() => setIsStarted(true)} className="w-full h-16 rounded-3xl bg-sky-600 text-xl font-bold hover:scale-105 transition-transform shadow-xl shadow-sky-500/20">
-                                    {language === 'vi' ? 'Bắt đầu ôn tập' : 'Start Review'}
+                                    {translateUI(language, 'Bắt đầu ôn tập', 'Start Review')}
                                 </Button>
                             </>
                         )}
@@ -839,7 +834,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                         </div>
                         <div>
                             <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest leading-none mb-1">
-                                {language === 'vi' ? 'Đang luyện tập môn' : 'Practicing'}
+                                {translateUI(language, 'Đang luyện tập môn', 'Practicing')}
                             </p>
                             <p className="text-sm font-black truncate max-w-[180px] text-zinc-900 dark:text-zinc-50">{subject}</p>
                         </div>
@@ -854,7 +849,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                 onClick={onPreSubmit}
                                 className="rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold h-8 px-3"
                             >
-                                {language === 'vi' ? 'Nộp bài' : 'Submit'}
+                                {translateUI(language, 'Nộp bài', 'Submit')}
                             </Button>
                         </div>
                     )}
@@ -865,16 +860,16 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                         <div className="h-20 w-20 bg-yellow-100 text-yellow-600 rounded-3xl flex items-center justify-center mx-auto shadow-inner transform -rotate-6">
                             <Trophy className="h-10 w-10" />
                         </div>
-                        <h2 className="text-3xl font-black text-zinc-900 dark:text-zinc-50">{language === 'vi' ? 'Hoàn thành Luyện tập!' : 'Practice Completed!'}</h2>
+                        <h2 className="text-3xl font-black text-zinc-900 dark:text-zinc-50">{translateUI(language, 'Hoàn thành Luyện tập!', 'Practice Completed!')}</h2>
                         <div className="text-5xl font-black text-indigo-600 dark:text-indigo-400">
                             {score} <span className="text-2xl text-zinc-400">/ {questions.length}</span>
                         </div>
                         <div className="flex justify-center gap-4 pt-4">
                             <Button onClick={() => window.location.reload()} className="h-12 rounded-2xl px-8 font-bold bg-indigo-600 hover:bg-indigo-700">
-                                {language === 'vi' ? 'Luyện tập lại' : 'Practice Again'}
+                                {translateUI(language, 'Luyện tập lại', 'Practice Again')}
                             </Button>
                             <Button variant="outline" onClick={() => router.push('/courses')} className="h-12 rounded-2xl px-8 font-bold">
-                                {language === 'vi' ? 'Về trang chủ' : 'Go to Home'}
+                                {translateUI(language, 'Về trang chủ', 'Go to Home')}
                             </Button>
                         </div>
                     </div>
@@ -886,9 +881,9 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                             {/* Question Map */}
                             <div className="p-4 md:p-6 bg-white dark:bg-zinc-900 rounded-[2rem] border border-zinc-150 dark:border-zinc-800 shadow-sm space-y-4">
                                 <div className="flex justify-between items-center text-xs font-bold text-zinc-400 uppercase tracking-widest">
-                                    <span>{language === 'vi' ? 'Bản đồ câu hỏi' : 'Question Map'}</span>
+                                    <span>{translateUI(language, 'Bản đồ câu hỏi', 'Question Map')}</span>
                                     <span className="text-indigo-600 dark:text-indigo-400">
-                                        {answeredCount} / {questions.length} {language === 'vi' ? 'đã làm' : 'answered'}
+                                        {answeredCount} / {questions.length} {translateUI(language, 'đã làm', 'answered')}
                                     </span>
                                 </div>
                                 <div className="flex flex-wrap gap-2 md:gap-3">
@@ -939,13 +934,13 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                     className="rounded-2xl px-4 md:px-6 font-bold h-12"
                                 >
                                     <ArrowLeft className="h-5 w-5 mr-1 hidden sm:block" />
-                                    {language === 'vi' ? 'Quay lại' : 'Previous'}
+                                    {translateUI(language, 'Quay lại', 'Previous')}
                                 </Button>
 
                                 <span className="font-extrabold text-sm md:text-base text-zinc-500 dark:text-zinc-400">
                                     <span className="text-zinc-900 dark:text-zinc-100">{currentQuestionIndex + 1}</span> / {questions.length}
                                     <span className="block text-[10px] font-medium text-zinc-400">
-                                        {language === "vi" ? "← → · 1–4: đáp án A–D" : "← → · 1–4: answers A–D"}
+                                        {translateUI(language, "← → · 1–4: đáp án A–D", "← → · 1–4: answers A–D")}
                                     </span>
                                 </span>
 
@@ -963,7 +958,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                             }
                                             className="rounded-2xl px-4 md:px-6 font-bold h-12 bg-yellow-500 text-white hover:bg-yellow-600 shadow-lg shadow-yellow-500/20"
                                         >
-                                            {language === 'vi' ? 'Kiểm tra' : 'Check'}
+                                            {translateUI(language, 'Kiểm tra', 'Check')}
                                         </Button>
                                     )}
 
@@ -986,7 +981,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                             }
                                             className="rounded-2xl px-4 md:px-6 font-bold h-12 bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/20"
                                         >
-                                            {language === 'vi' ? 'Tiếp theo' : 'Next'}
+                                            {translateUI(language, 'Tiếp theo', 'Next')}
                                             <ArrowRight className="h-5 w-5 ml-1 hidden sm:block" />
                                         </Button>
                                     ) : (
@@ -994,7 +989,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                             onClick={onPreSubmit}
                                             className="rounded-2xl px-4 md:px-6 font-bold h-12 bg-green-600 text-white hover:bg-green-700 shadow-lg shadow-green-500/25"
                                         >
-                                            {language === 'vi' ? 'Nộp bài' : 'Submit'}
+                                            {translateUI(language, 'Nộp bài', 'Submit')}
                                         </Button>
                                     )}
                                 </div>
@@ -1017,12 +1012,12 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
 
                 <ConfirmDialog
                     isOpen={confirmOpen}
-                    title={language === 'vi' ? "Nộp bài luyện tập?" : "Submit Practice?"}
+                    title={translateUI(language, "Nộp bài luyện tập?", "Submit Practice?")}
                     description={unansweredCount > 0
-                        ? (language === 'vi' ? `Bạn còn ${unansweredCount} câu chưa chọn đáp án. Bạn có chắc chắn muốn nộp bài?` : `You have ${unansweredCount} unanswered questions. Are you sure you want to submit?`)
-                        : (language === 'vi' ? "Bạn có chắc chắn muốn hoàn thành bài luyện tập?" : "Are you sure you want to finish the practice?")
+                        ? (translateUI(language, "Bạn còn {__AI_UI_0__} câu chưa chọn đáp án. Bạn có chắc chắn muốn nộp bài?", "You have {__AI_UI_0__} unanswered questions. Are you sure you want to submit?", [(unansweredCount)], [(unansweredCount)]))
+                        : (translateUI(language, "Bạn có chắc chắn muốn hoàn thành bài luyện tập?", "Are you sure you want to finish the practice?"))
                     }
-                    confirmText={language === 'vi' ? "Nộp bài" : "Submit"}
+                    confirmText={translateUI(language, "Nộp bài", "Submit")}
                     variant={unansweredCount > 0 ? 'danger' : 'info'}
                     onConfirm={() => {
                         setConfirmOpen(false);

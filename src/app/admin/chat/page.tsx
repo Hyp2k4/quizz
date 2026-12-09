@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -88,8 +89,8 @@ export default function AdminChatPage() {
                         <ArrowLeft className="h-5 w-5" />
                     </Button>
                     <div>
-                        <h1 className="text-2xl font-black">{language === 'vi' ? 'Quản lý Chat' : 'Chat Management'}</h1>
-                        <p className="text-sm text-zinc-500">{language === 'vi' ? 'Hỗ trợ và thông báo cho tác giả' : 'Support and announcements for authors'}</p>
+                        <h1 className="text-2xl font-black">{translateUI(language, 'Quản lý Chat', 'Chat Management')}</h1>
+                        <p className="text-sm text-zinc-500">{translateUI(language, 'Hỗ trợ và thông báo cho tác giả', 'Support and announcements for authors')}</p>
                     </div>
                 </div>
 
@@ -101,20 +102,20 @@ export default function AdminChatPage() {
                                 onClick={() => setSidebarTab('chats')} 
                                 className={`flex-1 p-4 font-bold text-sm flex items-center justify-center gap-2 transition-colors ${sidebarTab === 'chats' ? 'text-sky-600 border-b-2 border-sky-500 bg-white dark:bg-zinc-800' : 'text-zinc-500 hover:bg-white/50 dark:hover:bg-zinc-800/50'}`}
                             >
-                                <MessageSquare className="h-4 w-4" /> {language === 'vi' ? 'Hội thoại' : 'Chats'}
+                                <MessageSquare className="h-4 w-4" /> {translateUI(language, 'Hội thoại', 'Chats')}
                             </button>
                             <button 
                                 onClick={() => setSidebarTab('users')} 
                                 className={`flex-1 p-4 font-bold text-sm flex items-center justify-center gap-2 transition-colors ${sidebarTab === 'users' ? 'text-sky-600 border-b-2 border-sky-500 bg-white dark:bg-zinc-800' : 'text-zinc-500 hover:bg-white/50 dark:hover:bg-zinc-800/50'}`}
                             >
-                                <Users className="h-4 w-4" /> {language === 'vi' ? 'Tất cả User' : 'Users'}
+                                <Users className="h-4 w-4" /> {translateUI(language, 'Tất cả User', 'Users')}
                             </button>
                         </div>
                         <div className="flex-1 overflow-y-auto p-2 space-y-1">
                             {sidebarTab === 'chats' ? (
                                 rooms.length === 0 ? (
                                     <div className="text-center p-8 text-zinc-400 text-sm">
-                                        {language === 'vi' ? 'Chưa có tin nhắn nào' : 'No messages yet'}
+                                        {translateUI(language, 'Chưa có tin nhắn nào', 'No messages yet')}
                                     </div>
                                 ) : (
                                     rooms.map(room => (
@@ -188,7 +189,7 @@ export default function AdminChatPage() {
                         {!selectedRoomId ? (
                             <div className="text-center space-y-4 text-zinc-400">
                                 <MessageCircle className="h-16 w-16 mx-auto opacity-20" />
-                                <p>{language === 'vi' ? 'Chọn một cuộc hội thoại để bắt đầu' : 'Select a conversation to start'}</p>
+                                <p>{translateUI(language, 'Chọn một cuộc hội thoại để bắt đầu', 'Select a conversation to start')}</p>
                             </div>
                         ) : (
                             <>
@@ -237,7 +238,7 @@ export default function AdminChatPage() {
                                         <Input
                                             value={newMessage}
                                             onChange={(e) => setNewMessage(e.target.value)}
-                                            placeholder={language === 'vi' ? 'Nhập tin nhắn...' : 'Type a message...'}
+                                            placeholder={translateUI(language, 'Nhập tin nhắn...', 'Type a message...')}
                                             className="flex-1 rounded-full bg-zinc-100 dark:bg-zinc-800 border-none focus-visible:ring-1 focus-visible:ring-sky-500 h-12 px-6"
                                         />
                                         <Button type="submit" disabled={!newMessage.trim()} className="h-12 w-12 rounded-full p-0 bg-sky-500 hover:bg-sky-600 text-white shrink-0">

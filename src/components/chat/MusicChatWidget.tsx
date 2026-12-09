@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -192,7 +193,7 @@ export function MusicChatWidget() {
             (nextTracks) => setPlaylist({ userId: user.uid, tracks: nextTracks }),
             (subscriptionError) => {
                 console.error("Failed to load music playlist:", subscriptionError);
-                setError(language === "vi" ? "Không thể tải danh sách nhạc." : "Could not load your playlist.");
+                setError(translateUI(language, "Không thể tải danh sách nhạc.", "Could not load your playlist."));
             }
         );
     }, [user, language]);
@@ -272,7 +273,7 @@ export function MusicChatWidget() {
                 .catch((loadError: Error) => {
                     if (cancelled) return;
                     console.error("Failed to initialize SoundCloud player:", loadError);
-                    setError(language === "vi" ? "Không thể tải trình phát SoundCloud." : "Could not load the SoundCloud player.");
+                    setError(translateUI(language, "Không thể tải trình phát SoundCloud.", "Could not load the SoundCloud player."));
                 });
 
             return () => {
@@ -319,7 +320,7 @@ export function MusicChatWidget() {
             })
             .catch((loadError: Error) => {
                 console.error("Failed to initialize YouTube player:", loadError);
-                setError(language === "vi" ? "Không thể tải trình phát YouTube." : "Could not load the YouTube player.");
+                setError(translateUI(language, "Không thể tải trình phát YouTube.", "Could not load the YouTube player."));
             });
 
         return () => {
@@ -514,7 +515,7 @@ export function MusicChatWidget() {
                     ? { opacity: 1, y: 0, scale: 1 }
                     : { opacity: 0, y: 20, scale: 0.96 }}
                 transition={{ duration: 0.18 }}
-                aria-label={language === "vi" ? "Chatbot phát nhạc" : "Music chatbot"}
+                aria-label={translateUI(language, "Chatbot phát nhạc", "Music chatbot")}
                 aria-hidden={!isOpen}
                 className={`absolute bottom-16 left-0 flex h-[min(680px,calc(100vh-110px))] w-[380px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 ${isOpen ? "" : "pointer-events-none"}`}
             >
@@ -524,8 +525,8 @@ export function MusicChatWidget() {
                                     <Music2 className="h-5 w-5" />
                                 </div>
                                 <div>
-                                    <h2 className="font-bold">{language === "vi" ? "Bạn đồng hành âm nhạc" : "Music companion"}</h2>
-                                    <p className="text-xs text-white/80">{user ? (language === "vi" ? "Playlist riêng của bạn" : "Your personal playlist") : (language === "vi" ? "Đăng nhập để lưu playlist" : "Sign in to save your playlist")}</p>
+                                    <h2 className="font-bold">{translateUI(language, "Bạn đồng hành âm nhạc", "Music companion")}</h2>
+                                    <p className="text-xs text-white/80">{user ? (translateUI(language, "Playlist riêng của bạn", "Your personal playlist")) : (translateUI(language, "Đăng nhập để lưu playlist", "Sign in to save your playlist"))}</p>
                                 </div>
                             </div>
                             <Button variant="ghost" size="icon" aria-label="Close music chatbot" onClick={() => setIsOpen(false)} className="h-8 w-8 rounded-full p-0 text-white hover:bg-white/20">
@@ -535,10 +536,10 @@ export function MusicChatWidget() {
 
                         <div className="flex border-b border-zinc-200 dark:border-zinc-800">
                             <button onClick={() => setActiveTab("chat")} className={`flex flex-1 items-center justify-center gap-2 p-3 text-sm font-semibold ${activeTab === "chat" ? "border-b-2 border-violet-500 text-violet-600 dark:text-violet-300" : "text-zinc-500"}`}>
-                                <MessageCircle className="h-4 w-4" /> {language === "vi" ? "Chat" : "Chat"}
+                                <MessageCircle className="h-4 w-4" /> {translateUI(language, "Chat", "Chat")}
                             </button>
                             <button onClick={() => setActiveTab("playlist")} className={`flex flex-1 items-center justify-center gap-2 p-3 text-sm font-semibold ${activeTab === "playlist" ? "border-b-2 border-violet-500 text-violet-600 dark:text-violet-300" : "text-zinc-500"}`}>
-                                <ListMusic className="h-4 w-4" /> {language === "vi" ? `Playlist (${tracks.length})` : `Playlist (${tracks.length})`}
+                                <ListMusic className="h-4 w-4" /> {translateUI(language, "Playlist ({__AI_UI_0__})", "Playlist ({__AI_UI_0__})", [(tracks.length)], [(tracks.length)])}
                             </button>
                         </div>
 
@@ -567,7 +568,7 @@ export function MusicChatWidget() {
                                     <Button
                                         variant="ghost"
                                         size="icon"
-                                        aria-label={language === "vi" ? "Tạm dừng" : "Pause"}
+                                        aria-label={translateUI(language, "Tạm dừng", "Pause")}
                                         onClick={() => {
                                             if (activeTrack.provider === "soundcloud") soundCloudPlayerRef.current?.pause();
                                             else playerRef.current?.pauseVideo();
@@ -586,8 +587,8 @@ export function MusicChatWidget() {
                         ) : !user ? (
                             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
                                 <Music2 className="h-10 w-10 text-violet-500" />
-                                <p className="text-sm text-zinc-600 dark:text-zinc-300">{language === "vi" ? "Đăng nhập để tạo playlist nhạc riêng và dùng chatbot." : "Sign in to create your personal playlist and use the chatbot."}</p>
-                                <Button onClick={() => void login()}>{language === "vi" ? "Đăng nhập Google" : "Sign in with Google"}</Button>
+                                <p className="text-sm text-zinc-600 dark:text-zinc-300">{translateUI(language, "Đăng nhập để tạo playlist nhạc riêng và dùng chatbot.", "Sign in to create your personal playlist and use the chatbot.")}</p>
+                                <Button onClick={() => void login()}>{translateUI(language, "Đăng nhập Google", "Sign in with Google")}</Button>
                             </div>
                         ) : activeTab === "chat" ? (
                             <>
@@ -605,11 +606,11 @@ export function MusicChatWidget() {
                                     <Input
                                         value={message}
                                         onChange={(event) => setMessage(event.target.value)}
-                                        placeholder={language === "vi" ? "Gửi link YouTube/SoundCloud hoặc lệnh..." : "YouTube/SoundCloud link or command..."}
-                                        aria-label={language === "vi" ? "Tin nhắn cho chatbot nhạc" : "Message the music chatbot"}
+                                        placeholder={translateUI(language, "Gửi link YouTube/SoundCloud hoặc lệnh...", "YouTube/SoundCloud link or command...")}
+                                        aria-label={translateUI(language, "Tin nhắn cho chatbot nhạc", "Message the music chatbot")}
                                         className="min-w-0 rounded-full bg-zinc-100 dark:bg-zinc-800"
                                     />
-                                    <Button type="submit" size="icon" aria-label={language === "vi" ? "Gửi tin nhắn" : "Send message"} disabled={!message.trim()} className="h-11 w-11 shrink-0 rounded-full bg-violet-600 text-white hover:bg-violet-700">
+                                    <Button type="submit" size="icon" aria-label={translateUI(language, "Gửi tin nhắn", "Send message")} disabled={!message.trim()} className="h-11 w-11 shrink-0 rounded-full bg-violet-600 text-white hover:bg-violet-700">
                                         <Send className="h-4 w-4" />
                                     </Button>
                                 </form>
@@ -617,7 +618,7 @@ export function MusicChatWidget() {
                         ) : (
                             <div className="flex-1 space-y-2 overflow-y-auto p-3">
                                 {tracks.length === 0 ? (
-                                    <div className="px-3 py-8 text-center text-sm text-zinc-500">{language === "vi" ? "Playlist đang trống. Gửi link YouTube hoặc SoundCloud trong tab Chat để thêm nhạc." : "Your playlist is empty. Send a YouTube or SoundCloud link in Chat to add music."}</div>
+                                    <div className="px-3 py-8 text-center text-sm text-zinc-500">{translateUI(language, "Playlist đang trống. Gửi link YouTube hoặc SoundCloud trong tab Chat để thêm nhạc.", "Your playlist is empty. Send a YouTube or SoundCloud link in Chat to add music.")}</div>
                                 ) : tracks.map((track) => (
                                     <div key={getMusicTrackId(track)} className="flex items-center gap-2 rounded-xl border border-zinc-200 p-2 dark:border-zinc-800">
                                         <button onClick={() => playTrack(track)} className="flex min-w-0 flex-1 items-center gap-2 text-left">
@@ -626,14 +627,14 @@ export function MusicChatWidget() {
                                             </span>
                                             <span className="truncate text-sm font-medium">{track.title}</span>
                                         </button>
-                                        <Button variant="ghost" size="icon" aria-label={`${language === "vi" ? "Xóa" : "Remove"} ${track.title}`} onClick={() => void handleDeleteTrack(track)} className="h-8 w-8 shrink-0 text-zinc-500 hover:text-red-500">
+                                        <Button variant="ghost" size="icon" aria-label={`${translateUI(language, "Xóa", "Remove")} ${track.title}`} onClick={() => void handleDeleteTrack(track)} className="h-8 w-8 shrink-0 text-zinc-500 hover:text-red-500">
                                             <Trash2 className="h-4 w-4" />
                                         </Button>
                                     </div>
                                 ))}
                                 {tracks.length > 0 && (
                                     <Button variant="outline" onClick={() => void handleCommand("bài tiếp theo")} className="mt-2 w-full">
-                                        <SkipForward className="mr-2 h-4 w-4" /> {language === "vi" ? "Phát bài tiếp theo" : "Play next"}
+                                        <SkipForward className="mr-2 h-4 w-4" /> {translateUI(language, "Phát bài tiếp theo", "Play next")}
                                     </Button>
                                 )}
                             </div>
@@ -647,7 +648,9 @@ export function MusicChatWidget() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setIsOpen((open) => !open)}
-                aria-label={language === "vi" ? (isOpen ? "Đóng chatbot nhạc" : "Mở chatbot nhạc") : (isOpen ? "Close music chatbot" : "Open music chatbot")}
+                aria-label={isOpen
+                    ? translateUI(language, "Đóng chatbot nhạc", "Close music chatbot")
+                    : translateUI(language, "Mở chatbot nhạc", "Open music chatbot")}
                 aria-expanded={isOpen}
                 className="relative flex h-14 w-14 items-center justify-center rounded-full bg-violet-600 text-white shadow-xl hover:bg-violet-700"
             >

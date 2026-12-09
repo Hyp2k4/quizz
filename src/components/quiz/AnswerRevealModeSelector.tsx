@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 export type AnswerRevealMode = "immediate" | "after-submit";
 
@@ -11,36 +12,23 @@ export function AnswerRevealModeSelector({
     onChange: (value: AnswerRevealMode) => void;
     language: string;
 }) {
-    const choices: { value: AnswerRevealMode; title: string; description: string }[] = language === "vi"
-        ? [
-            {
-                value: "immediate",
-                title: "Hiện đáp án ngay",
-                description: "Xem đúng/sai sau khi chọn hoặc kiểm tra từng câu."
-            },
-            {
-                value: "after-submit",
-                title: "Chỉ hiện sau khi nộp bài",
-                description: "Hoàn thành bài rồi xem toàn bộ câu hỏi và kết quả."
-            }
-        ]
-        : [
-            {
-                value: "immediate",
-                title: "Show answers immediately",
-                description: "See correct/incorrect feedback after answering or checking each question."
-            },
-            {
-                value: "after-submit",
-                title: "Show answers after submission",
-                description: "Finish the quiz, then review all questions and results."
-            }
-        ];
+    const choices: { value: AnswerRevealMode; title: string; description: string }[] = [
+        {
+            value: "immediate",
+            title: translateUI(language, "Hiện đáp án ngay", "Show answers immediately"),
+            description: translateUI(language, "Xem đúng/sai sau khi chọn hoặc kiểm tra từng câu.", "See correct/incorrect feedback after answering or checking each question.")
+        },
+        {
+            value: "after-submit",
+            title: translateUI(language, "Chỉ hiện sau khi nộp bài", "Show answers after submission"),
+            description: translateUI(language, "Hoàn thành bài rồi xem toàn bộ câu hỏi và kết quả.", "Finish the quiz, then review all questions and results.")
+        }
+    ];
 
     return (
         <fieldset className="space-y-3">
             <legend className="text-sm font-bold text-zinc-700 dark:text-zinc-300">
-                {language === "vi" ? "Cách hiển thị đáp án" : "Answer feedback"}
+                {translateUI(language, "Cách hiển thị đáp án", "Answer feedback")}
             </legend>
             <div className="grid gap-3 sm:grid-cols-2">
                 {choices.map(choice => (

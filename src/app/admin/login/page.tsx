@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -43,12 +44,10 @@ export default function AdminLoginPage() {
                             </div>
                             
                             <h1 className="text-3xl font-black tracking-tight mb-2">
-                                {language === 'vi' ? 'Khu vực quản trị' : 'Admin Portal'}
+                                {translateUI(language, 'Khu vực quản trị', 'Admin Portal')}
                             </h1>
                             <p className="text-[rgb(var(--muted-foreground))] mb-10">
-                                {language === 'vi' 
-                                    ? 'Vui lòng đăng nhập bằng tài khoản Admin để tiếp tục.' 
-                                    : 'Please sign in with an Admin account to continue.'}
+                                {translateUI(language, 'Vui lòng đăng nhập bằng tài khoản Admin để tiếp tục.', 'Please sign in with an Admin account to continue.')}
                             </p>
 
                             {!user ? (
@@ -56,7 +55,7 @@ export default function AdminLoginPage() {
                                     onClick={login}
                                     className="w-full h-14 rounded-2xl text-lg font-bold gap-3 shadow-xl hover:shadow-2xl transition-all"
                                 >
-                                    {language === 'vi' ? 'Đăng nhập Admin' : 'Admin Login'}
+                                    {translateUI(language, 'Đăng nhập Admin', 'Admin Login')}
                                     <ArrowRight className="h-5 w-5" />
                                 </Button>
                             ) : !isAdmin ? (
@@ -64,9 +63,7 @@ export default function AdminLoginPage() {
                                     <div className="p-4 bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 rounded-2xl border border-red-100 dark:border-red-900/30 flex items-center gap-3 text-sm text-left">
                                         <AlertCircle className="h-5 w-5 shrink-0" />
                                         <p>
-                                            {language === 'vi' 
-                                                ? 'Tài khoản này không có quyền quản trị. Vui lòng liên hệ chủ sở hữu hệ thống.' 
-                                                : 'This account does not have admin privileges. Please contact the system owner.'}
+                                            {translateUI(language, 'Tài khoản này không có quyền quản trị. Vui lòng liên hệ chủ sở hữu hệ thống.', 'This account does not have admin privileges. Please contact the system owner.')}
                                         </p>
                                     </div>
                                     <Button 
@@ -74,7 +71,7 @@ export default function AdminLoginPage() {
                                         onClick={() => window.location.href = "/"}
                                         className="w-full h-12 rounded-xl"
                                     >
-                                        {language === 'vi' ? 'Quay về Trang chủ' : 'Back to Home'}
+                                        {translateUI(language, 'Quay về Trang chủ', 'Back to Home')}
                                     </Button>
                                 </div>
                             ) : (
@@ -83,7 +80,7 @@ export default function AdminLoginPage() {
                                         <div className="h-full bg-sky-500 w-full animate-progress" />
                                     </div>
                                     <p className="text-sm font-medium text-sky-500 animate-pulse">
-                                        {language === 'vi' ? 'Đang chuyển hướng...' : 'Redirecting...'}
+                                        {translateUI(language, 'Đang chuyển hướng...', 'Redirecting...')}
                                     </p>
                                 </div>
                             )}

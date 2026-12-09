@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
@@ -64,45 +65,43 @@ export default function CommunityPage() {
                     <div className="relative z-10 max-w-3xl">
                         <div className="mb-3 inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-sky-200">
                             <Sparkles className="h-4 w-4" />
-                            {language === "vi" ? "Cộng đồng học tập" : "Learning community"}
+                            {translateUI(language, "Cộng đồng học tập", "Learning community")}
                         </div>
                         <h1 className="max-w-2xl text-3xl font-black tracking-tight text-white md:text-5xl">
-                            {language === "vi" ? "Khám phá bài học từ cộng đồng" : "Discover community-made quizzes"}
+                            {translateUI(language, "Khám phá bài học từ cộng đồng", "Discover community-made quizzes")}
                         </h1>
                         <p className="mt-4 max-w-2xl text-sky-50/85">
-                            {language === "vi"
-                                ? "Tìm bài trắc nghiệm theo môn học, luyện tập miễn phí và chia sẻ kiến thức cùng mọi người."
-                                : "Find quizzes by subject, practice for free, and learn together."}
+                            {translateUI(language, "Tìm bài trắc nghiệm theo môn học, luyện tập miễn phí và chia sẻ kiến thức cùng mọi người.", "Find quizzes by subject, practice for free, and learn together.")}
                         </p>
                         <Link href="/questionbuilder">
                             <Button className="mt-6 gap-2 rounded-xl bg-sky-100 text-sky-950 hover:bg-white">
-                                {language === "vi" ? "Tạo bài trắc nghiệm" : "Create a quiz"}
+                                {translateUI(language, "Tạo bài trắc nghiệm", "Create a quiz")}
                                 <ArrowRight className="h-4 w-4" />
                             </Button>
                         </Link>
                     </div>
                 </section>
 
-                <section aria-label={language === "vi" ? "Bộ lọc bài học" : "Quiz filters"}>
+                <section aria-label={translateUI(language, "Bộ lọc bài học", "Quiz filters")}>
                     <div className="mb-6 flex flex-col gap-3 md:flex-row">
                         <div className="relative flex-1">
                             <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[rgb(var(--muted-foreground))]" />
                             <input
-                                aria-label={language === "vi" ? "Tìm bài trắc nghiệm" : "Search quizzes"}
+                                aria-label={translateUI(language, "Tìm bài trắc nghiệm", "Search quizzes")}
                                 value={search}
                                 onChange={event => setSearch(event.target.value)}
-                                placeholder={language === "vi" ? "Tìm bài học, môn học, tác giả..." : "Search quizzes, subjects, authors..."}
+                                placeholder={translateUI(language, "Tìm bài học, môn học, tác giả...", "Search quizzes, subjects, authors...")}
                                 className="h-12 w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] pl-11 pr-4 outline-none focus:border-[rgb(var(--primary))]"
                             />
                         </div>
                         <select
-                            aria-label={language === "vi" ? "Sắp xếp bài học" : "Sort quizzes"}
+                            aria-label={translateUI(language, "Sắp xếp bài học", "Sort quizzes")}
                             value={sort}
                             onChange={event => setSort(event.target.value as "popular" | "newest")}
                             className="h-12 rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] px-4"
                         >
-                            <option value="popular">{language === "vi" ? "Phổ biến" : "Popular"}</option>
-                            <option value="newest">{language === "vi" ? "Mới nhất" : "Newest"}</option>
+                            <option value="popular">{translateUI(language, "Phổ biến", "Popular")}</option>
+                            <option value="newest">{translateUI(language, "Mới nhất", "Newest")}</option>
                         </select>
                     </div>
                     {subjects.length > 0 && (
@@ -111,7 +110,7 @@ export default function CommunityPage() {
                                 onClick={() => setSubject("")}
                                 className={`rounded-full border px-4 py-2 text-sm font-medium ${!subject ? "border-sky-600 bg-sky-600 text-white" : "border-[rgb(var(--border))] bg-[rgb(var(--card))]"}`}
                             >
-                                {language === "vi" ? "Tất cả môn" : "All subjects"}
+                                {translateUI(language, "Tất cả môn", "All subjects")}
                             </button>
                             {subjects.map(item => (
                                 <button
@@ -132,12 +131,12 @@ export default function CommunityPage() {
                     </div>
                 ) : error ? (
                     <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-6 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300">
-                        {language === "vi" ? "Không thể tải bài học cộng đồng. Vui lòng thử lại sau." : "Could not load community quizzes. Please try again later."}
+                        {translateUI(language, "Không thể tải bài học cộng đồng. Vui lòng thử lại sau.", "Could not load community quizzes. Please try again later.")}
                     </p>
                 ) : visibleQuizzes.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-[rgb(var(--border))] p-12 text-center">
                         <BookOpen className="mx-auto mb-4 h-10 w-10 text-[rgb(var(--muted-foreground))]" />
-                        <p className="font-semibold">{language === "vi" ? "Chưa tìm thấy bài học phù hợp." : "No matching quizzes found."}</p>
+                        <p className="font-semibold">{translateUI(language, "Chưa tìm thấy bài học phù hợp.", "No matching quizzes found.")}</p>
                     </div>
                 ) : (
                     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -146,7 +145,7 @@ export default function CommunityPage() {
                                 <CardContent className="flex h-full flex-col p-6">
                                     <div className="mb-4 flex items-center justify-between gap-3">
                                         <span className="rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
-                                            {quiz.subject || (language === "vi" ? "Tổng hợp" : "General")}
+                                            {quiz.subject || (translateUI(language, "Tổng hợp", "General"))}
                                         </span>
                                         <span className="flex items-center gap-1 text-xs text-[rgb(var(--muted-foreground))]">
                                             <TrendingUp className="h-3.5 w-3.5" /> {quiz.views || 0}
@@ -154,15 +153,15 @@ export default function CommunityPage() {
                                     </div>
                                     <h2 className="text-xl font-bold">{quiz.title}</h2>
                                     <p className="mt-2 line-clamp-3 flex-1 text-sm text-[rgb(var(--muted-foreground))]">
-                                        {quiz.description || (language === "vi" ? "Bài trắc nghiệm cộng đồng." : "A community quiz.")}
+                                        {quiz.description || (translateUI(language, "Bài trắc nghiệm cộng đồng.", "A community quiz."))}
                                     </p>
                                     <div className="mt-5 flex items-center justify-between border-t border-[rgb(var(--border))] pt-4 text-xs text-[rgb(var(--muted-foreground))]">
-                                        <span>{quiz.questions.length} {language === "vi" ? "câu hỏi" : "questions"}</span>
-                                        <span>{quiz.authorName || (language === "vi" ? "Cộng đồng" : "Community")}</span>
+                                        <span>{quiz.questions.length} {translateUI(language, "câu hỏi", "questions")}</span>
+                                        <span>{quiz.authorName || (translateUI(language, "Cộng đồng", "Community"))}</span>
                                     </div>
                                     <Link href={`/courses/${quiz.id}`} className="mt-4">
                                         <Button className="w-full gap-2">
-                                            {language === "vi" ? "Học thử" : "Practice"}
+                                            {translateUI(language, "Học thử", "Practice")}
                                             <ArrowRight className="h-4 w-4" />
                                         </Button>
                                     </Link>

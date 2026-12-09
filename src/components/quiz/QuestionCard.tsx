@@ -8,6 +8,8 @@ import { Plus, Trash2, HelpCircle, Lightbulb, Image, AlertTriangle, User as User
 import { useLanguage } from "@/contexts/LanguageContext";
 import { UserPresence } from "@/services/quizService";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { translateUI } from "@/i18n/aiTranslation";
+
 
 const EditableRichText = ({ value, onChange, placeholder, className, style }: { value: string, onChange: (val: string) => void, placeholder: string, className?: string, style?: React.CSSProperties }) => {
     const ref = useRef<HTMLDivElement>(null);
@@ -227,21 +229,21 @@ export function QuestionCard({
                     ? <CheckCircle2 className="h-4 w-4" />
                     : <XCircle className="h-4 w-4" />}
                 {answerCheck.isCorrect
-                    ? (language === "vi" ? "Đáp án có vẻ đúng" : "The answer appears correct")
-                    : (language === "vi" ? "Đáp án chưa chính xác" : "The answer is not correct")}
+                    ? (translateUI(language, "Đáp án có vẻ đúng", "The answer appears correct"))
+                    : (translateUI(language, "Đáp án chưa chính xác", "The answer is not correct"))}
             </p>
             <p>{answerCheck.feedback}</p>
             <p>
-                <strong>{language === "vi" ? "Đáp án chính xác:" : "Correct answer:"}</strong>{" "}
+                <strong>{translateUI(language, "Đáp án chính xác:", "Correct answer:")}</strong>{" "}
                 {answerCheck.correctAnswers.join(", ")}
             </p>
             {!answerCheck.isCorrect && onApplyAIAnswer && (
                 <Button type="button" size="sm" variant="outline" onClick={() => onApplyAIAnswer(question.id, answerCheck)}>
-                    {language === "vi" ? "Dùng đáp án AI gợi ý" : "Use AI answer"}
+                    {translateUI(language, "Dùng đáp án AI gợi ý", "Use AI answer")}
                 </Button>
             )}
             <p className="text-xs opacity-75">
-                {language === "vi" ? "Hãy kiểm tra lại gợi ý của AI trước khi lưu." : "Review the AI suggestion before saving."}
+                {translateUI(language, "Hãy kiểm tra lại gợi ý của AI trước khi lưu.", "Review the AI suggestion before saving.")}
             </p>
         </div>
     ) : null;
@@ -341,7 +343,7 @@ export function QuestionCard({
                                 <Button variant="ghost" size="sm" onClick={() => onUpdate(question.id, { answerFontSize: Math.min(48, (question.answerFontSize || 14) + 2) })} className="h-5 w-6 p-0 text-emerald-600 hover:text-emerald-900 text-[10px]">+</Button>
                             </div>
                         </div>
-                        <Button variant="ghost" size="icon" onClick={() => onDuplicate(question.id)} className="h-9 w-9 sm:h-8 sm:w-8 text-sky-500 hover:bg-sky-50 dark:hover:bg-sky-900/20 rounded-lg transition-colors" title={language === 'vi' ? 'Nhân bản' : 'Duplicate'}>
+                        <Button variant="ghost" size="icon" onClick={() => onDuplicate(question.id)} className="h-9 w-9 sm:h-8 sm:w-8 text-sky-500 hover:bg-sky-50 dark:hover:bg-sky-900/20 rounded-lg transition-colors" title={translateUI(language, 'Nhân bản', 'Duplicate')}>
                             <Plus className="h-4 w-4" />
                         </Button>
                         <Button variant="ghost" size="icon" onClick={() => onDelete(question.id)} className="h-9 w-9 sm:h-8 sm:w-8 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors">

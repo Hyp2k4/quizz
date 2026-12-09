@@ -1,7 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
-import { translations, Language } from "@/i18n/translations";
+import React, { createContext, useContext, useState, useEffect, useSyncExternalStore } from "react";
+import { translations, type Language } from "@/i18n/translations";
+import { enableAIUITranslations, subscribeToAIUITranslations, translateDictionary } from "@/i18n/aiTranslation";
 
 type TranslationType = typeof translations.en;
 
@@ -13,26 +14,52 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
+const LANGUAGE_CHANGE_EVENT = "app-language-change";
+const getServerLanguage = (): Language => "vi";
+
+function getStoredLanguage(): Language {
+  if (typeof window === "undefined") return "vi";
+  try {
+    const saved = window.localStorage.getItem("app-language");
+    return saved === "en" || saved === "vi" ? saved : "vi";
+  } catch (error) {
+    console.error("Could not read the saved language:", error);
+    return "vi";
+  }
+}
+
+function subscribeToLanguage(listener: () => void) {
+  window.addEventListener(LANGUAGE_CHANGE_EVENT, listener);
+  window.addEventListener("storage", listener);
+  return () => {
+    window.removeEventListener(LANGUAGE_CHANGE_EVENT, listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [language, setLanguage] = useState<Language>("vi"); // Default to Vietnamese as per latest request context imply
-  
-  // Optional: Persist to local storage
+  const language = useSyncExternalStore(subscribeToLanguage, getStoredLanguage, getServerLanguage);
+  const [, setTranslationVersion] = useState(0);
+
   useEffect(() => {
-    const saved = localStorage.getItem("app-language") as Language;
-    if (saved && (saved === "en" || saved === "vi")) {
-      setLanguage(saved);
-    }
+    return subscribeToAIUITranslations(() => {
+      setTranslationVersion(version => version + 1);
+    });
+  }, []);
+
+  useEffect(() => {
+    enableAIUITranslations();
   }, []);
 
   const handleSetLanguage = (lang: Language) => {
-    setLanguage(lang);
     localStorage.setItem("app-language", lang);
+    window.dispatchEvent(new Event(LANGUAGE_CHANGE_EVENT));
   };
 
   const value = {
     language,
     setLanguage: handleSetLanguage,
-    t: translations[language],
+    t: translateDictionary(translations.en, translations.vi, language),
   };
 
   return (

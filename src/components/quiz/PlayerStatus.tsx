@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import React, { useEffect, useState } from "react";
 import { Card } from "@/components/ui/Card";
@@ -68,19 +69,19 @@ export const PlayerStatus: React.FC<PlayerStatusProps> = ({
             <div className="space-y-2 text-sm">
                 <div className="flex justify-between items-center">
                     <span className="text-zinc-500 flex items-center gap-1">
-                        <Clock className="h-4 w-4" /> {language === 'vi' ? 'Thời gian' : 'Time'}
+                        <Clock className="h-4 w-4" /> {translateUI(language, 'Thời gian', 'Time')}
                     </span>
                     <span className="font-bold text-zinc-700 dark:text-zinc-300">{formatTime(seconds)}</span>
                 </div>
                 <div className="flex justify-between items-center">
                     <span className="text-zinc-500 flex items-center gap-1">
-                        <BookOpen className="h-4 w-4" /> {language === 'vi' ? 'Tiến độ' : 'Progress'}
+                        <BookOpen className="h-4 w-4" /> {translateUI(language, 'Tiến độ', 'Progress')}
                     </span>
                     <span className="font-bold text-zinc-700 dark:text-zinc-300">{currentQuestion}/{totalQuestions}</span>
                 </div>
                 <div className="flex justify-between items-center">
                     <span className="text-zinc-500 flex items-center gap-1">
-                        <Trophy className="h-4 w-4" /> {language === 'vi' ? 'Điểm' : 'Score'}
+                        <Trophy className="h-4 w-4" /> {translateUI(language, 'Điểm', 'Score')}
                     </span>
                     <span className="font-bold text-indigo-600">{score}</span>
                 </div>
@@ -89,7 +90,7 @@ export const PlayerStatus: React.FC<PlayerStatusProps> = ({
             {/* Active Effects */}
             {hasActiveEffects && (
                 <div className="border-t border-zinc-100 dark:border-zinc-800 pt-3">
-                    <p className="text-xs font-bold text-zinc-400 uppercase mb-2">{language === 'vi' ? 'Hiệu ứng' : 'Effects'}</p>
+                    <p className="text-xs font-bold text-zinc-400 uppercase mb-2">{translateUI(language, 'Hiệu ứng', 'Effects')}</p>
                     <div className="grid grid-cols-2 gap-2">
                         {doublePoints > 0 && (
                             <div className="flex items-center gap-1 text-xs bg-orange-50 dark:bg-orange-900/20 text-orange-600 p-1.5 rounded-lg font-medium" title="Double Points">
@@ -123,7 +124,7 @@ export const PlayerStatus: React.FC<PlayerStatusProps> = ({
                         className="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold py-2.5 px-4 rounded-xl transition-colors flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/20"
                     >
                         <span className="text-base">🎒</span>
-                        {language === 'vi' ? 'Sử dụng vật phẩm' : 'Use Power-up'}
+                        {translateUI(language, 'Sử dụng vật phẩm', 'Use Power-up')}
                     </button>
                 </div>
             )}

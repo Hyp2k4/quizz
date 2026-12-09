@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState } from "react";
 import { getUserQuizResults, QuizResult, getQuizById, QuizData } from "@/services/quizService";
@@ -57,7 +58,7 @@ export default function DashboardPage() {
         const d = typeof date === "object" && date !== null && "toDate" in date && typeof date.toDate === "function"
             ? date.toDate()
             : new Date(String(date));
-        return d.toLocaleDateString(language === 'vi' ? "vi-VN" : "en-US", { 
+        return d.toLocaleDateString(language === "vi" ? "vi-VN" : "en-US", {
             year: 'numeric', 
             month: 'short', 
             day: 'numeric',
@@ -91,9 +92,9 @@ export default function DashboardPage() {
             <main className="pt-32 px-6 max-w-5xl mx-auto pb-20 animate-blur-reveal">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
                     <div>
-                        <h1 className="text-4xl font-black tracking-tight">{language === 'vi' ? 'Bảng điều khiển học tập' : 'Learning Dashboard'}</h1>
+                        <h1 className="text-4xl font-black tracking-tight">{translateUI(language, 'Bảng điều khiển học tập', 'Learning Dashboard')}</h1>
                         <p className="text-[rgb(var(--muted-foreground))] mt-2">
-                            {language === 'vi' ? 'Xem lại kết quả và tiến độ học tập của bạn' : 'Review your quiz results and learning progress'}
+                            {translateUI(language, 'Xem lại kết quả và tiến độ học tập của bạn', 'Review your quiz results and learning progress')}
                         </p>
                     </div>
                     <div className="bg-sky-50 dark:bg-sky-950/30 px-6 py-4 rounded-3xl border border-sky-100 dark:border-sky-900/30 flex items-center gap-4">
@@ -101,7 +102,7 @@ export default function DashboardPage() {
                             <Trophy className="h-6 w-6" />
                         </div>
                         <div>
-                            <div className="text-xs font-bold uppercase text-sky-600 dark:text-sky-400">{language === 'vi' ? 'Bài đã luyện' : 'Quizzes practiced'}</div>
+                            <div className="text-xs font-bold uppercase text-sky-600 dark:text-sky-400">{translateUI(language, 'Bài đã luyện', 'Quizzes practiced')}</div>
                             <div className="text-2xl font-black">{uniqueQuizCount}</div>
                         </div>
                     </div>
@@ -110,44 +111,44 @@ export default function DashboardPage() {
                 <section className="mb-10 grid gap-4 md:grid-cols-3">
                     <Card className="border-[rgb(var(--border))]">
                         <CardContent className="p-5">
-                            <p className="text-sm text-[rgb(var(--muted-foreground))]">{language === 'vi' ? 'Lượt luyện tập' : 'Practice attempts'}</p>
+                            <p className="text-sm text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Lượt luyện tập', 'Practice attempts')}</p>
                             <p className="mt-1 text-3xl font-black">{results.length}</p>
                         </CardContent>
                     </Card>
                     <Card className="border-[rgb(var(--border))]">
                         <CardContent className="p-5">
-                            <p className="text-sm text-[rgb(var(--muted-foreground))]">{language === 'vi' ? 'Điểm trung bình' : 'Average score'}</p>
+                            <p className="text-sm text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Điểm trung bình', 'Average score')}</p>
                             <p className="mt-1 text-3xl font-black">{averageScore}%</p>
                         </CardContent>
                     </Card>
                     <Card className="border-[rgb(var(--border))]">
                         <CardContent className="p-5">
-                            <p className="text-sm text-[rgb(var(--muted-foreground))]">{language === 'vi' ? 'Nên ôn tiếp' : 'Suggested focus'}</p>
-                            <p className="mt-1 truncate text-xl font-bold">{weakestSubject || (language === 'vi' ? 'Chưa đủ dữ liệu' : 'Not enough data')}</p>
+                            <p className="text-sm text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Nên ôn tiếp', 'Suggested focus')}</p>
+                            <p className="mt-1 truncate text-xl font-bold">{weakestSubject || (translateUI(language, 'Chưa đủ dữ liệu', 'Not enough data'))}</p>
                         </CardContent>
                     </Card>
                 </section>
 
                 <section className="mb-10 flex flex-col gap-4 rounded-3xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-5 md:flex-row md:items-center md:justify-between md:p-7">
                     <div>
-                        <h2 className="text-xl font-bold">{language === 'vi' ? 'Bước học tiếp theo' : 'Your next step'}</h2>
+                        <h2 className="text-xl font-bold">{translateUI(language, 'Bước học tiếp theo', 'Your next step')}</h2>
                         <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
                             {weakestSubject
-                                ? (language === 'vi' ? `Luyện thêm môn ${weakestSubject} để củng cố phần còn yếu.` : `Practice ${weakestSubject} to strengthen your weak areas.`)
-                                : (language === 'vi' ? 'Khám phá bài học hoặc xem lại câu trả lời chưa đúng.' : 'Discover a quiz or review your incorrect answers.')}
+                                ? (translateUI(language, "Luyện thêm môn {__AI_UI_0__} để củng cố phần còn yếu.", "Practice {__AI_UI_0__} to strengthen your weak areas.", [(weakestSubject)], [(weakestSubject)]))
+                                : (translateUI(language, 'Khám phá bài học hoặc xem lại câu trả lời chưa đúng.', 'Discover a quiz or review your incorrect answers.'))}
                         </p>
                     </div>
                     <div className="flex flex-wrap gap-3">
                         {weakestSubject && (
                             <Link href={`/courses?subject=${encodeURIComponent(weakestSubject)}`}>
-                                <Button>{language === 'vi' ? 'Luyện môn cần cải thiện' : 'Practice this subject'}</Button>
+                                <Button>{translateUI(language, 'Luyện môn cần cải thiện', 'Practice this subject')}</Button>
                             </Link>
                         )}
                         <Link href="/review">
-                            <Button variant="outline">{language === 'vi' ? 'Ôn câu sai' : 'Review mistakes'}</Button>
+                            <Button variant="outline">{translateUI(language, 'Ôn câu sai', 'Review mistakes')}</Button>
                         </Link>
                         <Link href="/classroom">
-                            <Button variant="outline">{language === 'vi' ? 'Lớp học' : 'Classroom'}</Button>
+                            <Button variant="outline">{translateUI(language, 'Lớp học', 'Classroom')}</Button>
                         </Link>
                     </div>
                 </section>
@@ -163,13 +164,13 @@ export default function DashboardPage() {
                         <div className="h-20 w-20 bg-zinc-100 dark:bg-zinc-800 rounded-3xl flex items-center justify-center mx-auto mb-6 text-zinc-400">
                             <BookOpen className="h-10 w-10" />
                         </div>
-                        <h2 className="text-2xl font-bold mb-2">{language === 'vi' ? 'Chưa có kết quả nào' : 'No results yet'}</h2>
+                        <h2 className="text-2xl font-bold mb-2">{translateUI(language, 'Chưa có kết quả nào', 'No results yet')}</h2>
                         <p className="text-[rgb(var(--muted-foreground))] mb-8 max-w-md mx-auto">
-                            {language === 'vi' ? 'Hãy bắt đầu làm bài trắc nghiệm để theo dõi tiến độ của bạn tại đây.' : 'Start taking quizzes to track your progress here.'}
+                            {translateUI(language, 'Hãy bắt đầu làm bài trắc nghiệm để theo dõi tiến độ của bạn tại đây.', 'Start taking quizzes to track your progress here.')}
                         </p>
                         <Link href="/">
                             <Button className="rounded-full px-8 h-12 font-bold">
-                                {language === 'vi' ? 'Khám phá ngay' : 'Explore Now'}
+                                {translateUI(language, 'Khám phá ngay', 'Explore Now')}
                             </Button>
                         </Link>
                     </div>
@@ -188,7 +189,7 @@ export default function DashboardPage() {
                                         <div className="flex-1 p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
                                             <div className="space-y-1">
                                                 <h3 className="text-xl font-bold group-hover:text-sky-600 transition-colors">
-                                                    {result.quiz?.title || (language === 'vi' ? 'Bài tập đã xóa' : 'Deleted Quiz')}
+                                                    {result.quiz?.title || (translateUI(language, 'Bài tập đã xóa', 'Deleted Quiz'))}
                                                 </h3>
                                                 <div className="flex flex-wrap items-center gap-4 text-sm text-[rgb(var(--muted-foreground))]">
                                                     <span className="flex items-center gap-1.5">
@@ -197,14 +198,14 @@ export default function DashboardPage() {
                                                     </span>
                                                     <span className="flex items-center gap-1.5">
                                                         <BarChart3 className="h-4 w-4" />
-                                                        {result.totalQuestions} {language === 'vi' ? 'câu hỏi' : 'questions'}
+                                                        {result.totalQuestions} {translateUI(language, 'câu hỏi', 'questions')}
                                                     </span>
                                                 </div>
                                             </div>
 
                                             <div className="flex items-center gap-8">
                                                 <div className="text-right">
-                                                    <div className="text-xs font-bold uppercase text-[rgb(var(--muted-foreground))] mb-1">{language === 'vi' ? 'Kết quả' : 'Result'}</div>
+                                                    <div className="text-xs font-bold uppercase text-[rgb(var(--muted-foreground))] mb-1">{translateUI(language, 'Kết quả', 'Result')}</div>
                                                     <div className={`text-3xl font-black ${
                                                         (result.score / result.totalQuestions) >= 0.8 ? 'text-emerald-600' :
                                                         (result.score / result.totalQuestions) >= 0.5 ? 'text-amber-600' :

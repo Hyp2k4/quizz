@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useState, useEffect, useRef } from "react";
 import { Plus, Save, Upload, FileUp, ArrowLeft, ClipboardList, Sparkles, Trash2, Eraser, Zap, X, Search, BookOpen, RotateCcw } from "lucide-react";
@@ -517,24 +518,20 @@ export default function QuizBuilder() {
             return;
         }
         if (answerCheckInputs.length === 0) {
-            toast.warning(language === "vi"
-                ? "Chưa có câu hỏi nào đủ nội dung và đáp án để kiểm tra."
-                : "No questions have enough content and answers to check.");
+            toast.warning(translateUI(language, "Chưa có câu hỏi nào đủ nội dung và đáp án để kiểm tra.", "No questions have enough content and answers to check."));
             return;
         }
 
         const questionsToCheck = answerCheckInputs.filter(input => !answerChecks[input.id]);
         const alreadyChecked = answerCheckInputs.length - questionsToCheck.length;
         if (questionsToCheck.length === 0) {
-            toast.success(language === "vi"
-                ? "Tất cả câu hỏi đủ thông tin đã có kết quả. Hãy chỉnh sửa câu hỏi để kiểm tra lại."
-                : "All complete questions already have results. Edit a question to check it again.");
+            toast.success(translateUI(language, "Tất cả câu hỏi đủ thông tin đã có kết quả. Hãy chỉnh sửa câu hỏi để kiểm tra lại.", "All complete questions already have results. Edit a question to check it again."));
             return;
         }
 
         setIsCheckingAnswers(true);
         setAnswerCheckProgress({ completed: alreadyChecked, total: answerCheckInputs.length });
-        const toastId = toast.loading(language === "vi" ? "Đang kiểm tra đáp án..." : "Checking answers...");
+        const toastId = toast.loading(translateUI(language, "Đang kiểm tra đáp án...", "Checking answers..."));
         let completed = alreadyChecked;
 
         try {
@@ -569,9 +566,7 @@ export default function QuizBuilder() {
                     }
 
                     toast.loading(
-                        language === "vi"
-                            ? `Gemini đang bận; đang thử lại (${retry + 1}/${MAX_GEMINI_RETRIES})...`
-                            : `Gemini is busy; retrying (${retry + 1}/${MAX_GEMINI_RETRIES})...`,
+                        translateUI(language, "Gemini đang bận; đang thử lại ({__AI_UI_0__}/{__AI_UI_1__})...", "Gemini is busy; retrying ({__AI_UI_0__}/{__AI_UI_1__})...", [(retry + 1), (MAX_GEMINI_RETRIES)], [(retry + 1), (MAX_GEMINI_RETRIES)]),
                         { id: toastId }
                     );
                     const retryAfter = response.headers.get("Retry-After");
@@ -581,7 +576,7 @@ export default function QuizBuilder() {
                 }
 
                 if (!response) {
-                    throw new Error(language === "vi" ? "Không nhận được phản hồi từ máy chủ." : "No response from the server.");
+                    throw new Error(translateUI(language, "Không nhận được phản hồi từ máy chủ.", "No response from the server."));
                 }
                 if (!response.ok) {
                     console.error("AI answer-check request failed:", response.status, data?.error, data?.details);
@@ -589,25 +584,25 @@ export default function QuizBuilder() {
                     const isTransientGeminiError = data?.error === "GEMINI_UPSTREAM_ERROR"
                         && transientGeminiStatuses.has(upstreamStatus);
                     const message = isTransientGeminiError
-                        ? `${language === "vi" ? "Gemini đang quá tải tạm thời" : "Gemini is temporarily busy"} (HTTP ${upstreamStatus}). ${language === "vi" ? `Đã tự thử lại ${MAX_GEMINI_RETRIES} lần.` : `Retried automatically ${MAX_GEMINI_RETRIES} times.`}${data?.details ? ` ${data.details}` : ""}`
+                        ? `${translateUI(language, "Gemini đang quá tải tạm thời", "Gemini is temporarily busy")} (HTTP ${upstreamStatus}). ${translateUI(language, "Đã tự thử lại {__AI_UI_0__} lần.", "Retried automatically {__AI_UI_0__} times.", [(MAX_GEMINI_RETRIES)], [(MAX_GEMINI_RETRIES)])}${data?.details ? ` ${data.details}` : ""}`
                         : data?.error === "MISSING_GEMINI_API_KEY"
-                        ? (language === "vi" ? "AI chưa được cấu hình trên máy chủ. Hãy thêm GEMINI_API_KEY vào Vercel rồi triển khai lại." : "AI is not configured. Add GEMINI_API_KEY to Vercel and redeploy.")
+                        ? (translateUI(language, "AI chưa được cấu hình trên máy chủ. Hãy thêm GEMINI_API_KEY vào Vercel rồi triển khai lại.", "AI is not configured. Add GEMINI_API_KEY to Vercel and redeploy."))
                         : data?.error === "AUTH_REQUIRED"
-                            ? (language === "vi" ? "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại." : "Your session expired. Please sign in again.")
+                            ? (translateUI(language, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.", "Your session expired. Please sign in again."))
                             : data?.error === "AUTH_VALIDATION_FAILED"
-                                ? (language === "vi" ? "Máy chủ không xác thực được phiên đăng nhập. Hãy thử lại sau." : "The server could not validate your session. Please try again later.")
+                                ? (translateUI(language, "Máy chủ không xác thực được phiên đăng nhập. Hãy thử lại sau.", "The server could not validate your session. Please try again later."))
                                 : data?.error === "INVALID_ANSWER_REQUEST"
-                                    ? (language === "vi" ? "Một hoặc nhiều câu hỏi thiếu dữ liệu hợp lệ để kiểm tra." : "One or more questions contain invalid data.")
+                                    ? (translateUI(language, "Một hoặc nhiều câu hỏi thiếu dữ liệu hợp lệ để kiểm tra.", "One or more questions contain invalid data."))
                                     : data?.error === "GEMINI_UPSTREAM_ERROR"
-                                        ? `${language === "vi" ? "Gemini từ chối yêu cầu" : "Gemini rejected the request"} (HTTP ${data.status || response.status})${data.details ? `: ${data.details}` : "."}`
+                                        ? `${translateUI(language, "Gemini từ chối yêu cầu", "Gemini rejected the request")} (HTTP ${data.status || response.status})${data.details ? `: ${data.details}` : "."}`
                                         : data?.error === "AI_INVALID_RESPONSE"
-                                            ? (language === "vi" ? "Gemini trả về kết quả không hợp lệ. Hãy thử lại hoặc kiểm tra từng lô câu hỏi nhỏ hơn." : "Gemini returned an invalid response. Try again or check smaller batches.")
-                                            : `${language === "vi" ? "Không thể kiểm tra đáp án bằng AI" : "Could not check answers with AI"} (HTTP ${response.status}${data?.error ? `: ${data.error}` : ""}).`;
+                                            ? (translateUI(language, "Gemini trả về kết quả không hợp lệ. Hãy thử lại hoặc kiểm tra từng lô câu hỏi nhỏ hơn.", "Gemini returned an invalid response. Try again or check smaller batches."))
+                                            : `${translateUI(language, "Không thể kiểm tra đáp án bằng AI", "Could not check answers with AI")} (HTTP ${response.status}${data?.error ? `: ${data.error}` : ""}).`;
                     throw new Error(message);
                 }
 
                 if (!Array.isArray(data?.results) || data.results.length !== batch.length) {
-                    throw new Error(language === "vi" ? "AI trả về kết quả không hợp lệ." : "AI returned an invalid response.");
+                    throw new Error(translateUI(language, "AI trả về kết quả không hợp lệ.", "AI returned an invalid response."));
                 }
 
                 const expectedIds = new Set(batch.map(item => item.id));
@@ -621,7 +616,7 @@ export default function QuizBuilder() {
                         || typeof result.feedback !== "string"
                         || batchResults[result.id]
                     ) {
-                        throw new Error(language === "vi" ? "AI trả về kết quả không hợp lệ." : "AI returned an invalid response.");
+                        throw new Error(translateUI(language, "AI trả về kết quả không hợp lệ.", "AI returned an invalid response."));
                     }
 
                     const latestQuestion = questionsRef.current.find(question => question.id === result.id);
@@ -643,9 +638,7 @@ export default function QuizBuilder() {
 
             const skipped = questions.length - answerCheckInputs.length;
             const checkedNow = completed - alreadyChecked;
-            const summary = language === "vi"
-                ? `${alreadyChecked > 0 ? `Đã kiểm tra thêm ${checkedNow} câu; tổng cộng ${completed} câu` : `Đã kiểm tra ${completed} câu`}${skipped > 0 ? `; bỏ qua ${skipped} câu chưa đủ thông tin` : ""}.`
-                : `${alreadyChecked > 0 ? `Checked ${checkedNow} more; ${completed} questions now have results` : `Checked ${completed} question${completed === 1 ? "" : "s"}`}${skipped > 0 ? `; skipped ${skipped} incomplete question${skipped === 1 ? "" : "s"}` : ""}.`;
+            const summary = translateUI(language, "{__AI_UI_0__}{__AI_UI_1__}.", "{__AI_UI_0__}{__AI_UI_1__}.", [(alreadyChecked > 0 ? `Đã kiểm tra thêm ${checkedNow} câu; tổng cộng ${completed} câu` : `Đã kiểm tra ${completed} câu`), (skipped > 0 ? `; bỏ qua ${skipped} câu chưa đủ thông tin` : "")], [(alreadyChecked > 0 ? `Checked ${checkedNow} more; ${completed} questions now have results` : `Checked ${completed} question${completed === 1 ? "" : "s"}`), (skipped > 0 ? `; skipped ${skipped} incomplete question${skipped === 1 ? "" : "s"}` : "")]);
             toast.success(summary, { id: toastId });
         } catch (error) {
             if (!(error instanceof Error) || error.name !== "Error") {
@@ -653,15 +646,11 @@ export default function QuizBuilder() {
             }
             const message = error instanceof Error
                 ? error.message
-                : (language === "vi" ? "Đã xảy ra lỗi khi kiểm tra đáp án." : "An error occurred while checking answers.");
+                : (translateUI(language, "Đã xảy ra lỗi khi kiểm tra đáp án.", "An error occurred while checking answers."));
             const checkedNow = completed - alreadyChecked;
             const partialProgress = alreadyChecked > 0
-                ? (language === "vi"
-                    ? `Đã có kết quả cho ${alreadyChecked} câu và kiểm tra thêm ${checkedNow} câu trước khi xảy ra lỗi.`
-                    : `${alreadyChecked} questions already had results; checked ${checkedNow} more before the error.`)
-                : (language === "vi"
-                    ? `Đã kiểm tra ${checkedNow} câu trước khi xảy ra lỗi.`
-                    : `Checked ${checkedNow} questions before the error.`);
+                ? (translateUI(language, "Đã có kết quả cho {__AI_UI_0__} câu và kiểm tra thêm {__AI_UI_1__} câu trước khi xảy ra lỗi.", "{__AI_UI_0__} questions already had results; checked {__AI_UI_1__} more before the error.", [(alreadyChecked), (checkedNow)], [(alreadyChecked), (checkedNow)]))
+                : (translateUI(language, "Đã kiểm tra {__AI_UI_0__} câu trước khi xảy ra lỗi.", "Checked {__AI_UI_0__} questions before the error.", [(checkedNow)], [(checkedNow)]));
             toast.error(completed > 0
                 ? `${message} ${partialProgress}`
                 : message, { id: toastId });
@@ -678,7 +667,7 @@ export default function QuizBuilder() {
         if (question.type === "open") {
             const suggestedAnswer = result.correctAnswers[0]?.trim();
             if (!suggestedAnswer) {
-                toast.error(language === "vi" ? "AI chưa đưa ra đáp án có thể áp dụng." : "AI did not provide an answer that can be applied.");
+                toast.error(translateUI(language, "AI chưa đưa ra đáp án có thể áp dụng.", "AI did not provide an answer that can be applied."));
                 return;
             }
             updateQuestion(questionId, { correctAnswer: [suggestedAnswer] });
@@ -689,7 +678,7 @@ export default function QuizBuilder() {
             question.options.find(option => normalizeAnswerCheckText(stripHtml(option)) === normalizeAnswerCheckText(answer))
         ).filter((answer): answer is string => Boolean(answer));
         if (suggestedAnswers.length === 0 || (question.type !== "multiple" && suggestedAnswers.length !== 1)) {
-            toast.error(language === "vi" ? "Đáp án AI gợi ý không khớp với lựa chọn hiện có." : "The AI answer does not match the available options.");
+            toast.error(translateUI(language, "Đáp án AI gợi ý không khớp với lựa chọn hiện có.", "The AI answer does not match the available options."));
             return;
         }
         updateQuestion(questionId, { correctAnswer: suggestedAnswers });
@@ -1078,7 +1067,7 @@ export default function QuizBuilder() {
         if (!file) return;
 
         if (file.size > 14 * 1024 * 1024) {
-            toast.error(language === "vi" ? "PDF phải nhỏ hơn 14 MB." : "PDF must be smaller than 14 MB.");
+            toast.error(translateUI(language, "PDF phải nhỏ hơn 14 MB.", "PDF must be smaller than 14 MB."));
             e.target.value = "";
             return;
         }
@@ -1090,7 +1079,7 @@ export default function QuizBuilder() {
         }
 
         setIsImporting(true);
-        const toastId = toast.loading(language === "vi" ? "Đang đọc PDF và tạo câu hỏi..." : "Reading PDF and creating questions...");
+        const toastId = toast.loading(translateUI(language, "Đang đọc PDF và tạo câu hỏi...", "Reading PDF and creating questions..."));
         try {
             const pdfjs = await import("pdfjs-dist");
             pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -1099,7 +1088,7 @@ export default function QuizBuilder() {
             ).toString();
             const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
             if (pdf.numPages > 30) {
-                throw new Error(language === "vi" ? "PDF tối đa 30 trang." : "PDF can contain at most 30 pages.");
+                throw new Error(translateUI(language, "PDF tối đa 30 trang.", "PDF can contain at most 30 pages."));
             }
 
             const token = await currentUser.getIdToken();
@@ -1112,7 +1101,7 @@ export default function QuizBuilder() {
             });
             const result = await response.json();
             if (!response.ok) {
-                throw new Error(result.error || (language === "vi" ? "Không thể nhập PDF." : "Could not import PDF."));
+                throw new Error(result.error || (translateUI(language, "Không thể nhập PDF.", "Could not import PDF.")));
             }
 
             const imageUrls: Array<string | undefined> = new Array(result.questions.length);
@@ -1196,9 +1185,7 @@ export default function QuizBuilder() {
             if (result.title && (!title.trim() || title === t.builder.untitled)) setTitle(result.title);
             if (result.description && !description.trim()) setDescription(result.description);
             toast.success(
-                language === "vi"
-                    ? `Đã tạo ${importedQuestions.length} câu hỏi. Hãy kiểm tra lại nội dung và đáp án.`
-                    : `Created ${importedQuestions.length} questions. Review the content and answers.`,
+                translateUI(language, "Đã tạo {__AI_UI_0__} câu hỏi. Hãy kiểm tra lại nội dung và đáp án.", "Created {__AI_UI_0__} questions. Review the content and answers.", [(importedQuestions.length)], [(importedQuestions.length)]),
                 { id: toastId }
             );
         } catch (error) {
@@ -1259,7 +1246,7 @@ export default function QuizBuilder() {
                 const newQuizData: QuizData = {
                     ...quizData as QuizData,
                     userId: user.uid,
-                    authorName: user.displayName || (language === 'vi' ? "Ẩn danh" : "Anonymous"),
+                    authorName: user.displayName || (translateUI(language, "Ẩn danh", "Anonymous")),
                     authorEmail: user.email || undefined,
                     collaborators: []
                 };
@@ -1323,7 +1310,7 @@ export default function QuizBuilder() {
                                 {title || t.builder.untitled}
                             </h2>
                             <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-widest">
-                                {editId ? (language === 'vi' ? 'Đang chỉnh sửa' : 'Editing') : (language === 'vi' ? 'Tạo mới' : 'New Quiz')}
+                                {editId ? (translateUI(language, 'Đang chỉnh sửa', 'Editing')) : (translateUI(language, 'Tạo mới', 'New Quiz'))}
                             </p>
                         </div>
                     </div>
@@ -1370,8 +1357,8 @@ export default function QuizBuilder() {
                         <Button
                             type="button"
                             variant="outline"
-                            aria-label={language === "vi" ? "AI kiểm tra tất cả đáp án" : "Check all answers with AI"}
-                            title={language === "vi" ? "AI kiểm tra tất cả đáp án" : "Check all answers with AI"}
+                            aria-label={translateUI(language, "AI kiểm tra tất cả đáp án", "Check all answers with AI")}
+                            title={translateUI(language, "AI kiểm tra tất cả đáp án", "Check all answers with AI")}
                             className="rounded-full h-9 md:h-10 px-3 md:px-4 gap-2 text-xs font-bold border-sky-500/30 text-sky-700 dark:text-sky-300 hover:bg-sky-500/10"
                             disabled={isCheckingAnswers || isSaving}
                             onClick={handleCheckAllAnswers}
@@ -1381,8 +1368,8 @@ export default function QuizBuilder() {
                                 : <Sparkles className="h-4 w-4" />}
                             <span className="hidden sm:inline">
                                 {isCheckingAnswers && answerCheckProgress
-                                    ? `${language === "vi" ? "Đang kiểm tra" : "Checking"} ${answerCheckProgress.completed}/${answerCheckProgress.total}`
-                                    : language === "vi" ? "AI kiểm tra tất cả" : "Check all with AI"}
+                                    ? `${translateUI(language, "Đang kiểm tra", "Checking")} ${answerCheckProgress.completed}/${answerCheckProgress.total}`
+                                    : translateUI(language, "AI kiểm tra tất cả", "Check all with AI")}
                             </span>
                         </Button>
                         <Button
@@ -1398,7 +1385,7 @@ export default function QuizBuilder() {
                             <span className="hidden sm:inline">
                                 {isSaving
                                     ? (editId ? t.builder.alerts.updateProgress : t.builder.alerts.saveProgress)
-                                    : (editId ? (language === 'vi' ? 'Cập nhật' : 'Update') : t.builder.save)
+                                    : (editId ? (translateUI(language, 'Cập nhật', 'Update')) : t.builder.save)
                                 }
                             </span>
                         </Button>
@@ -1406,9 +1393,7 @@ export default function QuizBuilder() {
                 </div>
             </div>
             <p className="text-center text-xs text-zinc-500 dark:text-zinc-400 -mt-5">
-                {language === "vi"
-                    ? "Khi bấm kiểm tra, nội dung câu hỏi và đáp án sẽ được gửi đến Gemini. Hãy xem lại gợi ý AI trước khi lưu."
-                    : "Clicking check sends question and answer text to Gemini. Review AI suggestions before saving."}
+                {translateUI(language, "Khi bấm kiểm tra, nội dung câu hỏi và đáp án sẽ được gửi đến Gemini. Hãy xem lại gợi ý AI trước khi lưu.", "Clicking check sends question and answer text to Gemini. Review AI suggestions before saving.")}
             </p>
 
             {/* Quiz Header Info */}
@@ -1429,7 +1414,7 @@ export default function QuizBuilder() {
                                 onChange={(e) => setSubject(e.target.value)}
                                 onFocus={() => handleFocusQuestion(null)}
                                 className="pl-10 h-10 rounded-2xl bg-white dark:bg-zinc-800/80 border-sky-100 dark:border-sky-900/30 focus:ring-sky-500 text-sm font-bold"
-                                placeholder={language === 'vi' ? "Tên môn học/Nhóm..." : "Subject/Group name..."}
+                                placeholder={translateUI(language, "Tên môn học/Nhóm...", "Subject/Group name...")}
                             />
                         </div>
                         <div className="relative w-full sm:w-[100px] shrink-0">
@@ -1440,7 +1425,7 @@ export default function QuizBuilder() {
                                 onChange={(e) => setChapter(e.target.value === "" ? "" : Number(e.target.value))}
                                 onFocus={() => handleFocusQuestion(null)}
                                 className="pl-8 h-10 rounded-2xl bg-white dark:bg-zinc-800/80 border-sky-100 dark:border-sky-900/30 focus:ring-sky-500 text-sm font-bold text-center"
-                                placeholder={language === 'vi' ? "Chương..." : "Chap..."}
+                                placeholder={translateUI(language, "Chương...", "Chap...")}
                                 min={1}
                             />
                         </div>
@@ -1451,7 +1436,7 @@ export default function QuizBuilder() {
                                 onChange={(e) => setChapterName(e.target.value)}
                                 onFocus={() => handleFocusQuestion(null)}
                                 className="pl-10 h-10 rounded-2xl bg-white dark:bg-zinc-800/80 border-sky-100 dark:border-sky-900/30 focus:ring-sky-500 text-sm font-bold"
-                                placeholder={language === 'vi' ? "Tên chương (ví dụ: Hàm số)..." : "Chapter name..."}
+                                placeholder={translateUI(language, "Tên chương (ví dụ: Hàm số)...", "Chapter name...")}
                             />
                         </div>
                     </div>
@@ -1468,7 +1453,7 @@ export default function QuizBuilder() {
     value={imageUrl}
     onChange={(e) => setImageUrl(e.target.value)}
     className="flex-1 text-center sm:text-left rounded-2xl bg-white dark:bg-zinc-800/80 border-sky-100 dark:border-sky-900/30 focus:ring-sky-500 text-sm font-medium"
-    placeholder={language === 'vi' ? "URL ảnh bìa (tuỳ chọn)..." : "Cover image URL (optional)..."}
+    placeholder={translateUI(language, "URL ảnh bìa (tuỳ chọn)...", "Cover image URL (optional)...")}
   />
   <label htmlFor="coverImageUpload" className="cursor-pointer">
     <Upload className="h-5 w-5 text-sky-600" />
@@ -1483,10 +1468,10 @@ export default function QuizBuilder() {
           try {
             const url = await uploadImageToCloudinary(file);
             setImageUrl(url);
-            toast.success(language === 'vi' ? 'Tải ảnh lên thành công!' : 'Image uploaded successfully!');
+            toast.success(translateUI(language, 'Tải ảnh lên thành công!', 'Image uploaded successfully!'));
           } catch (err) {
             console.error(err);
-            toast.error(language === 'vi' ? 'Lỗi tải ảnh lên' : 'Upload failed');
+            toast.error(translateUI(language, 'Lỗi tải ảnh lên', 'Upload failed'));
           }
         }
       }}
@@ -1502,7 +1487,7 @@ export default function QuizBuilder() {
                             className="w-4 h-4 text-sky-600 rounded border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800"
                         />
                         <label htmlFor="shuffleOptions" className="text-sm font-bold text-zinc-700 dark:text-zinc-300 cursor-pointer select-none">
-                            {language === 'vi' ? 'Xáo trộn đáp án (khi luyện tập/thi)' : 'Shuffle options (during practice/exam)'}
+                            {translateUI(language, 'Xáo trộn đáp án (khi luyện tập/thi)', 'Shuffle options (during practice/exam)')}
                         </label>
                     </div>
                 </div>
@@ -1536,10 +1521,10 @@ export default function QuizBuilder() {
                         onClick={() => setShowResetFormatInput(!showResetFormatInput)}
                     >
                         <RotateCcw className="h-4 w-4" />
-                        <span className="text-xs font-bold uppercase tracking-wide">{language === 'vi' ? 'Reset định dạng' : 'Reset Format'}</span>
+                        <span className="text-xs font-bold uppercase tracking-wide">{translateUI(language, 'Reset định dạng', 'Reset Format')}</span>
                     </Button>
                     <div className="flex items-center gap-2 bg-zinc-100 dark:bg-zinc-800 rounded-full px-3 h-10 ml-2">
-                        <span className="text-xs font-bold text-zinc-500 uppercase hidden sm:block">{language === 'vi' ? 'Câu hỏi:' : 'Question:'}</span>
+                        <span className="text-xs font-bold text-zinc-500 uppercase hidden sm:block">{translateUI(language, 'Câu hỏi:', 'Question:')}</span>
                         <Button 
                             variant="ghost" size="sm" 
                             className="h-7 w-8 p-0 text-zinc-600 hover:text-zinc-900 font-bold" 
@@ -1553,7 +1538,7 @@ export default function QuizBuilder() {
                             title="Tăng cỡ chữ tất cả câu hỏi"
                         >A+</Button>
                         <div className="w-px h-5 bg-zinc-300 dark:bg-zinc-600 mx-1" />
-                        <span className="text-xs font-bold text-emerald-600 uppercase hidden sm:block">{language === 'vi' ? 'Đáp án:' : 'Answer:'}</span>
+                        <span className="text-xs font-bold text-emerald-600 uppercase hidden sm:block">{translateUI(language, 'Đáp án:', 'Answer:')}</span>
                         <Button 
                             variant="ghost" size="sm" 
                             className="h-7 w-8 p-0 text-emerald-600 hover:text-emerald-900 font-bold" 
@@ -1600,7 +1585,7 @@ export default function QuizBuilder() {
                         </Button>
                     </div>
                     <span className="w-full text-center text-[10px] text-zinc-400 md:w-auto">
-                        {language === "vi" ? "PDF gửi tới Gemini; ảnh minh họa lưu trên Cloudinary." : "PDF sent to Gemini; illustration crops stored in Cloudinary."}
+                        {translateUI(language, "PDF gửi tới Gemini; ảnh minh họa lưu trên Cloudinary.", "PDF sent to Gemini; illustration crops stored in Cloudinary.")}
                     </span>
                     <div className="relative">
                         <input
@@ -1620,7 +1605,7 @@ export default function QuizBuilder() {
                 <div className="flex-1 min-w-[200px] relative">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-zinc-400" />
                     <Input
-                        placeholder={language === 'vi' ? "Tìm kiếm câu hỏi..." : "Search questions..."}
+                        placeholder={translateUI(language, "Tìm kiếm câu hỏi...", "Search questions...")}
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="pl-9 h-10 rounded-full bg-white dark:bg-zinc-800 border-zinc-200/50 dark:border-white/5 focus:ring-sky-500/20 transition-all text-xs font-medium"
@@ -1663,20 +1648,20 @@ export default function QuizBuilder() {
                         <div className="flex items-center justify-between">
                             <h3 className="text-sm font-bold flex items-center gap-2 text-violet-700 dark:text-violet-400">
                                 <RotateCcw className="h-4 w-4" />
-                                {language === 'vi' ? 'Reset định dạng chữ' : 'Reset Text Formatting'}
+                                {translateUI(language, 'Reset định dạng chữ', 'Reset Text Formatting')}
                             </h3>
                             <span className="text-xs text-zinc-400">
-                                {language === 'vi' ? 'Xóa toàn bộ bold, highlight, italic khỏi nội dung' : 'Strips bold, highlight, italic from content'}
+                                {translateUI(language, 'Xóa toàn bộ bold, highlight, italic khỏi nội dung', 'Strips bold, highlight, italic from content')}
                             </span>
                         </div>
                         <div className="flex flex-col sm:flex-row gap-3">
                             <div className="flex-1 space-y-2">
                                 <label className="text-xs font-bold uppercase text-violet-600">
-                                    {language === 'vi' ? 'Theo số câu (ví dụ: 1-5, 8, 10)' : 'By question numbers (e.g. 1-5, 8, 10)'}
+                                    {translateUI(language, 'Theo số câu (ví dụ: 1-5, 8, 10)', 'By question numbers (e.g. 1-5, 8, 10)')}
                                 </label>
                                 <div className="flex gap-2">
                                     <Input
-                                        placeholder={language === 'vi' ? 'VD: 1-3, 5, 8' : 'e.g. 1-3, 5, 8'}
+                                        placeholder={translateUI(language, 'VD: 1-3, 5, 8', 'e.g. 1-3, 5, 8')}
                                         value={resetFormatRangeText}
                                         onChange={(e) => setResetFormatRangeText(e.target.value)}
                                         className="bg-white dark:bg-black/20"
@@ -1688,7 +1673,7 @@ export default function QuizBuilder() {
                                         disabled={!resetFormatRangeText.trim()}
                                     >
                                         <RotateCcw className="h-4 w-4 mr-1" />
-                                        {language === 'vi' ? 'Reset theo câu' : 'Reset Range'}
+                                        {translateUI(language, 'Reset theo câu', 'Reset Range')}
                                     </Button>
                                 </div>
                             </div>
@@ -1698,7 +1683,7 @@ export default function QuizBuilder() {
                                     onClick={resetAllFormat}
                                 >
                                     <RotateCcw className="h-4 w-4" />
-                                    {language === 'vi' ? 'Reset toàn bộ' : 'Reset All'}
+                                    {translateUI(language, 'Reset toàn bộ', 'Reset All')}
                                 </Button>
                             </div>
                         </div>
@@ -1788,9 +1773,9 @@ export default function QuizBuilder() {
                 ).length === 0 && (
                     <div className="text-center py-20 bg-zinc-50 dark:bg-zinc-900/30 rounded-3xl border-2 border-dashed border-zinc-200 dark:border-white/5">
                         <Search className="h-10 w-10 mx-auto mb-4 text-zinc-300" />
-                        <p className="text-zinc-500 font-bold">{language === 'vi' ? 'Không tìm thấy câu hỏi nào khớp với từ khóa' : 'No questions match your search'}</p>
+                        <p className="text-zinc-500 font-bold">{translateUI(language, 'Không tìm thấy câu hỏi nào khớp với từ khóa', 'No questions match your search')}</p>
                         <Button variant="ghost" onClick={() => setSearchQuery("")} className="text-sky-500 mt-2 hover:bg-sky-50">
-                            {language === 'vi' ? 'Xóa tìm kiếm' : 'Clear search'}
+                            {translateUI(language, 'Xóa tìm kiếm', 'Clear search')}
                         </Button>
                     </div>
                 )}

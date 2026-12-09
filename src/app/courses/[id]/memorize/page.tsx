@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -151,7 +152,7 @@ function LineCard({
         >
             {/* Line counter */}
             <p className="text-xs font-black uppercase tracking-widest text-zinc-400 text-center mb-4">
-                {language === "vi" ? "Dòng" : "Line"} {index + 1} / {total}
+                {translateUI(language, "Dòng", "Line")} {index + 1} / {total}
             </p>
 
             {/* Card */}
@@ -175,14 +176,14 @@ function LineCard({
                                 className="rounded-2xl border-2 border-red-300 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/20 font-bold gap-2 h-12 px-6"
                             >
                                 <XCircle className="h-5 w-5" />
-                                {language === "vi" ? "Chưa nhớ" : "Not yet"}
+                                {translateUI(language, "Chưa nhớ", "Not yet")}
                             </Button>
                             <Button
                                 onClick={onKnown}
                                 className="rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-2 h-12 px-6 shadow-lg shadow-emerald-500/20"
                             >
                                 <CheckCircle2 className="h-5 w-5" />
-                                {language === "vi" ? "Đã nhớ!" : "Got it!"}
+                                {translateUI(language, "Đã nhớ!", "Got it!")}
                             </Button>
                         </div>
                     </>
@@ -204,9 +205,7 @@ function LineCard({
                                 ))}
                             </div>
                             <p className="text-white/60 text-sm font-medium">
-                                {language === "vi"
-                                    ? "Hãy cố nhớ câu này..."
-                                    : "Try to recall this line..."}
+                                {translateUI(language, "Hãy cố nhớ câu này...", "Try to recall this line...")}
                             </p>
                         </div>
                         <Button
@@ -214,7 +213,7 @@ function LineCard({
                             className="rounded-2xl bg-white/20 hover:bg-white/30 text-white font-bold gap-2 h-12 px-8 border border-white/30"
                         >
                             <Eye className="h-5 w-5" />
-                            {language === "vi" ? "Hiện dòng này" : "Reveal"}
+                            {translateUI(language, "Hiện dòng này", "Reveal")}
                         </Button>
                     </>
                 )}
@@ -267,20 +266,20 @@ function TypeCard({
             className="w-full max-w-2xl mx-auto space-y-4"
         >
             <p className="text-xs font-black uppercase tracking-widest text-zinc-400 text-center">
-                {language === "vi" ? "Dòng" : "Line"} {index + 1} / {total}
+                {translateUI(language, "Dòng", "Line")} {index + 1} / {total}
             </p>
 
             {/* Hint: first word */}
             <div className="bg-zinc-100 dark:bg-zinc-800 rounded-2xl px-5 py-3 text-center">
                 <p className="text-xs text-zinc-400 font-bold uppercase tracking-widest mb-1">
-                    {language === "vi" ? "Chữ đầu tiên" : "First word"}
+                    {translateUI(language, "Chữ đầu tiên", "First word")}
                 </p>
                 <p className="font-bold text-zinc-700 dark:text-zinc-300">
                     {line.text.split(" ")[0]}
                     <span className="text-zinc-300 dark:text-zinc-600">
                         {" "}
                         · {line.text.split(" ").length}{" "}
-                        {language === "vi" ? "từ" : "words"}
+                        {translateUI(language, "từ", "words")}
                     </span>
                 </p>
             </div>
@@ -291,9 +290,7 @@ function TypeCard({
                     ref={inputRef}
                     className="w-full bg-transparent text-lg font-medium text-zinc-900 dark:text-zinc-100 resize-none outline-none min-h-[80px] placeholder-zinc-300 dark:placeholder-zinc-600"
                     placeholder={
-                        language === "vi"
-                            ? "Gõ lại câu này..."
-                            : "Type this line..."
+                        translateUI(language, "Gõ lại câu này...", "Type this line...")
                     }
                     value={typed}
                     onChange={(e) => !checked && setTyped(e.target.value)}
@@ -313,7 +310,7 @@ function TypeCard({
                         className="border-t border-zinc-100 dark:border-zinc-800 pt-4"
                     >
                         <p className="text-xs text-zinc-400 font-bold uppercase tracking-widest mb-2">
-                            {language === "vi" ? "So sánh" : "Comparison"}
+                            {translateUI(language, "So sánh", "Comparison")}
                         </p>
                         <div className="text-base font-medium leading-relaxed flex flex-wrap gap-0.5">
                             {diff.map((d, i) => (
@@ -342,7 +339,7 @@ function TypeCard({
                         className="rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-2 h-12 px-8 shadow-lg shadow-indigo-500/20"
                     >
                         <Sparkles className="h-4 w-4" />
-                        {language === "vi" ? "Kiểm tra (Ctrl+Enter)" : "Check (Ctrl+Enter)"}
+                        {translateUI(language, "Kiểm tra (Ctrl+Enter)", "Check (Ctrl+Enter)")}
                     </Button>
                 ) : (
                     <>
@@ -359,18 +356,14 @@ function TypeCard({
                                 <XCircle className="h-4 w-4" />
                             )}
                             {isCorrect
-                                ? language === "vi"
-                                    ? "Hoàn toàn chính xác!"
-                                    : "Correct!"
-                                : language === "vi"
-                                ? "Có lỗi – hãy xem lại"
-                                : "Some errors – review above"}
+                                ? translateUI(language, "Hoàn toàn chính xác!", "Correct!")
+                                : translateUI(language, "Có lỗi – hãy xem lại", "Some errors – review above")}
                         </div>
                         <Button
                             onClick={() => onNext(isCorrect)}
                             className="rounded-2xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-bold gap-2 h-12 px-8"
                         >
-                            {language === "vi" ? "Tiếp theo" : "Next"}
+                            {translateUI(language, "Tiếp theo", "Next")}
                             <ChevronRight className="h-4 w-4" />
                         </Button>
                     </>
@@ -403,14 +396,10 @@ function QuestionPicker({
                     <BookOpen className="h-8 w-8 text-zinc-400" />
                 </div>
                 <h2 className="text-xl font-bold text-zinc-500">
-                    {language === "vi"
-                        ? "Không có nội dung để học thuộc"
-                        : "No memorisable content"}
+                    {translateUI(language, "Không có nội dung để học thuộc", "No memorisable content")}
                 </h2>
                 <p className="text-sm text-zinc-400 max-w-sm mx-auto">
-                    {language === "vi"
-                        ? "Thêm câu hỏi loại Tự luận với nội dung văn bản dài (thơ, đoạn văn, định lý...) trong phần tạo bài."
-                        : "Add Open Ended questions with long text content (poems, passages, theorems...) in the quiz builder."}
+                    {translateUI(language, "Thêm câu hỏi loại Tự luận với nội dung văn bản dài (thơ, đoạn văn, định lý...) trong phần tạo bài.", "Add Open Ended questions with long text content (poems, passages, theorems...) in the quiz builder.")}
                 </p>
             </div>
         );
@@ -419,9 +408,7 @@ function QuestionPicker({
     return (
         <div className="space-y-4">
             <h2 className="text-lg font-black text-center">
-                {language === "vi"
-                    ? "Chọn bài để học thuộc"
-                    : "Choose a passage to memorise"}
+                {translateUI(language, "Chọn bài để học thuộc", "Choose a passage to memorise")}
             </h2>
             <div className="grid gap-4">
                 {quiz.questions.map((q, idx) => {
@@ -451,7 +438,7 @@ function QuestionPicker({
                                     </p>
                                     <p className="text-xs text-zinc-400 mt-2">
                                         {lines.length}{" "}
-                                        {language === "vi" ? "dòng" : "lines"}
+                                        {translateUI(language, "dòng", "lines")}
                                     </p>
                                 </div>
                                 <ChevronRight className="h-5 w-5 text-zinc-300 group-hover:text-indigo-500 transition-colors shrink-0 mt-1" />
@@ -491,12 +478,10 @@ function CompletionScreen({
             </div>
             <div>
                 <h2 className="text-3xl font-black mb-2">
-                    {language === "vi" ? "Tuyệt vời!" : "Well done!"}
+                    {translateUI(language, "Tuyệt vời!", "Well done!")}
                 </h2>
                 <p className="text-zinc-500">
-                    {language === "vi"
-                        ? `Bạn đã thuộc ${known}/${total} dòng (${pct}%)`
-                        : `You memorised ${known}/${total} lines (${pct}%)`}
+                    {translateUI(language, "Bạn đã thuộc {__AI_UI_0__}/{__AI_UI_1__} dòng ({__AI_UI_2__}%)", "You memorised {__AI_UI_0__}/{__AI_UI_1__} lines ({__AI_UI_2__}%)", [(known), (total), (pct)], [(known), (total), (pct)])}
                 </p>
             </div>
 
@@ -527,11 +512,11 @@ function CompletionScreen({
             <div className="flex justify-center gap-4">
                 <Button onClick={onRestart} variant="outline" className="rounded-2xl gap-2 font-bold px-6 h-12">
                     <RotateCcw className="h-4 w-4" />
-                    {language === "vi" ? "Học lại" : "Restart"}
+                    {translateUI(language, "Học lại", "Restart")}
                 </Button>
                 <Button onClick={onBack} className="rounded-2xl gap-2 font-bold px-6 h-12 bg-indigo-600 hover:bg-indigo-700 shadow-lg shadow-indigo-500/20">
                     <ArrowLeft className="h-4 w-4" />
-                    {language === "vi" ? "Về bài học" : "Back"}
+                    {translateUI(language, "Về bài học", "Back")}
                 </Button>
             </div>
         </motion.div>
@@ -696,12 +681,8 @@ export default function MemorizePage() {
                     >
                         <ArrowLeft className="h-4 w-4" />
                         {stage !== "pick"
-                            ? language === "vi"
-                                ? "Chọn bài khác"
-                                : "Back to list"
-                            : language === "vi"
-                            ? "Quay lại"
-                            : "Back"}
+                            ? translateUI(language, "Chọn bài khác", "Back to list")
+                            : translateUI(language, "Quay lại", "Back")}
                     </Button>
 
                     <div className="text-center">
@@ -710,7 +691,7 @@ export default function MemorizePage() {
                         </h1>
                         <p className="text-xs text-indigo-500 font-bold uppercase tracking-widest flex items-center justify-center gap-1">
                             <Brain className="h-3 w-3" />
-                            {language === "vi" ? "Học thuộc lòng" : "Memorize"}
+                            {translateUI(language, "Học thuộc lòng", "Memorize")}
                         </p>
                     </div>
 
@@ -726,7 +707,7 @@ export default function MemorizePage() {
                                 }`}
                             >
                                 <Eye className="h-3 w-3" />
-                                {language === "vi" ? "Nhớ" : "Learn"}
+                                {translateUI(language, "Nhớ", "Learn")}
                             </button>
                             <button
                                 onClick={() => setMode("type")}
@@ -737,7 +718,7 @@ export default function MemorizePage() {
                                 }`}
                             >
                                 <Keyboard className="h-3 w-3" />
-                                {language === "vi" ? "Gõ" : "Type"}
+                                {translateUI(language, "Gõ", "Type")}
                             </button>
                         </div>
                     )}
@@ -775,22 +756,14 @@ export default function MemorizePage() {
                                             )}
                                             <span className="font-black text-sm">
                                                 {m === "learn"
-                                                    ? language === "vi"
-                                                        ? "Chế độ Nhìn & Nhớ"
-                                                        : "Look & Remember"
-                                                    : language === "vi"
-                                                    ? "Chế độ Gõ lại"
-                                                    : "Type it Out"}
+                                                    ? translateUI(language, "Chế độ Nhìn & Nhớ", "Look & Remember")
+                                                    : translateUI(language, "Chế độ Gõ lại", "Type it Out")}
                                             </span>
                                         </div>
                                         <p className="text-xs text-zinc-400 leading-relaxed">
                                             {m === "learn"
-                                                ? language === "vi"
-                                                    ? "Hiện từng dòng, bạn tự đánh giá đã nhớ hay chưa"
-                                                    : "Reveal each line, self-assess if you remember it"
-                                                : language === "vi"
-                                                ? "Gõ lại từng dòng, hệ thống highlight lỗi sai"
-                                                : "Type each line, errors are highlighted in real time"}
+                                                ? translateUI(language, "Hiện từng dòng, bạn tự đánh giá đã nhớ hay chưa", "Reveal each line, self-assess if you remember it")
+                                                : translateUI(language, "Gõ lại từng dòng, hệ thống highlight lỗi sai", "Type each line, errors are highlighted in real time")}
                                         </p>
                                     </button>
                                 ))}
@@ -819,10 +792,10 @@ export default function MemorizePage() {
                             <div className="bg-white dark:bg-zinc-900 rounded-[2rem] p-5 border border-zinc-100 dark:border-zinc-800 shadow-sm space-y-3">
                                 <div className="flex justify-between items-center">
                                     <span className="text-xs font-bold uppercase tracking-widest text-zinc-400">
-                                        {language === "vi" ? "Tiến trình" : "Progress"}
+                                        {translateUI(language, "Tiến trình", "Progress")}
                                     </span>
                                     <span className="text-xs font-bold text-emerald-600">
-                                        {knownCount} {language === "vi" ? "đã thuộc" : "memorised"}
+                                        {knownCount} {translateUI(language, "đã thuộc", "memorised")}
                                     </span>
                                 </div>
                                 <ProgressBar value={knownCount} max={lines.length} />
@@ -883,7 +856,7 @@ export default function MemorizePage() {
                                     className="rounded-2xl gap-1 font-bold"
                                 >
                                     <ChevronLeft className="h-4 w-4" />
-                                    {language === "vi" ? "Trước" : "Prev"}
+                                    {translateUI(language, "Trước", "Prev")}
                                 </Button>
 
                                 <Button
@@ -893,7 +866,7 @@ export default function MemorizePage() {
                                     className="rounded-2xl gap-1 text-zinc-400"
                                 >
                                     <RotateCcw className="h-3 w-3" />
-                                    {language === "vi" ? "Học lại" : "Restart"}
+                                    {translateUI(language, "Học lại", "Restart")}
                                 </Button>
 
                                 <Button
@@ -907,7 +880,7 @@ export default function MemorizePage() {
                                     }
                                     className="rounded-2xl gap-1 font-bold"
                                 >
-                                    {language === "vi" ? "Sau" : "Next"}
+                                    {translateUI(language, "Sau", "Next")}
                                     <ChevronRight className="h-4 w-4" />
                                 </Button>
                             </div>

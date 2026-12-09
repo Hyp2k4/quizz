@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState, use, useRef } from "react";
 import {
@@ -140,7 +141,7 @@ function ExamQuestion({
                                     <>
                                         <textarea
                                             className="w-full p-3 rounded-lg border border-zinc-100 dark:border-zinc-800 bg-white dark:bg-black/20 min-h-[100px] focus:border-indigo-500 outline-none transition-all"
-                                            placeholder={language === 'vi' ? "Nhập câu trả lời..." : "Type answer..."}
+                                            placeholder={translateUI(language, "Nhập câu trả lời...", "Type answer...")}
                                             value={selected as string || ''}
                                             onChange={(e) => !readOnly && onChange(e.target.value)}
                                             disabled={readOnly}
@@ -148,7 +149,7 @@ function ExamQuestion({
                                         {!readOnly && onCheck && String(selected || "").trim() !== "" && (
                                             <div className="flex justify-end">
                                                 <Button size="sm" onClick={onCheck} className="rounded-full">
-                                                    {language === 'vi' ? 'Kiểm tra đáp án' : 'Check answer'}
+                                                    {translateUI(language, 'Kiểm tra đáp án', 'Check answer')}
                                                 </Button>
                                             </div>
                                         )}
@@ -191,7 +192,7 @@ function ExamQuestion({
                             {!readOnly && onCheck && isMultiple && Array.isArray(selected) && selected.length > 0 && (
                                 <div className="flex justify-end pt-2">
                                     <Button size="sm" onClick={onCheck} className="rounded-full">
-                                        {language === 'vi' ? 'Kiểm tra đáp án' : 'Check answer'}
+                                        {translateUI(language, 'Kiểm tra đáp án', 'Check answer')}
                                     </Button>
                                 </div>
                             )}
@@ -253,7 +254,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
         });
 
         if (pool.length === 0) {
-            toast.error(language === 'vi' ? "Vui lòng chọn chương có câu hỏi để thi!" : "Please select chapters containing questions to start the exam!");
+            toast.error(translateUI(language, "Vui lòng chọn chương có câu hỏi để thi!", "Please select chapters containing questions to start the exam!"));
             return;
         }
 
@@ -420,8 +421,8 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
             await createNotification({
                 userId: user.uid,
                 type: 'quiz_complete',
-                title: language === 'vi' ? 'Kết quả thi thử' : 'Mock Exam Result',
-                message: `${language === 'vi' ? 'Bạn đã hoàn thành thi thử môn' : 'You completed mock exam for'} ${subject}: ${calculatedScore}/${questions.length}`,
+                title: translateUI(language, 'Kết quả thi thử', 'Mock Exam Result'),
+                message: `${translateUI(language, 'Bạn đã hoàn thành thi thử môn', 'You completed mock exam for')} ${subject}: ${calculatedScore}/${questions.length}`,
                 link: `/mock-exam/${encodeURIComponent(subject)}`
             });
 
@@ -437,7 +438,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                             snowyCoins: increment(earnedCoins)
                         });
                         if (refreshUserData) await refreshUserData();
-                        toast.success(language === 'vi' ? `Bạn nhận được ${earnedCoins} Snowy Coins! ❄️` : `You earned ${earnedCoins} Snowy Coins! ❄️`);
+                        toast.success(translateUI(language, "Bạn nhận được {__AI_UI_0__} Snowy Coins! ❄️", "You earned {__AI_UI_0__} Snowy Coins! ❄️", [(earnedCoins)], [(earnedCoins)]));
                     } catch (err) {
                         console.error("Error adding coins", err);
                     }
@@ -488,22 +489,22 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                 <Trophy className="h-10 w-10 sm:h-12 sm:w-12" />
                             </div>
                             <h1 className="text-2xl sm:text-4xl font-black text-zinc-900 dark:text-zinc-50 leading-tight">
-                                {language === 'vi' ? `Thi thử môn ${subject}` : `Mock Exam: ${subject}`}
+                                {translateUI(language, "Thi thử môn {__AI_UI_0__}", "Mock Exam: {__AI_UI_0__}", [(subject)], [(subject)])}
                             </h1>
                             <p className="text-zinc-500 text-sm mt-2">
-                                {language === 'vi' ? 'Chọn các chương bạn muốn thi thử. Hệ thống sẽ lấy ngẫu nhiên tối đa 40 câu hỏi và tính giờ làm bài.' : 'Select chapters to include in your mock exam. Up to 40 random questions will be drawn with a countdown timer.'}
+                                {translateUI(language, 'Chọn các chương bạn muốn thi thử. Hệ thống sẽ lấy ngẫu nhiên tối đa 40 câu hỏi và tính giờ làm bài.', 'Select chapters to include in your mock exam. Up to 40 random questions will be drawn with a countdown timer.')}
                             </p>
                         </div>
 
                         {quizzes.length === 0 ? (
                             <div className="text-center py-6 text-zinc-400">
-                                {language === 'vi' ? 'Môn học này chưa có chương nào để thi thử.' : 'No chapters available for this subject yet.'}
+                                {translateUI(language, 'Môn học này chưa có chương nào để thi thử.', 'No chapters available for this subject yet.')}
                             </div>
                         ) : (
                             <div className="space-y-4 border-y border-zinc-100 dark:border-zinc-800 py-6">
                                 <div className="flex items-center justify-between">
                                     <p className="text-xs font-bold text-zinc-400 uppercase tracking-widest">
-                                        {language === 'vi' ? `Chọn chương để thi (${quizzes.length})` : `Select chapters (${quizzes.length})`}
+                                        {translateUI(language, "Chọn chương để thi ({__AI_UI_0__})", "Select chapters ({__AI_UI_0__})", [(quizzes.length)], [(quizzes.length)])}
                                     </p>
                                     <Button
                                         variant="ghost"
@@ -522,8 +523,8 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                         className="text-xs font-bold text-indigo-600 hover:text-indigo-750 h-8 px-3 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-950/20"
                                     >
                                         {allSelected
-                                            ? (language === 'vi' ? 'Bỏ chọn tất cả' : 'Deselect All')
-                                            : (language === 'vi' ? 'Chọn tất cả' : 'Select All')}
+                                            ? (translateUI(language, 'Bỏ chọn tất cả', 'Deselect All'))
+                                            : (translateUI(language, 'Chọn tất cả', 'Select All'))}
                                     </Button>
                                 </div>
 
@@ -561,7 +562,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                                         <span className="text-sm font-bold text-zinc-800 dark:text-zinc-100 line-clamp-1 flex items-center gap-1">
                                                             {quiz.chapter !== undefined && quiz.chapter !== null && (quiz.chapter as any) !== "" ? (
                                                                 <span className="text-indigo-600 dark:text-indigo-400 font-extrabold mr-1 shrink-0">
-                                                                    [{language === 'vi' ? `Chương ${quiz.chapter}` : `Ch ${quiz.chapter}`}]
+                                                                    [{translateUI(language, "Chương {__AI_UI_0__}", "Ch {__AI_UI_0__}", [(quiz.chapter)], [(quiz.chapter)])}]
                                                                 </span>
                                                             ) : null}
                                                             <span>{quiz.title}</span>
@@ -569,7 +570,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                                     </div>
                                                 </div>
                                                 <span className="text-xs font-semibold px-2.5 py-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 rounded-lg shrink-0">
-                                                    {validCount} {language === 'vi' ? 'câu' : 'qs'}
+                                                    {validCount} {translateUI(language, 'câu', 'qs')}
                                                 </span>
                                             </motion.div>
                                         );
@@ -579,7 +580,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                 {/* Select questions limit and time limit */}
                                 <div className="space-y-3 pt-2">
                                     <p className="text-xs font-bold text-zinc-400 uppercase tracking-widest">
-                                        {language === 'vi' ? 'Chọn số câu hỏi và thời gian thi' : 'Select question count and time limit'}
+                                        {translateUI(language, 'Chọn số câu hỏi và thời gian thi', 'Select question count and time limit')}
                                     </p>
                                     <div className="grid grid-cols-2 gap-4">
                                         <div
@@ -590,8 +591,8 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                                 }`}
                                         >
                                             <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">40</span>
-                                            <span className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{language === 'vi' ? '40 câu hỏi' : '40 questions'}</span>
-                                            <span className="text-xs text-zinc-500">{language === 'vi' ? 'Thời gian: 60 phút' : 'Time: 60 mins'}</span>
+                                            <span className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{translateUI(language, '40 câu hỏi', '40 questions')}</span>
+                                            <span className="text-xs text-zinc-500">{translateUI(language, 'Thời gian: 60 phút', 'Time: 60 mins')}</span>
                                         </div>
                                         <div
                                             onClick={() => setExamQuestionLimit(60)}
@@ -601,8 +602,8 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                                 }`}
                                         >
                                             <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">60</span>
-                                            <span className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{language === 'vi' ? '60 câu hỏi' : '60 questions'}</span>
-                                            <span className="text-xs text-zinc-500">{language === 'vi' ? 'Thời gian: 90 phút' : 'Time: 90 mins'}</span>
+                                            <span className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{translateUI(language, '60 câu hỏi', '60 questions')}</span>
+                                            <span className="text-xs text-zinc-500">{translateUI(language, 'Thời gian: 90 phút', 'Time: 90 mins')}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -610,26 +611,26 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                 <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-150 dark:border-zinc-800 space-y-2 text-sm mt-4">
                                     <div className="flex justify-between items-center">
                                         <span className="text-zinc-500 font-medium">
-                                            {language === 'vi' ? 'Đã chọn:' : 'Selected Chapters:'}
+                                            {translateUI(language, 'Đã chọn:', 'Selected Chapters:')}
                                         </span>
                                         <span className="font-bold text-zinc-800 dark:text-zinc-200">
-                                            {selectedCount} / {quizzes.length} {language === 'vi' ? 'chương' : 'chapters'}
+                                            {selectedCount} / {quizzes.length} {translateUI(language, 'chương', 'chapters')}
                                         </span>
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-zinc-500 font-medium">
-                                            {language === 'vi' ? `Tổng số câu hỏi sẽ thi (tối đa ${examQuestionLimit}):` : `Exam questions pool (max ${examQuestionLimit}):`}
+                                            {translateUI(language, "Tổng số câu hỏi sẽ thi (tối đa {__AI_UI_0__}):", "Exam questions pool (max {__AI_UI_0__}):", [(examQuestionLimit)], [(examQuestionLimit)])}
                                         </span>
                                         <span className="font-bold text-indigo-600 dark:text-indigo-400">
-                                            {Math.min(examQuestionLimit, totalSelectedQuestionsCount)} {language === 'vi' ? 'câu hỏi' : 'questions'}
+                                            {Math.min(examQuestionLimit, totalSelectedQuestionsCount)} {translateUI(language, 'câu hỏi', 'questions')}
                                         </span>
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-zinc-500 font-medium">
-                                            {language === 'vi' ? 'Thời gian làm bài:' : 'Time Limit:'}
+                                            {translateUI(language, 'Thời gian làm bài:', 'Time Limit:')}
                                         </span>
                                         <span className="font-bold text-zinc-800 dark:text-zinc-200">
-                                            {Math.round((Math.min(examQuestionLimit, totalSelectedQuestionsCount) >= examQuestionLimit ? (examQuestionLimit === 40 ? 3600 : 5400) : Math.max(300, Math.round((Math.min(examQuestionLimit, totalSelectedQuestionsCount) / examQuestionLimit) * (examQuestionLimit === 40 ? 3600 : 5400)))) / 60)} {language === 'vi' ? 'phút' : 'minutes'}
+                                            {Math.round((Math.min(examQuestionLimit, totalSelectedQuestionsCount) >= examQuestionLimit ? (examQuestionLimit === 40 ? 3600 : 5400) : Math.max(300, Math.round((Math.min(examQuestionLimit, totalSelectedQuestionsCount) / examQuestionLimit) * (examQuestionLimit === 40 ? 3600 : 5400)))) / 60)} {translateUI(language, 'phút', 'minutes')}
                                         </span>
                                     </div>
                                 </div>
@@ -646,7 +647,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                             disabled={selectedCount === 0 || totalSelectedQuestionsCount === 0}
                             className="w-full h-14 sm:h-16 rounded-2xl sm:rounded-3xl bg-indigo-600 text-lg sm:text-xl font-bold hover:scale-[1.01] active:scale-95 transition-all shadow-xl shadow-indigo-500/20 disabled:opacity-50 disabled:pointer-events-none"
                         >
-                            {language === 'vi' ? 'Bắt đầu thi ngay' : 'Start Exam Now'}
+                            {translateUI(language, 'Bắt đầu thi ngay', 'Start Exam Now')}
                         </Button>
                     </Card>
 
@@ -689,7 +690,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                         </div>
                         <div>
                             <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest leading-none mb-1">
-                                {language === 'vi' ? 'Đang thi thử môn' : 'Mock exam'}
+                                {translateUI(language, 'Đang thi thử môn', 'Mock exam')}
                             </p>
                             <p className="text-sm font-black truncate max-w-[180px] text-zinc-900 dark:text-zinc-50">{subject}</p>
                         </div>
@@ -710,7 +711,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                     onClick={() => setConfirmOpen(true)}
                                     className="rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold h-8 px-3"
                                 >
-                                    {language === 'vi' ? 'Nộp bài' : 'Submit'}
+                                    {translateUI(language, 'Nộp bài', 'Submit')}
                                 </Button>
                             </div>
                         )}
@@ -721,9 +722,9 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                     <div className="space-y-6 pt-6">
                         <div className="p-4 md:p-6 bg-white dark:bg-zinc-900 rounded-[2rem] border border-zinc-150 dark:border-zinc-800 shadow-sm space-y-4">
                             <div className="flex justify-between items-center text-xs font-bold text-zinc-400 uppercase tracking-widest">
-                                <span>{language === 'vi' ? 'Bản đồ câu hỏi' : 'Question Map'}</span>
+                                <span>{translateUI(language, 'Bản đồ câu hỏi', 'Question Map')}</span>
                                 <span className="text-indigo-600 dark:text-indigo-400">
-                                    {answeredCount} / {questions.length} {language === 'vi' ? 'đã làm' : 'answered'}
+                                    {answeredCount} / {questions.length} {translateUI(language, 'đã làm', 'answered')}
                                 </span>
                             </div>
                             <div className="flex flex-wrap gap-2 md:gap-3">
@@ -788,13 +789,13 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                 className="rounded-2xl px-4 md:px-6 font-bold h-12"
                             >
                                 <ArrowLeft className="h-5 w-5 mr-1 hidden sm:block" />
-                                {language === 'vi' ? 'Quay lại' : 'Previous'}
+                                {translateUI(language, 'Quay lại', 'Previous')}
                             </Button>
 
                             <span className="font-extrabold text-sm md:text-base text-zinc-500 dark:text-zinc-400 text-center">
                                 <span className="text-zinc-900 dark:text-zinc-100">{activeQuestionIndex + 1}</span> / {questions.length}
                                 <span className="block text-[10px] font-medium text-zinc-400">
-                                    {language === "vi" ? "← → · 1–4: đáp án A–D" : "← → · 1–4: answers A–D"}
+                                    {translateUI(language, "← → · 1–4: đáp án A–D", "← → · 1–4: answers A–D")}
                                 </span>
                             </span>
 
@@ -803,7 +804,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                     onClick={() => setActiveQuestionIndex(index => Math.min(questions.length - 1, index + 1))}
                                     className="rounded-2xl px-4 md:px-6 font-bold h-12 bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/20"
                                 >
-                                    {language === 'vi' ? 'Tiếp theo' : 'Next'}
+                                    {translateUI(language, 'Tiếp theo', 'Next')}
                                     <ArrowRight className="h-5 w-5 ml-1 hidden sm:block" />
                                 </Button>
                             ) : (
@@ -811,7 +812,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                     onClick={() => setConfirmOpen(true)}
                                     className="rounded-2xl px-4 md:px-6 font-bold h-12 bg-green-600 text-white hover:bg-green-700 shadow-lg shadow-green-500/25"
                                 >
-                                    {language === 'vi' ? 'Nộp bài' : 'Submit'}
+                                    {translateUI(language, 'Nộp bài', 'Submit')}
                                 </Button>
                             )}
                         </div>
@@ -824,16 +825,16 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                             <div className="mx-auto w-16 h-16 bg-yellow-100 text-yellow-600 rounded-2xl flex items-center justify-center">
                                 <Trophy className="h-8 w-8" />
                             </div>
-                            <h2 className="text-2xl font-black">{language === 'vi' ? 'Kết quả thi thử' : 'Mock Exam Result'}</h2>
+                            <h2 className="text-2xl font-black">{translateUI(language, 'Kết quả thi thử', 'Mock Exam Result')}</h2>
                             <p className="text-5xl font-black text-indigo-600">
                                 {score} <span className="text-2xl text-zinc-400">/ {questions.length}</span>
                             </p>
                             <div className="flex justify-center gap-4">
                                 <Button variant="outline" onClick={() => window.location.reload()} className="h-12 rounded-2xl px-8 font-bold">
-                                    {language === 'vi' ? 'Thử lại bài mới' : 'Try another exam'}
+                                    {translateUI(language, 'Thử lại bài mới', 'Try another exam')}
                                 </Button>
                                 <Button onClick={() => router.push('/courses')} className="h-12 rounded-2xl px-8 font-bold bg-indigo-600">
-                                    {language === 'vi' ? 'Về trang chủ' : 'Go to courses'}
+                                    {translateUI(language, 'Về trang chủ', 'Go to courses')}
                                 </Button>
                             </div>
                         </div>
@@ -871,14 +872,10 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                         setConfirmOpen(false);
                         handleSubmit();
                     }}
-                    title={language === 'vi' ? "Nộp bài thi?" : "Submit Exam?"}
+                    title={translateUI(language, "Nộp bài thi?", "Submit Exam?")}
                     description={questions.length - answeredCount > 0
-                        ? (language === 'vi'
-                            ? `Bạn còn ${questions.length - answeredCount} câu hỏi chưa chọn đáp án. Bạn có chắc chắn muốn nộp bài thi không?`
-                            : `You have ${questions.length - answeredCount} unanswered questions. Are you sure you want to submit the exam?`)
-                        : (language === 'vi'
-                            ? "Bạn đã hoàn thành tất cả câu hỏi. Bạn có chắc chắn muốn nộp bài thi không?"
-                            : "You have answered all questions. Are you sure you want to submit the exam?")
+                        ? (translateUI(language, "Bạn còn {__AI_UI_0__} câu hỏi chưa chọn đáp án. Bạn có chắc chắn muốn nộp bài thi không?", "You have {__AI_UI_0__} unanswered questions. Are you sure you want to submit the exam?", [(questions.length - answeredCount)], [(questions.length - answeredCount)]))
+                        : (translateUI(language, "Bạn đã hoàn thành tất cả câu hỏi. Bạn có chắc chắn muốn nộp bài thi không?", "You have answered all questions. Are you sure you want to submit the exam?"))
                     }
                 />
             </main>

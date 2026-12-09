@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useState, useEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -51,7 +52,7 @@ export default function ShopPage() {
 
     const handleBuy = async (item: ShopItem) => {
         if (coins < item.price) {
-            toast.error(language === 'vi' ? 'Không đủ Snowy Coins!' : 'Not enough Snowy Coins!');
+            toast.error(translateUI(language, 'Không đủ Snowy Coins!', 'Not enough Snowy Coins!'));
             return;
         }
 
@@ -76,12 +77,12 @@ export default function ShopPage() {
                 });
             });
             await refreshUserData();
-            toast.success(language === 'vi' ? 'Mua thành công!' : 'Purchased successfully!');
+            toast.success(translateUI(language, 'Mua thành công!', 'Purchased successfully!'));
         } catch (error) {
             console.error(error);
             toast.error(error instanceof Error && error.message === "NOT_ENOUGH_SNOWY_COINS"
-                ? (language === 'vi' ? 'Không đủ Snowy Coins!' : 'Not enough Snowy Coins!')
-                : (language === 'vi' ? 'Có lỗi xảy ra.' : 'An error occurred.'));
+                ? (translateUI(language, 'Không đủ Snowy Coins!', 'Not enough Snowy Coins!'))
+                : (translateUI(language, 'Có lỗi xảy ra.', 'An error occurred.')));
         }
         setLoading(false);
     };
@@ -92,9 +93,9 @@ export default function ShopPage() {
             <main className="pt-32 px-6 max-w-5xl mx-auto pb-20">
                 <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
                     <div>
-                        <h1 className="text-4xl font-black tracking-tight">{language === 'vi' ? 'Cửa hàng Snowy' : 'Snowy Shop'}</h1>
+                        <h1 className="text-4xl font-black tracking-tight">{translateUI(language, 'Cửa hàng Snowy', 'Snowy Shop')}</h1>
                         <p className="text-zinc-500 mt-2">
-                            {language === 'vi' ? 'Dùng Snowy Coins để mua các chức năng hỗ trợ làm bài.' : 'Use Snowy Coins to buy support features.'}
+                            {translateUI(language, 'Dùng Snowy Coins để mua các chức năng hỗ trợ làm bài.', 'Use Snowy Coins to buy support features.')}
                         </p>
                     </div>
                     <div className="bg-yellow-50 dark:bg-yellow-900/30 px-6 py-4 rounded-3xl border border-yellow-200 dark:border-yellow-700/50 flex items-center gap-4 shadow-sm">
@@ -113,13 +114,13 @@ export default function ShopPage() {
                         onClick={() => setActiveTab('shop')}
                         className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'shop' ? 'bg-sky-500 text-white shadow-md' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
                     >
-                        {language === 'vi' ? 'Cửa hàng' : 'Shop'}
+                        {translateUI(language, 'Cửa hàng', 'Shop')}
                     </button>
                     <button 
                         onClick={() => setActiveTab('inventory')}
                         className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'inventory' ? 'bg-sky-500 text-white shadow-md' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
                     >
-                        {language === 'vi' ? 'Túi đồ của tôi' : 'My Inventory'}
+                        {translateUI(language, 'Túi đồ của tôi', 'My Inventory')}
                     </button>
                 </div>
 
@@ -127,7 +128,7 @@ export default function ShopPage() {
                     {/* Shop Items */}
                     {items.length === 0 && !loading && (
                         <div className="col-span-full text-center p-10 text-zinc-400">
-                            {language === 'vi' ? 'Cửa hàng hiện tại chưa có món đồ nào.' : 'The shop is currently empty.'}
+                            {translateUI(language, 'Cửa hàng hiện tại chưa có món đồ nào.', 'The shop is currently empty.')}
                         </div>
                     )}
                     {loading && items.length === 0 && (
@@ -162,15 +163,15 @@ export default function ShopPage() {
                                             {item.price}
                                         </div>
                                     </div>
-                                    <h3 className="font-bold text-lg mb-1">{language === 'vi' ? item.name : item.nameEn}</h3>
-                                    <p className="text-sm text-zinc-500 mb-6 flex-1">{language === 'vi' ? item.description : item.descriptionEn}</p>
+                                    <h3 className="font-bold text-lg mb-1">{translateUI(language, item.name, item.nameEn)}</h3>
+                                    <p className="text-sm text-zinc-500 mb-6 flex-1">{translateUI(language, item.description || "", item.descriptionEn || "")}</p>
                                     
                                     <Button 
                                         onClick={(e) => { e.stopPropagation(); handleBuy(item); }}
                                         disabled={coins < item.price || loading}
                                         className={`w-full rounded-xl font-bold mt-auto ${coins >= item.price ? 'bg-sky-500 hover:bg-sky-600' : 'opacity-50'}`}
                                     >
-                                        {language === 'vi' ? 'Mua thêm' : 'Buy'}
+                                        {translateUI(language, 'Mua thêm', 'Buy')}
                                     </Button>
                                 </Card>
                             );

@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState, use, useRef } from "react";
 import { getQuizById, saveQuizResult, QuizData, QuizResult, QuizChallenge, createNotification, getQuizLeaderboard, getChallengeLeaderboard, createQuizChallenge, subscribeToQuizChallenge, joinQuizChallenge, setQuizChallengeReady, verifyQuizAccessCode, reportQuestionIssue, recordQuizView, getQuizzesBySubject, getQuizResultById, syncSubjectWrongQuestions } from "@/services/quizService";
@@ -81,8 +82,8 @@ function Leaderboard({ quizId, challengeId, language = 'vi', version = 0 }: { qu
         <div className="w-full max-w-sm mx-auto mt-8 bg-white dark:bg-white/5 rounded-xl p-4 shadow-inner">
             <h3 className="text-center font-bold mb-4 flex items-center justify-center gap-2">
                 <Trophy className="h-4 w-4 text-yellow-500" /> {challengeId
-                    ? (language === 'vi' ? 'Bảng xếp hạng thử thách' : 'Challenge leaderboard')
-                    : (language === 'vi' ? 'Bảng xếp hạng' : 'Leaderboard')}
+                    ? (translateUI(language, 'Bảng xếp hạng thử thách', 'Challenge leaderboard'))
+                    : (translateUI(language, 'Bảng xếp hạng', 'Leaderboard'))}
             </h3>
             <div className="space-y-2">
                 {results.map((r, i) => (
@@ -98,7 +99,7 @@ function Leaderboard({ quizId, challengeId, language = 'vi', version = 0 }: { qu
                         </div>
                     </div>
                 ))}
-                {results.length === 0 && <p className="text-center text-xs text-gray-400">{language === 'vi' ? 'Hãy là người đầu tiên hoàn thành!' : 'Be the first to finish!'}</p>}
+                {results.length === 0 && <p className="text-center text-xs text-gray-400">{translateUI(language, 'Hãy là người đầu tiên hoàn thành!', 'Be the first to finish!')}</p>}
             </div>
         </div>
     );
@@ -170,7 +171,7 @@ function QuestionTaker({
                                 <div className="space-y-2">
                                     <textarea
                                         className="w-full p-3 rounded-lg border bg-white dark:bg-black/20 min-h-[100px]"
-                                        placeholder={language === 'vi' ? "Nhập câu trả lời của bạn vào đây..." : "Type your answer here..."}
+                                        placeholder={translateUI(language, "Nhập câu trả lời của bạn vào đây...", "Type your answer here...")}
                                         value={selected as string || ''}
                                         onChange={(e) => !showResult && onChange(e.target.value)}
                                         disabled={showResult}
@@ -178,7 +179,7 @@ function QuestionTaker({
                                     {onCheck && !showResult && (selected as string)?.length > 0 && (
                                         <div className="flex justify-end">
                                             <Button size="sm" onClick={() => onCheck(selected)} className="rounded-full">
-                                                {language === 'vi' ? 'Kiểm tra' : 'Check'}
+                                                {translateUI(language, 'Kiểm tra', 'Check')}
                                             </Button>
                                         </div>
                                     )}
@@ -190,7 +191,7 @@ function QuestionTaker({
                                                 </div>
                                             )}
                                             <div className="text-sm text-[rgb(var(--muted-foreground))]">
-                                                <strong>{language === 'vi' ? 'Đáp án mẫu' : 'Model Answer'}:</strong> <span dangerouslySetInnerHTML={{ __html: question.correctAnswer?.[0] || (language === 'vi' ? "Chưa có đáp án mẫu" : "No model answer provided") }} />
+                                                <strong>{translateUI(language, 'Đáp án mẫu', 'Model Answer')}:</strong> <span dangerouslySetInnerHTML={{ __html: question.correctAnswer?.[0] || (language === "vi" ? "Chưa có đáp án mẫu" : "No model answer provided") }} />
                                             </div>
                                         </div>
                                     )}
@@ -267,7 +268,7 @@ function QuestionTaker({
                             >
                                 <div className="flex items-center gap-2 mb-2 text-indigo-600 dark:text-indigo-400 font-bold text-sm">
                                     <AlertCircle className="h-4 w-4" />
-                                    {language === 'vi' ? 'Đáp án đúng' : 'Correct answer'}
+                                    {translateUI(language, 'Đáp án đúng', 'Correct answer')}
                                 </div>
                                 <div className="text-sm space-y-2">
                                     <p className="font-semibold">
@@ -290,7 +291,7 @@ function QuestionTaker({
                                         className="text-amber-600 border-amber-200 hover:bg-amber-50 dark:hover:bg-amber-900/20 rounded-full flex items-center gap-2 font-bold shadow-sm"
                                     >
                                         <Lightbulb className="h-4 w-4" />
-                                        {language === 'vi' ? 'Gợi ý thông minh' : 'Smart Hint'}
+                                        {translateUI(language, 'Gợi ý thông minh', 'Smart Hint')}
                                     </Button>
                                 ) : (
                                     <motion.div 
@@ -303,7 +304,7 @@ function QuestionTaker({
                                         </div>
                                         <div>
                                             <h4 className="font-bold text-amber-800 dark:text-amber-500 mb-1 text-sm">
-                                                {language === 'vi' ? 'Gợi ý' : 'Hint'}
+                                                {translateUI(language, 'Gợi ý', 'Hint')}
                                             </h4>
                                             <p className="text-sm text-amber-900/80 dark:text-amber-200/80 leading-relaxed font-medium">
                                                 {question.hint}
@@ -317,7 +318,7 @@ function QuestionTaker({
                         {onCheck && isMultiple && !showResult && (selected as string[])?.length > 0 && (
                             <div className="mt-4 flex justify-end">
                                 <Button size="sm" variant="secondary" onClick={() => onCheck(selected)} className="rounded-full">
-                                    {language === 'vi' ? 'Xác nhận đáp án' : 'Confirm Answer'}
+                                    {translateUI(language, 'Xác nhận đáp án', 'Confirm Answer')}
                                 </Button>
                             </div>
                         )}
@@ -325,7 +326,7 @@ function QuestionTaker({
                             <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-200 rounded-lg text-sm flex gap-2">
                                 <AlertCircle className="h-5 w-5 shrink-0" />
                                 <div>
-                                    <span className="font-bold">{language === 'vi' ? 'Giải thích' : 'Explanation'}:</span> {question.explanation}
+                                    <span className="font-bold">{translateUI(language, 'Giải thích', 'Explanation')}:</span> {question.explanation}
                                 </div>
                             </div>
                         )}
@@ -337,7 +338,7 @@ function QuestionTaker({
                                 className="text-zinc-400 hover:text-red-500 gap-1 rounded-full px-3"
                             >
                                 <Flag className="h-4 w-4" />
-                                {language === 'vi' ? 'Báo cáo / Nhận xét' : 'Report / Comment'}
+                                {translateUI(language, 'Báo cáo / Nhận xét', 'Report / Comment')}
                             </Button>
                         </div>
                     </div>
@@ -367,12 +368,12 @@ function ScorePath({ score, total, language = 'vi' }: { score: number, total: nu
 
             <div className="flex items-center justify-center gap-4">
                 <div className="text-center">
-                    <p className="text-sm text-gray-500">{language === 'vi' ? 'Số câu đúng' : 'Correct Answers'}</p>
+                    <p className="text-sm text-gray-500">{translateUI(language, 'Số câu đúng', 'Correct Answers')}</p>
                     <p className="text-4xl font-bold">{score} <span className="text-lg text-gray-400">/ {total}</span></p>
                 </div>
                 <div className="h-12 w-[1px] bg-gray-300" />
                 <div className="text-center">
-                    <p className="text-sm text-gray-500">{language === 'vi' ? 'Điểm của bạn' : 'Your Score'}</p>
+                    <p className="text-sm text-gray-500">{translateUI(language, 'Điểm của bạn', 'Your Score')}</p>
                     <p className={`text-4xl font-bold ${percentage >= 80 ? 'text-green-600' : percentage >= 50 ? 'text-yellow-600' : 'text-red-600'}`}>
                         {percentage}
                     </p>
@@ -630,7 +631,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
     const handleCreateChallenge = async () => {
         if (!user || !quiz?.id) {
-            toast.error(language === 'vi' ? 'Đăng nhập để tạo thử thách.' : 'Sign in to create a challenge.');
+            toast.error(translateUI(language, 'Đăng nhập để tạo thử thách.', 'Sign in to create a challenge.'));
             return;
         }
         setChallengeBusy(true);
@@ -648,14 +649,14 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
             setChallengeUrl(url);
             try {
                 await navigator.clipboard.writeText(url);
-                toast.success(language === 'vi' ? 'Đã tạo phòng chờ và sao chép lời mời!' : 'Waiting room created and invite link copied!');
+                toast.success(translateUI(language, 'Đã tạo phòng chờ và sao chép lời mời!', 'Waiting room created and invite link copied!'));
             } catch (copyError) {
                 console.error('Could not copy challenge link:', copyError);
-                toast.success(language === 'vi' ? 'Đã tạo phòng chờ. Sao chép liên kết để mời bạn.' : 'Waiting room created. Copy the link to invite your friend.');
+                toast.success(translateUI(language, 'Đã tạo phòng chờ. Sao chép liên kết để mời bạn.', 'Waiting room created. Copy the link to invite your friend.'));
             }
         } catch (error) {
             console.error('Error creating challenge:', error);
-            toast.error(language === 'vi' ? 'Không thể tạo thử thách. Vui lòng thử lại.' : 'Could not create challenge. Please try again.');
+            toast.error(translateUI(language, 'Không thể tạo thử thách. Vui lòng thử lại.', 'Could not create challenge. Please try again.'));
         } finally {
             setChallengeBusy(false);
         }
@@ -668,14 +669,14 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
             await joinQuizChallenge(
                 activeChallengeId,
                 user.uid,
-                user.displayName || user.email || (language === "vi" ? "Người chơi" : "Player")
+                user.displayName || user.email || (translateUI(language, "Người chơi", "Player"))
             );
-            toast.success(language === "vi" ? "Bạn đã vào phòng chờ." : "You joined the waiting room.");
+            toast.success(translateUI(language, "Bạn đã vào phòng chờ.", "You joined the waiting room."));
         } catch (error) {
             console.error("Could not join quiz challenge:", error);
             toast.error(error instanceof Error && error.message === "Challenge is full"
-                ? (language === "vi" ? "Phòng chờ đã đủ người." : "This waiting room is full.")
-                : (language === "vi" ? "Không thể vào phòng chờ. Hãy thử lại." : "Could not join the waiting room. Please try again."));
+                ? (translateUI(language, "Phòng chờ đã đủ người.", "This waiting room is full."))
+                : (translateUI(language, "Không thể vào phòng chờ. Hãy thử lại.", "Could not join the waiting room. Please try again.")));
         } finally {
             setChallengeBusy(false);
         }
@@ -692,7 +693,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
             await setQuizChallengeReady(activeChallengeId, user.uid, !ready);
         } catch (error) {
             console.error("Could not update challenge readiness:", error);
-            toast.error(language === "vi" ? "Không thể cập nhật trạng thái sẵn sàng." : "Could not update your ready status.");
+            toast.error(translateUI(language, "Không thể cập nhật trạng thái sẵn sàng.", "Could not update your ready status."));
         } finally {
             setChallengeBusy(false);
         }
@@ -702,10 +703,10 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
         if (!challengeUrl) return;
         try {
             await navigator.clipboard.writeText(challengeUrl);
-            toast.success(language === "vi" ? "Đã sao chép liên kết mời." : "Invite link copied.");
+            toast.success(translateUI(language, "Đã sao chép liên kết mời.", "Invite link copied."));
         } catch (error) {
             console.error("Could not copy challenge link:", error);
-            toast.error(language === "vi" ? "Không thể sao chép liên kết." : "Could not copy the invite link.");
+            toast.error(translateUI(language, "Không thể sao chép liên kết.", "Could not copy the invite link."));
         }
     };
 
@@ -718,14 +719,14 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
         try {
             await navigator.share({
-                title: quiz?.title || (language === "vi" ? "Thách đấu quiz" : "Quiz challenge"),
-                text: language === "vi" ? "Tham gia phòng thách đấu với mình nhé!" : "Join my quiz challenge!",
+                title: quiz?.title || (translateUI(language, "Thách đấu quiz", "Quiz challenge")),
+                text: translateUI(language, "Tham gia phòng thách đấu với mình nhé!", "Join my quiz challenge!"),
                 url: challengeUrl
             });
         } catch (error) {
             if (error instanceof Error && error.name === "AbortError") return;
             console.error("Could not share challenge link:", error);
-            toast.error(language === "vi" ? "Không thể chia sẻ liên kết." : "Could not share the invite link.");
+            toast.error(translateUI(language, "Không thể chia sẻ liên kết.", "Could not share the invite link."));
         }
     };
 
@@ -736,12 +737,12 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
             const isValid = await verifyQuizAccessCode(quiz.id, inputCode.trim().toUpperCase());
             if (isValid) {
                 setIsAccessGranted(true);
-                toast.success(language === 'vi' ? "Mã truy cập chính xác!" : "Correct access code!");
+                toast.success(translateUI(language, "Mã truy cập chính xác!", "Correct access code!"));
             } else {
                 toast.error(t.visibility.invalidCode);
             }
         } catch (error) {
-            toast.error(language === 'vi' ? "Lỗi khi xác thực mã" : "Error authenticating code");
+            toast.error(translateUI(language, "Lỗi khi xác thực mã", "Error authenticating code"));
         } finally {
             setIsVerifying(false);
         }
@@ -839,12 +840,10 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                     totalQuestions: quiz.questions.length,
                     timeTakenMs: infoTime
                 });
-                toast.success(language === 'vi' ? 'Đã ghi nhận kết quả nộp bài.' : 'Assignment submission recorded.');
+                toast.success(translateUI(language, 'Đã ghi nhận kết quả nộp bài.', 'Assignment submission recorded.'));
             } catch (error) {
                 console.error("Could not save assignment submission:", error);
-                toast.error(language === 'vi'
-                    ? 'Kết quả bài trắc nghiệm đã lưu nhưng chưa ghi nhận vào lớp. Hãy thử nộp lại trước hạn.'
-                    : 'Your quiz result was saved, but the class submission was not recorded. Retry before the deadline.');
+                toast.error(translateUI(language, 'Kết quả bài trắc nghiệm đã lưu nhưng chưa ghi nhận vào lớp. Hãy thử nộp lại trước hạn.', 'Your quiz result was saved, but the class submission was not recorded. Retry before the deadline.'));
             }
         }
 
@@ -865,8 +864,8 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
             await createNotification({
                 userId: quiz.userId,
                 type: 'quiz_complete',
-                title: language === 'vi' ? 'Bản tin Lustio: Có người hoàn thành bài thi!' : 'Lustio News: Quiz Completed!',
-                message: `${user?.displayName || guestName || (language === 'vi' ? "Khách" : "Guest")} ${language === 'vi' ? 'vừa hoàn thành' : 'just completed'} "${quiz.title}" ${language === 'vi' ? 'với số điểm' : 'with score'} ${calculatedScore}/${quiz.questions.length}`,
+                title: translateUI(language, 'Bản tin Lustio: Có người hoàn thành bài thi!', 'Lustio News: Quiz Completed!'),
+                message: `${user?.displayName || guestName || (translateUI(language, "Khách", "Guest"))} ${translateUI(language, 'vừa hoàn thành', 'just completed')} "${quiz.title}" ${translateUI(language, 'với số điểm', 'with score')} ${calculatedScore}/${quiz.questions.length}`,
                 link: `/courses/${id}`
             });
         }
@@ -883,7 +882,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                         snowyCoins: increment(earnedCoins)
                     });
                     if (refreshUserData) await refreshUserData();
-                    toast.success(language === 'vi' ? `Bạn nhận được ${earnedCoins} Snowy Coins! ❄️` : `You earned ${earnedCoins} Snowy Coins! ❄️`);
+                    toast.success(translateUI(language, "Bạn nhận được {__AI_UI_0__} Snowy Coins! ❄️", "You earned {__AI_UI_0__} Snowy Coins! ❄️", [(earnedCoins)], [(earnedCoins)]));
                 } catch (err) {
                     console.error("Error adding coins", err);
                 }
@@ -946,15 +945,15 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                 await createNotification({
                     userId: quiz.userId,
                     type: 'report',
-                    title: language === 'vi' ? 'Báo cáo / Góp ý mới' : 'New Report / Feedback',
-                    message: `${user?.displayName || guestName || "Guest"} ${language === 'vi' ? 'vừa gửi nhận xét cho bài' : 'just sent feedback for'} "${quiz.title}"`,
+                    title: translateUI(language, 'Báo cáo / Góp ý mới', 'New Report / Feedback'),
+                    message: `${user?.displayName || guestName || "Guest"} ${translateUI(language, 'vừa gửi nhận xét cho bài', 'just sent feedback for')} "${quiz.title}"`,
                     link: `/my-courses?quizId=${id}&tab=reports`
                 });
             }
 
-            toast.success(language === 'vi' ? "Cảm ơn bạn đã báo cáo! Chúng tôi sẽ xem xét sớm nhất." : "Thank you for your report! We will review it soon.");
+            toast.success(translateUI(language, "Cảm ơn bạn đã báo cáo! Chúng tôi sẽ xem xét sớm nhất.", "Thank you for your report! We will review it soon."));
         } catch (error) {
-            toast.error(language === 'vi' ? "Không thể gửi báo cáo. Vui lòng thử lại sau." : "Failed to send report. Please try again later.");
+            toast.error(translateUI(language, "Không thể gửi báo cáo. Vui lòng thử lại sau.", "Failed to send report. Please try again later."));
         }
     };
 
@@ -1032,11 +1031,9 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                     <PlayCircle className="h-10 w-10 text-indigo-600" />
                 </div>
             <div>
-                <h2 className="text-2xl font-black mb-2">{language === 'vi' ? 'Bạn đã sẵn sàng chưa?' : 'Are you ready?'}</h2>
+                <h2 className="text-2xl font-black mb-2">{translateUI(language, 'Bạn đã sẵn sàng chưa?', 'Are you ready?')}</h2>
                 <p className="text-[rgb(var(--muted-foreground))] leading-relaxed">
-                    {language === 'vi'
-                        ? `Bài trắc nghiệm "${quiz.title}" đang chờ bạn chinh phục. ${answerRevealMode === "immediate" ? "Đáp án đúng/sai sẽ hiển thị sau mỗi câu trả lời." : "Kết quả đúng/sai sẽ hiển thị sau khi bạn nộp bài."}`
-                        : `The quiz "${quiz.title}" is waiting for you. ${answerRevealMode === "immediate" ? "Answers will be shown after each response." : "Results will be shown after you submit."}`
+                    {translateUI(language, "Bài trắc nghiệm \"{__AI_UI_0__}\" đang chờ bạn chinh phục. {__AI_UI_1__}", "The quiz \"{__AI_UI_0__}\" is waiting for you. {__AI_UI_1__}", [(quiz.title), (answerRevealMode === "immediate" ? "Đáp án đúng/sai sẽ hiển thị sau mỗi câu trả lời." : "Kết quả đúng/sai sẽ hiển thị sau khi bạn nộp bài.")], [(quiz.title), (answerRevealMode === "immediate" ? "Answers will be shown after each response." : "Results will be shown after you submit.")])
                     }
                 </p>
             </div>
@@ -1051,7 +1048,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                     className="w-full rounded-full py-6 text-lg font-bold shadow-lg shadow-indigo-500/40 hover:scale-[1.02] transition-transform"
                     onClick={() => setIsReadyToStart(true)}
                 >
-                    {language === 'vi' ? 'Làm bài ngay!' : 'Start Now!'}
+                    {translateUI(language, 'Làm bài ngay!', 'Start Now!')}
                 </Button>
                 <Button
                     size="lg"
@@ -1060,11 +1057,11 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                     onClick={handleCreateChallenge}
                 >
                     <Trophy className="h-5 w-5" />
-                    {language === 'vi' ? 'Thách đấu bạn bè' : 'Challenge friends'}
+                    {translateUI(language, 'Thách đấu bạn bè', 'Challenge friends')}
                 </Button>
                 {challengeUrl && (
                     <Input
-                        aria-label={language === 'vi' ? 'Liên kết thử thách' : 'Challenge link'}
+                        aria-label={translateUI(language, 'Liên kết thử thách', 'Challenge link')}
                         readOnly
                         value={challengeUrl}
                         onFocus={(event) => event.currentTarget.select()}
@@ -1090,7 +1087,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                         onClick={() => router.push(`/courses/${id}/memorize`)}
                     >
                         <Brain className="h-5 w-5" />
-                        {language === 'vi' ? 'Học thuộc lòng' : 'Memorize'}
+                        {translateUI(language, 'Học thuộc lòng', 'Memorize')}
                     </Button>
                 )}
             </div>
@@ -1107,13 +1104,13 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                     </div>
                     <h2 className="text-xl font-bold">
                         {challengeError
-                            ? (language === "vi" ? "Không thể mở phòng chờ" : "Could not open waiting room")
-                            : (language === "vi" ? "Đang kết nối phòng chờ..." : "Connecting to waiting room...")}
+                            ? (translateUI(language, "Không thể mở phòng chờ", "Could not open waiting room"))
+                            : (translateUI(language, "Đang kết nối phòng chờ...", "Connecting to waiting room..."))}
                     </h2>
                     <p className="mt-2 text-sm text-[rgb(var(--muted-foreground))]">
                         {challengeError
-                            ? (language === "vi" ? "Phòng có thể đã bị đóng hoặc liên kết không hợp lệ." : "The room may have closed or the invite link is invalid.")
-                            : (language === "vi" ? "Đang đồng bộ người chơi và trạng thái sẵn sàng." : "Syncing players and ready status.")}
+                            ? (translateUI(language, "Phòng có thể đã bị đóng hoặc liên kết không hợp lệ.", "The room may have closed or the invite link is invalid."))
+                            : (translateUI(language, "Đang đồng bộ người chơi và trạng thái sẵn sàng.", "Syncing players and ready status."))}
                     </p>
                 </Card>
             );
@@ -1128,10 +1125,10 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
         const ready = isCreator ? creatorReady : opponentReady;
 
         const playerStatus = (isReady: boolean, joined: boolean) => {
-            if (!joined) return language === "vi" ? "Đang chờ tham gia" : "Waiting to join";
+            if (!joined) return translateUI(language, "Đang chờ tham gia", "Waiting to join");
             return isReady
-                ? (language === "vi" ? "Đã sẵn sàng" : "Ready")
-                : (language === "vi" ? "Chưa sẵn sàng" : "Not ready");
+                ? (translateUI(language, "Đã sẵn sàng", "Ready"))
+                : (translateUI(language, "Chưa sẵn sàng", "Not ready"));
         };
 
         return (
@@ -1139,15 +1136,13 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                 <div className="winter-hero p-6 text-white sm:p-8">
                     <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-semibold">
                         <Users className="h-4 w-4" />
-                        {language === "vi" ? "Phòng thách đấu" : "Challenge room"}
+                        {translateUI(language, "Phòng thách đấu", "Challenge room")}
                     </div>
                     <h2 className="text-2xl font-black sm:text-3xl">
-                        {language === "vi" ? "Chờ cả hai người sẵn sàng" : "Waiting for both players"}
+                        {translateUI(language, "Chờ cả hai người sẵn sàng", "Waiting for both players")}
                     </h2>
                     <p className="mt-2 text-sm text-sky-50/85">
-                        {language === "vi"
-                            ? "Mỗi người chơi cần vào phòng và bấm Sẵn sàng. Bài quiz chỉ bắt đầu khi cả hai đã xác nhận."
-                            : "Both players must join and press Ready. The quiz starts only after both confirm."}
+                        {translateUI(language, "Mỗi người chơi cần vào phòng và bấm Sẵn sàng. Bài quiz chỉ bắt đầu khi cả hai đã xác nhận.", "Both players must join and press Ready. The quiz starts only after both confirm.")}
                     </p>
                 </div>
 
@@ -1155,13 +1150,13 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                     <div className="space-y-3">
                         {[
                             {
-                                label: language === "vi" ? "Người tạo phòng" : "Room host",
+                                label: translateUI(language, "Người tạo phòng", "Room host"),
                                 name: challengeRoom.creatorName,
                                 joined: true,
                                 ready: creatorReady
                             },
                             {
-                                label: language === "vi" ? "Bạn bè" : "Friend",
+                                label: translateUI(language, "Bạn bè", "Friend"),
                                 name: challengeRoom.opponentName,
                                 joined: !!challengeRoom.opponentId,
                                 ready: opponentReady
@@ -1170,7 +1165,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                             <div key={player.label} className="flex items-center justify-between gap-3 rounded-2xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] p-4">
                                 <div className="min-w-0">
                                     <p className="text-xs font-semibold text-[rgb(var(--muted-foreground))]">{player.label}</p>
-                                    <p className="truncate font-bold">{player.name || (language === "vi" ? "Đang chờ người chơi..." : "Waiting for player...")}</p>
+                                    <p className="truncate font-bold">{player.name || (translateUI(language, "Đang chờ người chơi...", "Waiting for player..."))}</p>
                                 </div>
                                 <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold ${
                                     player.ready
@@ -1187,19 +1182,19 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                     {!user ? (
                         <div className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50 p-4 text-center dark:border-sky-900 dark:bg-sky-950/30">
                             <p className="text-sm text-[rgb(var(--muted-foreground))]">
-                                {language === "vi" ? "Đăng nhập để tham gia phòng thách đấu." : "Sign in to join this challenge room."}
+                                {translateUI(language, "Đăng nhập để tham gia phòng thách đấu.", "Sign in to join this challenge room.")}
                             </p>
                             <Button onClick={() => login()} className="w-full gap-2">
                                 <LogIn className="h-4 w-4" />
-                                {language === "vi" ? "Đăng nhập với Google" : "Sign in with Google"}
+                                {translateUI(language, "Đăng nhập với Google", "Sign in with Google")}
                             </Button>
                         </div>
                     ) : canJoin ? (
                         <Button onClick={handleJoinChallenge} disabled={challengeBusy} className="w-full gap-2 rounded-xl">
                             <Users className="h-4 w-4" />
                             {challengeBusy
-                                ? (language === "vi" ? "Đang vào phòng..." : "Joining room...")
-                                : (language === "vi" ? "Vào phòng chờ" : "Join waiting room")}
+                                ? (translateUI(language, "Đang vào phòng...", "Joining room..."))
+                                : (translateUI(language, "Vào phòng chờ", "Join waiting room"))}
                         </Button>
                     ) : isParticipant ? (
                         <>
@@ -1211,41 +1206,41 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                             >
                                 {ready ? <XCircle className="h-4 w-4" /> : <CheckCircle className="h-4 w-4" />}
                                 {challengeBusy
-                                    ? (language === "vi" ? "Đang cập nhật..." : "Updating...")
+                                    ? (translateUI(language, "Đang cập nhật...", "Updating..."))
                                     : ready
-                                        ? (language === "vi" ? "Hủy sẵn sàng" : "Cancel ready")
-                                        : (language === "vi" ? "Sẵn sàng" : "I'm ready")}
+                                        ? (translateUI(language, "Hủy sẵn sàng", "Cancel ready"))
+                                        : (translateUI(language, "Sẵn sàng", "I'm ready"))}
                             </Button>
                             {ready && challengeRoom.status === "waiting" && (
                                 <p role="status" className="text-center text-sm text-[rgb(var(--muted-foreground))]">
-                                    {language === "vi" ? "Bạn đã sẵn sàng — có thể hủy trước khi cả hai bắt đầu." : "You're ready — you can cancel before both players start."}
+                                    {translateUI(language, "Bạn đã sẵn sàng — có thể hủy trước khi cả hai bắt đầu.", "You're ready — you can cancel before both players start.")}
                                 </p>
                             )}
                         </>
                     ) : (
                         <p role="status" className="rounded-xl bg-amber-50 p-4 text-center text-sm font-medium text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">
-                            {language === "vi" ? "Phòng đã có đủ người chơi." : "This room already has both players."}
+                            {translateUI(language, "Phòng đã có đủ người chơi.", "This room already has both players.")}
                         </p>
                     )}
 
                     {isCreator && challengeUrl && (
                         <div className="space-y-2 border-t border-[rgb(var(--border))] pt-4">
                             <label htmlFor="challenge-invite-link" className="text-sm font-semibold">
-                                {language === "vi" ? "Mời bạn bằng liên kết này" : "Invite your friend with this link"}
+                                {translateUI(language, "Mời bạn bằng liên kết này", "Invite your friend with this link")}
                             </label>
                             <div className="flex gap-2">
                                 <Input
                                     id="challenge-invite-link"
-                                    aria-label={language === "vi" ? "Liên kết mời thách đấu" : "Challenge invite link"}
+                                    aria-label={translateUI(language, "Liên kết mời thách đấu", "Challenge invite link")}
                                     readOnly
                                     value={challengeUrl}
                                     onFocus={event => event.currentTarget.select()}
                                     className="min-w-0"
                                 />
-                                <Button type="button" variant="outline" size="icon" onClick={handleShareChallengeLink} aria-label={language === "vi" ? "Chọn bạn để chia sẻ lời mời" : "Choose a friend to share the invite"} title={language === "vi" ? "Chia sẻ lời mời" : "Share invite"}>
+                                <Button type="button" variant="outline" size="icon" onClick={handleShareChallengeLink} aria-label={translateUI(language, "Chọn bạn để chia sẻ lời mời", "Choose a friend to share the invite")} title={translateUI(language, "Chia sẻ lời mời", "Share invite")}>
                                     <Share2 className="h-4 w-4" />
                                 </Button>
-                                <Button type="button" variant="outline" size="icon" onClick={handleCopyChallengeLink} aria-label={language === "vi" ? "Sao chép liên kết mời" : "Copy invite link"}>
+                                <Button type="button" variant="outline" size="icon" onClick={handleCopyChallengeLink} aria-label={translateUI(language, "Sao chép liên kết mời", "Copy invite link")}>
                                     <Copy className="h-4 w-4" />
                                 </Button>
                             </div>
@@ -1272,33 +1267,31 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                     <Card className="max-w-md mx-auto p-6 text-center space-y-6">
                         <div>
                             <h2 className="text-xl font-semibold mb-2">
-                                {language === 'vi' ? 'Bắt đầu học ngay' : 'Ready to start?'}
+                                {translateUI(language, 'Bắt đầu học ngay', 'Ready to start?')}
                             </h2>
                             <p className="text-sm text-[rgb(var(--muted-foreground))]">
                                 {assignmentId
-                                    ? (language === 'vi' ? 'Đăng nhập để làm bài được giao và lưu kết quả vào lớp học.' : 'Sign in to complete this assignment and save it to your class.')
-                                    : (language === 'vi'
-                                        ? 'Đăng nhập để đồng bộ tiến độ, hoặc thử bài ngay với tư cách khách.'
-                                        : 'Sign in to sync your progress, or try this quiz as a guest.')}
+                                    ? (translateUI(language, 'Đăng nhập để làm bài được giao và lưu kết quả vào lớp học.', 'Sign in to complete this assignment and save it to your class.'))
+                                    : (translateUI(language, 'Đăng nhập để đồng bộ tiến độ, hoặc thử bài ngay với tư cách khách.', 'Sign in to sync your progress, or try this quiz as a guest.'))}
                             </p>
                         </div>
 
                         <div className="space-y-3">
                             <Button onClick={() => login()} className="w-full" variant="outline">
-                                {language === 'vi' ? 'Đăng nhập với Google' : 'Continue with Google'}
+                                {translateUI(language, 'Đăng nhập với Google', 'Continue with Google')}
                             </Button>
                             {!assignmentId && <div className="relative">
                                 <div className="absolute inset-0 flex items-center"><span className="w-full border-t border-[rgb(var(--border))]" /></div>
-                                <div className="relative flex justify-center text-xs uppercase"><span className="bg-[rgb(var(--card))] px-2 text-[rgb(var(--muted-foreground))]">{language === 'vi' ? 'Hoặc học thử' : 'Or try as a guest'}</span></div>
+                                <div className="relative flex justify-center text-xs uppercase"><span className="bg-[rgb(var(--card))] px-2 text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Hoặc học thử', 'Or try as a guest')}</span></div>
                             </div>}
                             {!assignmentId && <div className="flex gap-2">
                                 <Input
-                                    placeholder={language === 'vi' ? 'Tên hiển thị' : 'Enter your name'}
+                                    placeholder={translateUI(language, 'Tên hiển thị', 'Enter your name')}
                                     value={tempName}
                                     onChange={(e) => setTempName(e.target.value)}
                                 />
                                 <Button onClick={handleJoinAsGuest} disabled={!tempName.trim()}>
-                                    {language === 'vi' ? 'Bắt đầu' : 'Start'}
+                                    {translateUI(language, 'Bắt đầu', 'Start')}
                                 </Button>
                             </div>}
                         </div>
@@ -1314,7 +1307,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
                         {/* Header Info */}
                         <div className="flex flex-col sm:flex-row justify-between items-center bg-indigo-50 dark:bg-indigo-900/20 p-3 md:p-4 rounded-xl sticky top-20 z-10 backdrop-blur-md shadow-sm gap-2 sm:gap-0">
-                            <span className="font-medium text-sm md:text-base text-center sm:text-left truncate max-w-[200px] sm:max-w-none">{language === 'vi' ? 'Người chơi' : 'Player'}: <span className="font-bold text-indigo-600 dark:text-indigo-400">{user ? user.displayName : guestName}</span></span>
+                            <span className="font-medium text-sm md:text-base text-center sm:text-left truncate max-w-[200px] sm:max-w-none">{translateUI(language, 'Người chơi', 'Player')}: <span className="font-bold text-indigo-600 dark:text-indigo-400">{user ? user.displayName : guestName}</span></span>
 
                             <div className="flex items-center gap-4">
                                 <span className={`font-mono text-xl font-bold ${isSubmitted ? 'text-green-600' : 'text-indigo-600'}`}>
@@ -1330,7 +1323,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                             onClick={onPreSubmit}
                                             className="rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold h-8 px-3 shadow-md shadow-green-500/20"
                                         >
-                                            {language === 'vi' ? 'Nộp bài' : 'Submit'}
+                                            {translateUI(language, 'Nộp bài', 'Submit')}
                                         </Button>
                                     </div>
                                 )}
@@ -1344,8 +1337,8 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                     <div className="h-16 w-16 bg-yellow-100 text-yellow-600 rounded-full flex items-center justify-center animate-bounce">
                                         <Trophy className="h-8 w-8" />
                                     </div>
-                                    <h2 className="text-2xl font-bold">{language === 'vi' ? 'Đã hoàn thành!' : 'Quiz Completed!'}</h2>
-                                    <p className="text-[rgb(var(--muted-foreground))]">{language === 'vi' ? 'Thời gian' : 'Time'}: {formatTime(finalTimeMs, language)}</p>
+                                    <h2 className="text-2xl font-bold">{translateUI(language, 'Đã hoàn thành!', 'Quiz Completed!')}</h2>
+                                    <p className="text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Thời gian', 'Time')}: {formatTime(finalTimeMs, language)}</p>
                                     <ScorePath score={score} total={quiz.questions.length} language={language} />
 
                                     <Leaderboard quizId={quiz.id!} challengeId={activeChallengeId} language={language} version={leaderboardVersion} />
@@ -1353,13 +1346,13 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                     <div className="flex flex-wrap justify-center gap-4 mt-4">
                                         <Button onClick={handleRestartFull} variant="outline" className="gap-2 rounded-full px-6">
                                             <RotateCcw className="h-4 w-4" />
-                                            {language === 'vi' ? 'Làm lại từ đầu' : 'Retake Full Quiz'}
+                                            {translateUI(language, 'Làm lại từ đầu', 'Retake Full Quiz')}
                                         </Button>
 
                                         {wrongQuestionIndices.length > 0 && (
                                             <Button onClick={handleRetakeWrong} className="gap-2 rounded-full px-6 bg-red-600 hover:bg-red-700 shadow-lg shadow-red-500/20">
                                                 <XCircle className="h-4 w-4" />
-                                                {language === 'vi' ? `Làm lại ${wrongQuestionIndices.length} câu sai` : `Retake ${wrongQuestionIndices.length} Wrong Questions`}
+                                                {translateUI(language, "Làm lại {__AI_UI_0__} câu sai", "Retake {__AI_UI_0__} Wrong Questions", [(wrongQuestionIndices.length)], [(wrongQuestionIndices.length)])}
                                             </Button>
                                         )}
                                     </div>
@@ -1368,7 +1361,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                         <div className="w-full mt-12 space-y-6">
                                             <div className="flex items-center gap-3">
                                                 <div className="h-6 w-1 bg-indigo-500 rounded-full" />
-                                                <h3 className="text-lg md:text-xl font-black">{language === 'vi' ? 'Bài tập liên quan' : 'Related Quizzes'}</h3>
+                                                <h3 className="text-lg md:text-xl font-black">{translateUI(language, 'Bài tập liên quan', 'Related Quizzes')}</h3>
                                             </div>
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 {relatedQuizzes.map(rq => (
@@ -1383,7 +1376,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                                             </div>
                                                             <div className="flex-1 min-w-0">
                                                                 <h4 className="font-bold text-sm truncate">{rq.title}</h4>
-                                                                <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-widest">{rq.questions?.length || 0} {language === 'vi' ? 'Câu hỏi' : 'Questions'}</p>
+                                                                <p className="text-[10px] text-zinc-400 font-bold uppercase tracking-widest">{rq.questions?.length || 0} {translateUI(language, 'Câu hỏi', 'Questions')}</p>
                                                             </div>
                                                             <ArrowLeft className="h-4 w-4 text-zinc-300 group-hover:text-indigo-500 rotate-180 transition-colors" />
                                                         </CardContent>
@@ -1402,8 +1395,8 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                 {/* Visual Question Map */}
                                 <div className="p-4 md:p-6 bg-white dark:bg-zinc-900 rounded-[2rem] border border-zinc-150 dark:border-zinc-800 shadow-sm space-y-4">
                                     <div className="flex justify-between items-center text-xs font-bold text-zinc-400 uppercase tracking-widest">
-                                        <span>{language === 'vi' ? 'Bản đồ câu hỏi' : 'Question Map'}</span>
-                                        <span className="text-indigo-600 dark:text-indigo-400">{Object.keys(answers).length} / {quiz.questions.length} {language === 'vi' ? 'đã làm' : 'answered'}</span>
+                                        <span>{translateUI(language, 'Bản đồ câu hỏi', 'Question Map')}</span>
+                                        <span className="text-indigo-600 dark:text-indigo-400">{Object.keys(answers).length} / {quiz.questions.length} {translateUI(language, 'đã làm', 'answered')}</span>
                                     </div>
                                     <div className="flex flex-wrap gap-2 md:gap-3">
                                         {quiz.questions.map((_, idx) => {
@@ -1480,13 +1473,13 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                         className="rounded-2xl px-4 md:px-6 font-bold h-12"
                                     >
                                         <ArrowLeft className="h-5 w-5 mr-1 hidden sm:block" />
-                                        {language === 'vi' ? 'Quay lại' : 'Previous'}
+                                        {translateUI(language, 'Quay lại', 'Previous')}
                                     </Button>
                                     
                                     <span className="font-extrabold text-sm md:text-base text-zinc-500 dark:text-zinc-400">
                                         <span className="text-zinc-900 dark:text-zinc-100">{currentQuestionIndex + 1}</span> / {quiz.questions.length}
                                         <span className="block text-[10px] font-medium text-zinc-400">
-                                            {language === "vi" ? "← → · 1–4: đáp án A–D" : "← → · 1–4: answers A–D"}
+                                            {translateUI(language, "← → · 1–4: đáp án A–D", "← → · 1–4: answers A–D")}
                                         </span>
                                     </span>
                                     
@@ -1506,8 +1499,8 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                             className="rounded-2xl px-4 md:px-6 font-bold h-12 bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/20"
                                         >
                                             {answerRevealMode === "immediate" && !revealed[currentQuestionIndex] && answers[currentQuestionIndex] !== undefined
-                                                ? (language === 'vi' ? 'Hiện đáp án' : 'Show answer')
-                                                : (language === 'vi' ? 'Tiếp theo' : 'Next')}
+                                                ? (translateUI(language, 'Hiện đáp án', 'Show answer'))
+                                                : (translateUI(language, 'Tiếp theo', 'Next'))}
                                             <ArrowLeft className="h-5 w-5 ml-1 rotate-180 hidden sm:block" />
                                         </Button>
                                     ) : (
@@ -1515,7 +1508,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                             onClick={onPreSubmit}
                                             className="rounded-2xl px-4 md:px-6 font-bold h-12 bg-green-600 text-white hover:bg-green-700 shadow-lg shadow-green-500/25"
                                         >
-                                            {language === 'vi' ? 'Nộp bài' : 'Submit'}
+                                            {translateUI(language, 'Nộp bài', 'Submit')}
                                         </Button>
                                     )}
                                 </div>
@@ -1564,12 +1557,12 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
                         <ConfirmDialog
                             isOpen={confirmOpen}
-                            title={language === 'vi' ? "Nộp bài?" : "Submit Quiz?"}
+                            title={translateUI(language, "Nộp bài?", "Submit Quiz?")}
                             description={unansweredCount > 0
-                                ? (language === 'vi' ? `Bạn còn ${unansweredCount} câu chưa hoàn thành. Bạn có chắc chắn muốn kết thúc?` : `You have ${unansweredCount} unanswered questions. Are you sure you want to exit?`)
-                                : (language === 'vi' ? "Bạn có chắc chắn muốn hoàn thành bài trắc nghiệm?" : "Are you sure you want to finish the quiz?")
+                                ? (translateUI(language, "Bạn còn {__AI_UI_0__} câu chưa hoàn thành. Bạn có chắc chắn muốn kết thúc?", "You have {__AI_UI_0__} unanswered questions. Are you sure you want to exit?", [(unansweredCount)], [(unansweredCount)]))
+                                : (translateUI(language, "Bạn có chắc chắn muốn hoàn thành bài trắc nghiệm?", "Are you sure you want to finish the quiz?"))
                             }
-                            confirmText={language === 'vi' ? "Nộp bài" : "Submit"}
+                            confirmText={translateUI(language, "Nộp bài", "Submit")}
                             variant={unansweredCount > 0 ? 'danger' : 'info'}
                             onConfirm={handleSubmit}
                             onCancel={() => setConfirmOpen(false)}
@@ -1582,7 +1575,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                 onConfirm={handleReportSubmit}
                                 onCancel={() => setReportOpen(false)}
                                 language={language}
-                                title={language === 'vi' ? "Báo cáo lỗi" : "Report Error"}
+                                title={translateUI(language, "Báo cáo lỗi", "Report Error")}
                             />
                         )}
 

@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { MessageCircle, Send, Sparkles, X } from "lucide-react";
@@ -31,17 +32,13 @@ interface ChatResponse {
 
 async function readApiJson<T>(response: Response, language: string): Promise<T> {
     if (!response.headers.get("content-type")?.includes("application/json")) {
-        throw new Error(language === "vi"
-            ? `API chat trả về trang không phải JSON (HTTP ${response.status}). Hãy kiểm tra terminal của máy chủ.`
-            : `The chat API returned a non-JSON page (HTTP ${response.status}). Check the server terminal.`);
+        throw new Error(translateUI(language, "API chat trả về trang không phải JSON (HTTP {__AI_UI_0__}). Hãy kiểm tra terminal của máy chủ.", "The chat API returned a non-JSON page (HTTP {__AI_UI_0__}). Check the server terminal.", [(response.status)], [(response.status)]));
     }
 
     try {
         return await response.json() as T;
     } catch {
-        throw new Error(language === "vi"
-            ? "API chat trả về JSON không hợp lệ."
-            : "The chat API returned invalid JSON.");
+        throw new Error(translateUI(language, "API chat trả về JSON không hợp lệ.", "The chat API returned invalid JSON."));
     }
 }
 
@@ -52,9 +49,7 @@ const initialMessages: ChatMessage[] = [{
 
 function getRequestErrorMessage(error: unknown, language: string, fallback: string) {
     if (error instanceof TypeError && error.message === "Failed to fetch") {
-        return language === "vi"
-            ? "Không kết nối được máy chủ AI. Hãy khởi động lại ứng dụng và kiểm tra API /api/ai-chat."
-            : "Could not connect to the AI server. Restart the app and check the /api/ai-chat endpoint.";
+        return translateUI(language, "Không kết nối được máy chủ AI. Hãy khởi động lại ứng dụng và kiểm tra API /api/ai-chat.", "Could not connect to the AI server. Restart the app and check the /api/ai-chat endpoint.");
     }
     return error instanceof Error ? error.message : fallback;
 }
@@ -90,14 +85,12 @@ export function AIChatWidget() {
                 if (!response.ok) {
                     if (result.error === "MISSING_FIREBASE_SERVICE_ACCOUNT") {
                         if (!cancelled) {
-                            setError(language === "vi"
-                                ? "Thiếu FIREBASE_SERVICE_ACCOUNT_JSON trên máy chủ. Hãy cấu hình biến này rồi khởi động lại ứng dụng."
-                                : "FIREBASE_SERVICE_ACCOUNT_JSON is missing on the server. Configure it and restart the app.");
+                            setError(translateUI(language, "Thiếu FIREBASE_SERVICE_ACCOUNT_JSON trên máy chủ. Hãy cấu hình biến này rồi khởi động lại ứng dụng.", "FIREBASE_SERVICE_ACCOUNT_JSON is missing on the server. Configure it and restart the app."));
                         }
                         return;
                     }
                     if (!cancelled) {
-                        setError(language === "vi" ? "Không thể tải hạn mức AI." : "Could not load AI quota.");
+                        setError(translateUI(language, "Không thể tải hạn mức AI.", "Could not load AI quota."));
                     }
                     return;
                 }
@@ -108,7 +101,7 @@ export function AIChatWidget() {
                     setError(getRequestErrorMessage(
                         quotaError,
                         language,
-                        language === "vi" ? "Không thể tải hạn mức AI." : "Could not load AI quota."
+                        translateUI(language, "Không thể tải hạn mức AI.", "Could not load AI quota.")
                     ));
                 }
             }
@@ -160,22 +153,20 @@ export function AIChatWidget() {
                     setQuotaState((current) => current && current.userId === user.uid
                         ? { ...current, quota: { ...current.quota, snowyCoins: balance } }
                         : current);
-                    setError(language === "vi"
-                        ? `Bạn đã dùng hết lượt miễn phí tháng này. Mỗi câu tiếp theo cần ${result.required || 100} Snowy Coins; hiện bạn có ${balance}.`
-                        : `You have used this month's free questions. Each extra question costs ${result.required || 100} Snowy Coins; your balance is ${balance}.`);
+                    setError(translateUI(language, "Bạn đã dùng hết lượt miễn phí tháng này. Mỗi câu tiếp theo cần {__AI_UI_0__} Snowy Coins; hiện bạn có {__AI_UI_1__}.", "You have used this month's free questions. Each extra question costs {__AI_UI_0__} Snowy Coins; your balance is {__AI_UI_1__}.", [(result.required || 100), (balance)], [(result.required || 100), (balance)]));
                     return;
                 }
                 const errorMessage = result.error === "MISSING_GEMINI_API_KEY" || result.error === "MISSING_FIREBASE_SERVICE_ACCOUNT"
-                    ? (language === "vi" ? "AI chưa được cấu hình đầy đủ trên máy chủ." : "AI is not fully configured on the server.")
+                    ? (translateUI(language, "AI chưa được cấu hình đầy đủ trên máy chủ.", "AI is not fully configured on the server."))
                     : result.error === "AUTH_REQUIRED"
-                        ? (language === "vi" ? "Phiên đăng nhập hết hạn. Hãy đăng nhập lại." : "Your session expired. Please sign in again.")
-                        : (language === "vi" ? "AI chưa trả lời được lúc này. Vui lòng thử lại." : "The AI could not respond. Please try again.");
+                        ? (translateUI(language, "Phiên đăng nhập hết hạn. Hãy đăng nhập lại.", "Your session expired. Please sign in again."))
+                        : (translateUI(language, "AI chưa trả lời được lúc này. Vui lòng thử lại.", "The AI could not respond. Please try again."));
                 setError(errorMessage);
                 return;
             }
             const reply = result.reply;
             if (typeof reply !== "string" || !reply.trim()) {
-                throw new Error(language === "vi" ? "AI trả về câu trả lời không hợp lệ." : "The AI returned an invalid response.");
+                throw new Error(translateUI(language, "AI trả về câu trả lời không hợp lệ.", "The AI returned an invalid response."));
             }
 
             const assistantMessage: ChatMessage = { role: "assistant", text: reply };
@@ -191,7 +182,7 @@ export function AIChatWidget() {
             setError(getRequestErrorMessage(
                 requestError,
                 language,
-                language === "vi" ? "Không thể gửi câu hỏi." : "Could not send your question."
+                translateUI(language, "Không thể gửi câu hỏi.", "Could not send your question.")
             ));
         } finally {
             setIsSending(false);
@@ -207,7 +198,7 @@ export function AIChatWidget() {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 16, scale: 0.97 }}
                         transition={{ duration: 0.18 }}
-                        aria-label={language === "vi" ? "Chat với AI" : "AI chat"}
+                        aria-label={translateUI(language, "Chat với AI", "AI chat")}
                         className="mb-4 flex h-[min(580px,calc(100vh-150px))] w-[380px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
                     >
                         <div className="flex items-center justify-between bg-gradient-to-r from-indigo-600 to-violet-600 p-4 text-white">
@@ -216,11 +207,11 @@ export function AIChatWidget() {
                                     <Sparkles className="h-5 w-5" />
                                 </span>
                                 <div>
-                                    <h2 className="font-bold">{language === "vi" ? "Hỏi đáp cùng AI" : "Ask AI"}</h2>
-                                    <p className="text-xs text-white/80">{language === "vi" ? "Trợ lý học tập" : "Study assistant"}</p>
+                                    <h2 className="font-bold">{translateUI(language, "Hỏi đáp cùng AI", "Ask AI")}</h2>
+                                    <p className="text-xs text-white/80">{translateUI(language, "Trợ lý học tập", "Study assistant")}</p>
                                 </div>
                             </div>
-                            <Button variant="ghost" size="icon" aria-label={language === "vi" ? "Đóng chat AI" : "Close AI chat"} onClick={() => setIsOpen(false)} className="h-8 w-8 rounded-full p-0 text-white hover:bg-white/20">
+                            <Button variant="ghost" size="icon" aria-label={translateUI(language, "Đóng chat AI", "Close AI chat")} onClick={() => setIsOpen(false)} className="h-8 w-8 rounded-full p-0 text-white hover:bg-white/20">
                                 <X className="h-5 w-5" />
                             </Button>
                         </div>
@@ -228,8 +219,8 @@ export function AIChatWidget() {
                         {user && (
                             <div className="border-b border-zinc-200 bg-violet-50 px-4 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-violet-950/30 dark:text-zinc-300">
                                 {quota
-                                    ? `${language === "vi" ? "Lượt miễn phí tháng này" : "Free this month"}: ${quota.freeRemaining}/${quota.freeMonthlyLimit} · ${quota.snowyCoins} Snowy Coins · ${quota.costPerQuestion} coins/${language === "vi" ? "câu thêm" : "extra question"}`
-                                    : (language === "vi" ? "Đang tải hạn mức..." : "Loading quota...")}
+                                    ? `${translateUI(language, "Lượt miễn phí tháng này", "Free this month")}: ${quota.freeRemaining}/${quota.freeMonthlyLimit} · ${quota.snowyCoins} Snowy Coins · ${quota.costPerQuestion} coins/${translateUI(language, "câu thêm", "extra question")}`
+                                    : (translateUI(language, "Đang tải hạn mức...", "Loading quota..."))}
                             </div>
                         )}
 
@@ -239,9 +230,9 @@ export function AIChatWidget() {
                             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
                                 <Sparkles className="h-10 w-10 text-violet-500" />
                                 <p className="text-sm text-zinc-600 dark:text-zinc-300">
-                                    {language === "vi" ? "Đăng nhập để trò chuyện với AI." : "Sign in to chat with AI."}
+                                    {translateUI(language, "Đăng nhập để trò chuyện với AI.", "Sign in to chat with AI.")}
                                 </p>
-                                <Button onClick={() => void login()}>{language === "vi" ? "Đăng nhập Google" : "Sign in with Google"}</Button>
+                                <Button onClick={() => void login()}>{translateUI(language, "Đăng nhập Google", "Sign in with Google")}</Button>
                             </div>
                         ) : (
                             <>
@@ -255,7 +246,7 @@ export function AIChatWidget() {
                                     ))}
                                     {isSending && (
                                         <p className="w-fit rounded-2xl rounded-bl-sm border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800">
-                                            {language === "vi" ? "AI đang trả lời..." : "AI is thinking..."}
+                                            {translateUI(language, "AI đang trả lời...", "AI is thinking...")}
                                         </p>
                                     )}
                                     <div ref={messagesEndRef} />
@@ -268,12 +259,12 @@ export function AIChatWidget() {
                                         value={message}
                                         onChange={(event) => setMessage(event.target.value)}
                                         maxLength={2500}
-                                        placeholder={language === "vi" ? "Nhập câu hỏi của bạn..." : "Ask your question..."}
-                                        aria-label={language === "vi" ? "Câu hỏi cho AI" : "Question for AI"}
+                                        placeholder={translateUI(language, "Nhập câu hỏi của bạn...", "Ask your question...")}
+                                        aria-label={translateUI(language, "Câu hỏi cho AI", "Question for AI")}
                                         className="min-w-0 rounded-full bg-zinc-100 dark:bg-zinc-800"
                                         disabled={isSending}
                                     />
-                                    <Button type="submit" size="icon" aria-label={language === "vi" ? "Gửi câu hỏi" : "Send question"} disabled={!message.trim() || isSending} className="h-11 w-11 shrink-0 rounded-full bg-violet-600 text-white hover:bg-violet-700">
+                                    <Button type="submit" size="icon" aria-label={translateUI(language, "Gửi câu hỏi", "Send question")} disabled={!message.trim() || isSending} className="h-11 w-11 shrink-0 rounded-full bg-violet-600 text-white hover:bg-violet-700">
                                         <Send className="h-4 w-4" />
                                     </Button>
                                 </form>
@@ -288,7 +279,9 @@ export function AIChatWidget() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setIsOpen((open) => !open)}
-                aria-label={language === "vi" ? (isOpen ? "Đóng chat AI" : "Mở chat AI") : (isOpen ? "Close AI chat" : "Open AI chat")}
+                aria-label={isOpen
+                    ? translateUI(language, "Đóng chat AI", "Close AI chat")
+                    : translateUI(language, "Mở chat AI", "Open AI chat")}
                 aria-expanded={isOpen}
                 className="flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-xl hover:bg-indigo-700"
             >

@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState, Suspense } from "react";
 import { getUserSubjectWrongQuestions, clearSubjectWrongQuestions } from "@/services/quizService";
@@ -77,9 +78,7 @@ function ReviewContent() {
             setResetTarget(null);
         } catch (error) {
             console.error("Error resetting wrong questions:", error);
-            setResetError(language === "vi"
-                ? "Không thể xóa danh sách câu sai. Vui lòng thử lại."
-                : "Could not clear the incorrect questions. Please try again.");
+            setResetError(translateUI(language, "Không thể xóa danh sách câu sai. Vui lòng thử lại.", "Could not clear the incorrect questions. Please try again."));
         } finally {
             setIsResetting(false);
         }
@@ -92,15 +91,13 @@ function ReviewContent() {
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
                     <div className="space-y-2">
                         <div className="flex items-center gap-2 text-red-500 font-bold text-sm uppercase tracking-widest">
-                            <XCircle className="h-4 w-4" /> {language === 'vi' ? 'Ôn tập câu sai' : 'Review Errors'}
+                            <XCircle className="h-4 w-4" /> {translateUI(language, 'Ôn tập câu sai', 'Review Errors')}
                         </div>
                         <h1 className="text-4xl md:text-5xl font-black text-zinc-900 dark:text-zinc-50 tracking-tight">
-                            {language === 'vi' ? 'Luyện tập mục tiêu' : 'Targeted Practice'}
+                            {translateUI(language, 'Luyện tập mục tiêu', 'Targeted Practice')}
                         </h1>
                         <p className="text-zinc-500 max-w-xl">
-                            {language === 'vi' 
-                                ? 'Danh sách các câu hỏi bạn đã làm sai được phân loại theo môn học. Hãy chinh phục lại chúng!' 
-                                : 'List of questions you answered incorrectly, categorized by subject. Conquer them again!'}
+                            {translateUI(language, 'Danh sách các câu hỏi bạn đã làm sai được phân loại theo môn học. Hãy chinh phục lại chúng!', 'List of questions you answered incorrectly, categorized by subject. Conquer them again!')}
                         </p>
                     </div>
 
@@ -111,18 +108,18 @@ function ReviewContent() {
                                 disabled={isResetting}
                                 onClick={() => setResetTarget({
                                     subject: null,
-                                    label: language === "vi" ? "tất cả môn học" : "all subjects"
+                                    label: translateUI(language, "tất cả môn học", "all subjects")
                                 })}
                                 className="h-12 gap-2 rounded-2xl border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950/30"
                             >
                                 <Trash2 className="h-4 w-4" />
-                                {language === "vi" ? "Xóa tất cả câu sai" : "Clear all mistakes"}
+                                {translateUI(language, "Xóa tất cả câu sai", "Clear all mistakes")}
                             </Button>
                         )}
                         <div className="relative group w-full md:w-80">
                             <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-zinc-400 group-focus-within:text-sky-500 transition-colors" />
                             <input
-                                placeholder={language === 'vi' ? "Tìm môn học..." : "Search subjects..."}
+                                placeholder={translateUI(language, "Tìm môn học...", "Search subjects...")}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                                 className="w-full h-12 pl-12 pr-4 bg-white dark:bg-zinc-900 border-2 border-zinc-100 dark:border-zinc-800 focus:border-sky-500 rounded-2xl text-sm outline-none transition-all shadow-sm"
@@ -153,14 +150,14 @@ function ReviewContent() {
                             <CheckCircle className="h-10 w-10" />
                         </div>
                         <h3 className="text-xl font-bold mb-2 text-zinc-900 dark:text-zinc-50">
-                            {language === 'vi' ? 'Tuyệt vời! Bạn không có câu sai nào' : 'Great! No errors found'}
+                            {translateUI(language, 'Tuyệt vời! Bạn không có câu sai nào', 'Great! No errors found')}
                         </h3>
                         <p className="text-zinc-500 max-w-xs mx-auto">
-                            {language === 'vi' ? 'Bạn đã hoàn thành rất tốt các bài tập. Hãy tiếp tục duy trì phong độ này nhé!' : 'You have done a great job on your quizzes. Keep up the good work!'}
+                            {translateUI(language, 'Bạn đã hoàn thành rất tốt các bài tập. Hãy tiếp tục duy trì phong độ này nhé!', 'You have done a great job on your quizzes. Keep up the good work!')}
                         </p>
                         <Link href="/courses">
                             <Button className="mt-8 rounded-2xl bg-sky-600 px-8">
-                                {language === 'vi' ? 'Khám phá thêm' : 'Explore More'}
+                                {translateUI(language, 'Khám phá thêm', 'Explore More')}
                             </Button>
                         </Link>
                     </motion.div>
@@ -180,7 +177,7 @@ function ReviewContent() {
                                                 <BookOpen className="h-7 w-7 text-red-500" />
                                             </div>
                                             <div className="px-3 py-1 bg-red-50 dark:bg-red-950 text-red-600 dark:text-red-400 rounded-full text-xs font-black uppercase tracking-wider">
-                                                {group.questions.length} {language === 'vi' ? 'CÂU HỎI SAI' : 'WRONG QUESTIONS'}
+                                                {group.questions.length} {translateUI(language, 'CÂU HỎI SAI', 'WRONG QUESTIONS')}
                                             </div>
                                         </div>
                                         <CardTitle className="text-2xl font-black truncate text-zinc-900 dark:text-zinc-50 leading-tight">
@@ -191,7 +188,7 @@ function ReviewContent() {
                                     <CardContent className="px-8 pt-2 flex-1 flex flex-col justify-between gap-6">
                                         <div className="space-y-3">
                                             <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider">
-                                                {language === 'vi' ? 'Xem trước câu hỏi' : 'Question Preview'}
+                                                {translateUI(language, 'Xem trước câu hỏi', 'Question Preview')}
                                             </p>
                                             <div className="space-y-2">
                                                 {group.questions.slice(0, 3).map((q, qidx) => (
@@ -202,7 +199,7 @@ function ReviewContent() {
                                                 ))}
                                                 {group.questions.length > 3 && (
                                                     <p className="text-xs text-zinc-400 italic pl-3">
-                                                        {language === 'vi' ? `và ${group.questions.length - 3} câu hỏi khác...` : `and ${group.questions.length - 3} more questions...`}
+                                                        {translateUI(language, "và {__AI_UI_0__} câu hỏi khác...", "and {__AI_UI_0__} more questions...", [(group.questions.length - 3)], [(group.questions.length - 3)])}
                                                     </p>
                                                 )}
                                             </div>
@@ -213,7 +210,7 @@ function ReviewContent() {
                                         <Link href={`/practice/${encodeURIComponent(group.subject)}?mode=wrong`} className="w-full">
                                             <Button className="w-full h-14 gap-2 rounded-2xl bg-red-600 hover:bg-red-700 font-bold shadow-lg shadow-red-500/20 text-base">
                                                 <RotateCcw className="h-5 w-5" />
-                                                {language === 'vi' ? 'Luyện tập câu sai' : 'Practice Wrong Questions'}
+                                                {translateUI(language, 'Luyện tập câu sai', 'Practice Wrong Questions')}
                                             </Button>
                                         </Link>
                                         <Button
@@ -223,7 +220,7 @@ function ReviewContent() {
                                             className="w-full gap-2 rounded-xl border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950/30"
                                         >
                                             <Trash2 className="h-4 w-4" />
-                                            {language === "vi" ? "Xóa câu sai môn này" : "Clear this subject"}
+                                            {translateUI(language, "Xóa câu sai môn này", "Clear this subject")}
                                         </Button>
                                     </CardFooter>
                                 </Card>
@@ -234,12 +231,10 @@ function ReviewContent() {
             </main>
             <ConfirmDialog
                 isOpen={resetTarget !== null}
-                title={language === "vi" ? "Xóa câu sai?" : "Clear incorrect questions?"}
-                description={language === "vi"
-                    ? `Bạn có chắc muốn xóa danh sách câu sai của ${resetTarget?.label ?? ""}? Thao tác này không thể hoàn tác.`
-                    : `Are you sure you want to clear the incorrect-question list for ${resetTarget?.label ?? ""}? This cannot be undone.`}
-                confirmText={language === "vi" ? "Xóa danh sách" : "Clear list"}
-                cancelText={language === "vi" ? "Hủy" : "Cancel"}
+                title={translateUI(language, "Xóa câu sai?", "Clear incorrect questions?")}
+                description={translateUI(language, "Bạn có chắc muốn xóa danh sách câu sai của {__AI_UI_0__}? Thao tác này không thể hoàn tác.", "Are you sure you want to clear the incorrect-question list for {__AI_UI_0__}? This cannot be undone.", [(resetTarget?.label ?? "")], [(resetTarget?.label ?? "")])}
+                confirmText={translateUI(language, "Xóa danh sách", "Clear list")}
+                cancelText={translateUI(language, "Hủy", "Cancel")}
                 variant="danger"
                 onConfirm={() => void handleResetWrongQuestions()}
                 onCancel={() => setResetTarget(null)}

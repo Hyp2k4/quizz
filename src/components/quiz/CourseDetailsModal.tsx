@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -158,7 +159,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
     const handleResolveReport = async (reportId: string) => {
         try {
             await updateReportStatus(reportId, 'resolved', user ? { uid: user.uid, name: user.displayName || "Owner" } : undefined);
-            toast.success(language === 'vi' ? "Đã đánh dấu là đã xử lý" : "Marked as resolved");
+            toast.success(translateUI(language, "Đã đánh dấu là đã xử lý", "Marked as resolved"));
             loadReports();
         } catch (error) {
             toast.error(t.common.error);
@@ -170,7 +171,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
         setIsReportsLoading(true);
         try {
             await resolveReportWithAnswer(report, resolvingAnswer, { uid: user.uid, name: user.displayName || "Owner" });
-            toast.success(language === 'vi' ? "Đã cập nhật đáp án và xử lý báo cáo" : "Answer updated and report resolved");
+            toast.success(translateUI(language, "Đã cập nhật đáp án và xử lý báo cáo", "Answer updated and report resolved"));
             setEditingReportId(null);
             loadReports();
             refreshQuiz();
@@ -183,7 +184,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
 
     const handleAddComment = async () => {
         if (!user) {
-            toast.error(language === 'vi' ? "Vui lòng đăng nhập để bình luận" : "Please login to comment");
+            toast.error(translateUI(language, "Vui lòng đăng nhập để bình luận", "Please login to comment"));
             login();
             return;
         }
@@ -197,8 +198,8 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                 await createNotification({
                     userId: currentQuiz.userId,
                     type: 'comment',
-                    title: language === 'vi' ? 'Bình luận mới!' : 'New comment!',
-                    message: `${user.displayName || (language === 'vi' ? "Ai đó" : "Someone")} ${language === 'vi' ? 'vừa bình luận trong' : 'just commented in'} "${currentQuiz.title}": "${newComment.substring(0, 30)}..."`,
+                    title: translateUI(language, 'Bình luận mới!', 'New comment!'),
+                    message: `${user.displayName || (translateUI(language, "Ai đó", "Someone"))} ${translateUI(language, 'vừa bình luận trong', 'just commented in')} "${currentQuiz.title}": "${newComment.substring(0, 30)}..."`,
                     link: `#`
                 });
 
@@ -232,7 +233,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
 
     const handleAddReply = async (commentId: string) => {
         if (!user) {
-            toast.error(language === 'vi' ? "Vui lòng đăng nhập để phản hồi" : "Please login to reply");
+            toast.error(translateUI(language, "Vui lòng đăng nhập để phản hồi", "Please login to reply"));
             login();
             return;
         }
@@ -273,7 +274,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
     const handleInviteCollab = async () => {
         if (!currentQuiz?.id || !collabEmail.trim() || !user) return;
         if (!collabEmail.includes("@")) {
-            toast.error(language === 'vi' ? "Email không hợp lệ" : "Invalid email");
+            toast.error(translateUI(language, "Email không hợp lệ", "Invalid email"));
             return;
         }
 
@@ -296,24 +297,24 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     inviteeEmail: collabEmail.trim().toLowerCase(),
-                    inviterName: user.displayName || user.email || (language === 'vi' ? "Một người dùng" : "A user"),
+                    inviterName: user.displayName || user.email || (translateUI(language, "Một người dùng", "A user")),
                     quizTitle: currentQuiz.title,
                     inviteLink: fullLink,
                     language: language
                 })
             }).then(res => res.json()).then(data => {
                 if (data.success) {
-                    toast.success(`${language === 'vi' ? 'Đã gửi mail mời tới' : 'Invitation email sent to'} ${collabEmail}`);
+                    toast.success(`${translateUI(language, 'Đã gửi mail mời tới', 'Invitation email sent to')} ${collabEmail}`);
                 } else {
                     console.warn("Email alert:", data.error);
                     // Thông báo cho người dùng cấu hình Env nếu lỗi
                     if (data.error?.includes("RESEND_API_KEY")) {
-                        toast.error(language === 'vi' ? "Vui lòng cấu hình RESEND_API_KEY trong .env để thực hiện gửi mail." : "Please configure RESEND_API_KEY in .env to send emails.");
+                        toast.error(translateUI(language, "Vui lòng cấu hình RESEND_API_KEY trong .env để thực hiện gửi mail.", "Please configure RESEND_API_KEY in .env to send emails."));
                     }
                 }
             }).catch(e => console.error("Email error:", e));
 
-            toast.success(`${language === 'vi' ? 'Đã tạo lời mời cho' : 'Invitation created for'} ${collabEmail}`);
+            toast.success(`${translateUI(language, 'Đã tạo lời mời cho', 'Invitation created for')} ${collabEmail}`);
             setCollabEmail("");
         } catch (error) {
             toast.error(t.common.error);
@@ -360,7 +361,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
     const formatDate = (date: any) => {
         if (!date) return "";
         const d = date.toDate ? date.toDate() : new Date(date);
-        return d.toLocaleDateString(language === 'vi' ? "vi-VN" : "en-US", { hour: '2-digit', minute: '2-digit' });
+        return d.toLocaleDateString(language === "vi" ? "vi-VN" : "en-US", { hour: '2-digit', minute: '2-digit' });
     };
 
     const uniqueResults = getUniquePeople(results);
@@ -399,24 +400,24 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                         <p className="text-zinc-500 dark:text-zinc-400 mt-1">{currentQuiz.description}</p>
                         <div className="flex flex-wrap items-center gap-2 mt-3 text-sm font-medium">
                             <span className="px-3 py-1 bg-sky-100 dark:bg-sky-900/30 text-sky-600 dark:text-sky-400 rounded-full">
-                                {currentQuiz.subject || (language === 'vi' ? "Chưa phân loại" : "Uncategorized")}
+                                {currentQuiz.subject || (translateUI(language, "Chưa phân loại", "Uncategorized"))}
                             </span>
                             {currentQuiz.chapter !== undefined && currentQuiz.chapter !== null && (currentQuiz.chapter as any) !== "" && (
                                 <span className="px-3 py-1 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-full font-bold border border-indigo-100/50 dark:border-indigo-900/30">
-                                    {language === 'vi' ? `Chương ${currentQuiz.chapter}` : `Chapter ${currentQuiz.chapter}`}
+                                    {translateUI(language, "Chương {__AI_UI_0__}", "Chapter {__AI_UI_0__}", [(currentQuiz.chapter)], [(currentQuiz.chapter)])}
                                     {currentQuiz.chapterName && `: ${currentQuiz.chapterName}`}
                                 </span>
                             )}
                             <span className="px-3 py-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400 rounded-full">
-                                {currentQuiz.questions.length} {language === 'vi' ? 'câu hỏi' : 'questions'}
+                                {currentQuiz.questions.length} {translateUI(language, 'câu hỏi', 'questions')}
                             </span>
                             {currentQuiz.questions.filter(q => q.type !== 'open' && q.correctAnswer.length === 0).length > 0 && (
                                 <span className="px-3 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-full flex items-center gap-1.5 border border-amber-200 dark:border-amber-800 animate-pulse">
                                     <AlertCircle className="h-3.5 w-3.5" />
-                                    {currentQuiz.questions.filter(q => q.type !== 'open' && q.correctAnswer.length === 0).length} {language === 'vi' ? 'câu thiếu đáp án' : 'questions missing answers'}
+                                    {currentQuiz.questions.filter(q => q.type !== 'open' && q.correctAnswer.length === 0).length} {translateUI(language, 'câu thiếu đáp án', 'questions missing answers')}
                                 </span>
                             )}
-                            <span className="text-zinc-400">{language === 'vi' ? 'Tác giả' : 'Author'}: {currentQuiz.authorName || (language === 'vi' ? "Ẩn danh" : "Anonymous")}</span>
+                            <span className="text-zinc-400">{translateUI(language, 'Tác giả', 'Author')}: {currentQuiz.authorName || (translateUI(language, "Ẩn danh", "Anonymous"))}</span>
                         </div>
                     </div>
                 </div>
@@ -476,7 +477,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                 }`}
                         >
                             <span className="flex items-center gap-2">
-                                <Flag className="h-4 w-4" /> {language === 'vi' ? 'Báo cáo lỗi' : 'Reports'}
+                                <Flag className="h-4 w-4" /> {translateUI(language, 'Báo cáo lỗi', 'Reports')}
                                 {reports.length > 0 && <span className="h-2 w-2 rounded-full bg-red-500 animate-pulse" />}
                             </span>
                         </button>
@@ -495,7 +496,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                             >
                                 <h3 className="text-lg font-bold flex items-center gap-2">
                                     <MessageCircle className="h-5 w-5 text-sky-500" />
-                                    {language === 'vi' ? 'Nhận xét từ cộng đồng' : 'Community Comments'} ({comments.length})
+                                    {translateUI(language, 'Nhận xét từ cộng đồng', 'Community Comments')} ({comments.length})
                                 </h3>
 
                                 {/* Comment Input */}
@@ -524,7 +525,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                         <div className="text-center py-10 text-zinc-400">{t.common.loading}</div>
                                     ) : comments.length === 0 ? (
                                         <div className="text-center py-10 border-2 border-dashed border-zinc-100 dark:border-zinc-800 rounded-3xl text-zinc-400">
-                                            {language === 'vi' ? 'Chưa có nhận xét nào. Hãy là người đầu tiên!' : 'No comments yet. Be the first!'}
+                                            {translateUI(language, 'Chưa có nhận xét nào. Hãy là người đầu tiên!', 'No comments yet. Be the first!')}
                                         </div>
                                     ) : (
                                         comments.map(comment => (
@@ -585,7 +586,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                                 >
                                                                     <div className="flex items-center gap-2 text-xs font-bold text-zinc-400 mb-1">
                                                                         <CornerDownRight className="h-3 w-3" />
-                                                                        {language === 'vi' ? 'Phản hồi cho' : 'Reply to'} {comment.userName}
+                                                                        {translateUI(language, 'Phản hồi cho', 'Reply to')} {comment.userName}
                                                                     </div>
                                                                     <Textarea
                                                                         placeholder={t.comments.writeComment}
@@ -670,14 +671,12 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                         size="sm"
                                                         className="flex-1 gap-2 rounded-xl text-xs h-9 border-sky-200"
                                                         onClick={() => {
-                                                            const subject = encodeURIComponent(language === 'vi' ? `[Lustio] Mời cộng tác khóa học: ${currentQuiz.title}` : `[Lustio] Course Collaboration Invite: ${currentQuiz.title}`);
-                                                            const body = encodeURIComponent(language === 'vi'
-                                                                ? `Chào bạn,\n\n${user?.displayName || 'Tôi'} đã mời bạn cộng tác trong khóa học "${currentQuiz.title}" trên Lustio Quizz.\n\nNhấn vào link này để chấp nhận: ${inviteLink}\n\nTrân trọng!`
-                                                                : `Hello,\n\n${user?.displayName || 'I'} have invited you to collaborate on the course "${currentQuiz.title}" on Lustio Quizz.\n\nClick here to accept: ${inviteLink}\n\nBest regards!`);
+                                                            const subject = encodeURIComponent(translateUI(language, "[Lustio] Mời cộng tác khóa học: {__AI_UI_0__}", "[Lustio] Course Collaboration Invite: {__AI_UI_0__}", [(currentQuiz.title)], [(currentQuiz.title)]));
+                                                            const body = encodeURIComponent(translateUI(language, "Chào bạn,\n\n{__AI_UI_0__} đã mời bạn cộng tác trong khóa học \"{__AI_UI_1__}\" trên Lustio Quizz.\n\nNhấn vào link này để chấp nhận: {__AI_UI_2__}\n\nTrân trọng!", "Hello,\n\n{__AI_UI_0__} have invited you to collaborate on the course \"{__AI_UI_1__}\" on Lustio Quizz.\n\nClick here to accept: {__AI_UI_2__}\n\nBest regards!", [(user?.displayName || 'Tôi'), (currentQuiz.title), (inviteLink)], [(user?.displayName || 'I'), (currentQuiz.title), (inviteLink)]));
                                                             window.location.href = `mailto:${collabEmail}?subject=${subject}&body=${body}`;
                                                         }}
                                                     >
-                                                        <Mail className="h-3.5 w-3.5" /> {language === 'vi' ? 'Gửi qua Email cá nhân' : 'Send via Personal Email'}
+                                                        <Mail className="h-3.5 w-3.5" /> {translateUI(language, 'Gửi qua Email cá nhân', 'Send via Personal Email')}
                                                     </Button>
 
                                                     {typeof navigator.share !== 'undefined' && (
@@ -688,12 +687,12 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                             onClick={() => {
                                                                 navigator.share({
                                                                     title: currentQuiz.title,
-                                                                    text: language === 'vi' ? `Cộng tác với tôi trong khóa học ${currentQuiz.title}` : `Collaborate with me on ${currentQuiz.title}`,
+                                                                    text: translateUI(language, "Cộng tác với tôi trong khóa học {__AI_UI_0__}", "Collaborate with me on {__AI_UI_0__}", [(currentQuiz.title)], [(currentQuiz.title)]),
                                                                     url: inviteLink
                                                                 }).catch(() => { });
                                                             }}
                                                         >
-                                                            <Share2 className="h-3.5 w-3.5" /> {language === 'vi' ? 'Chia sẻ khác' : 'Other Share'}
+                                                            <Share2 className="h-3.5 w-3.5" /> {translateUI(language, 'Chia sẻ khác', 'Other Share')}
                                                         </Button>
                                                     )}
                                                 </div>
@@ -795,7 +794,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                         <div className="flex gap-2">
                                             <input
                                                 readOnly
-                                                value={currentQuiz.accessCode || (language === 'vi' ? "Chưa có mã" : "No code")}
+                                                value={currentQuiz.accessCode || (translateUI(language, "Chưa có mã", "No code"))}
                                                 className="flex-1 bg-white dark:bg-zinc-900 border border-amber-200 dark:border-amber-800 rounded-xl px-4 py-3 text-lg font-mono tracking-widest text-center"
                                             />
                                             <Button
@@ -812,7 +811,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                             </Button>
                                         </div>
                                         <p className="text-xs text-amber-600/70 dark:text-amber-400/70 text-center italic">
-                                            {language === 'vi' ? 'Gửi mã này hoặc đường dẫn riêng tư dưới đây cho người học:' : 'Send this code or the private link below to learners:'}
+                                            {translateUI(language, 'Gửi mã này hoặc đường dẫn riêng tư dưới đây cho người học:', 'Send this code or the private link below to learners:')}
                                         </p>
                                         <div className="flex gap-2">
                                             <input
@@ -826,7 +825,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                 onClick={() => {
                                                     const link = `${window.location.origin}/courses/${currentQuiz.id}?code=${currentQuiz.accessCode || ''}`;
                                                     navigator.clipboard.writeText(link);
-                                                    toast.success(language === 'vi' ? "Đã sao chép link riêng tư!" : "Private link copied!");
+                                                    toast.success(translateUI(language, "Đã sao chép link riêng tư!", "Private link copied!"));
                                                 }}
                                                 className="rounded-lg h-9 w-9 p-0"
                                             >
@@ -853,7 +852,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                             <div className="p-4 bg-sky-50 dark:bg-sky-950/20 rounded-2xl border border-sky-100 dark:border-sky-900/30">
                                                 <div className="flex items-center gap-2 text-sky-600 dark:text-sky-400 mb-2">
                                                     <Users2 className="h-4 w-4" />
-                                                    <span className="text-xs font-bold uppercase">{language === 'vi' ? 'Người làm bài' : 'Participants'}</span>
+                                                    <span className="text-xs font-bold uppercase">{translateUI(language, 'Người làm bài', 'Participants')}</span>
                                                 </div>
                                                 <div className="text-2xl font-black">{uniqueResults.length}</div>
                                             </div>
@@ -866,7 +865,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                 <div className="flex items-center justify-between mb-2">
                                                     <div className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
                                                         <Eye className="h-4 w-4" />
-                                                        <span className="text-xs font-bold uppercase">{language === 'vi' ? 'Người xem' : 'Views'}</span>
+                                                        <span className="text-xs font-bold uppercase">{translateUI(language, 'Người xem', 'Views')}</span>
                                                     </div>
                                                     <ExternalLink className="h-3 w-3 text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity" />
                                                 </div>
@@ -901,20 +900,20 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                             >
                                                 <div className="flex items-center justify-between px-2">
                                                     <h3 className="text-sm font-bold text-blue-500 uppercase tracking-wider">
-                                                        {language === 'vi' ? 'Danh sách người xem' : 'Viewer List'}
+                                                        {translateUI(language, 'Danh sách người xem', 'Viewer List')}
                                                     </h3>
                                                     <Button size="sm" variant="ghost" className="h-6 text-[10px]" onClick={() => setShowViewersList(false)}>
-                                                        {language === 'vi' ? 'Đóng' : 'Close'}
+                                                        {translateUI(language, 'Đóng', 'Close')}
                                                     </Button>
                                                 </div>
                                                 <div className="bg-blue-50/50 dark:bg-blue-900/10 rounded-2xl border border-blue-100 dark:border-blue-900/30 overflow-hidden">
                                                     {isViewersLoading ? (
                                                         <div className="p-10 text-center text-zinc-400 text-xs italic">
-                                                            {language === 'vi' ? 'Đang tải...' : 'Loading...'}
+                                                            {translateUI(language, 'Đang tải...', 'Loading...')}
                                                         </div>
                                                     ) : uniqueViewers.length === 0 ? (
                                                         <div className="p-10 text-center text-zinc-400 text-xs italic">
-                                                            {language === 'vi' ? 'Chưa có ai xem bài này' : 'No one has viewed this quiz yet'}
+                                                            {translateUI(language, 'Chưa có ai xem bài này', 'No one has viewed this quiz yet')}
                                                         </div>
                                                     ) : (
                                                         <table className="w-full text-sm text-left">
@@ -922,7 +921,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                                 <tr>
                                                                     <th className="px-4 py-3">#</th>
                                                                     <th className="px-4 py-3">{t.analytics.user}</th>
-                                                                    <th className="px-4 py-3 text-right">{language === 'vi' ? 'Thời gian' : 'Time'}</th>
+                                                                    <th className="px-4 py-3 text-right">{translateUI(language, 'Thời gian', 'Time')}</th>
                                                                 </tr>
                                                             </thead>
                                                             <tbody className="divide-y divide-blue-100 dark:divide-blue-900/30">
@@ -1011,7 +1010,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                             >
                                 <h3 className="text-lg font-bold flex items-center gap-2">
                                     <Flag className="h-5 w-5 text-red-500" />
-                                    {language === 'vi' ? 'Báo cáo lỗi từ người dùng' : 'User Reports'} ({reports.length})
+                                    {translateUI(language, 'Báo cáo lỗi từ người dùng', 'User Reports')} ({reports.length})
                                 </h3>
 
                                 {isReportsLoading ? (
@@ -1019,7 +1018,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                 ) : reports.length === 0 ? (
                                     <div className="text-center py-20 border-2 border-dashed border-zinc-100 dark:border-zinc-800 rounded-3xl text-zinc-400">
                                         <Check className="h-12 w-12 mx-auto mb-4 opacity-20 text-green-500" />
-                                        <p>{language === 'vi' ? 'Tuyệt vời! Không có báo cáo lỗi nào.' : 'Great! No reports found.'}</p>
+                                        <p>{translateUI(language, 'Tuyệt vời! Không có báo cáo lỗi nào.', 'Great! No reports found.')}</p>
                                     </div>
                                 ) : (
                                     <div className="space-y-4">
@@ -1049,11 +1048,11 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                                     setEditingReportId(report.id || null);
                                                                     setResolvingAnswer(q.correctAnswer || []);
                                                                 } else {
-                                                                    toast.error(language === 'vi' ? "Không tìm thấy câu hỏi này trong bài tập" : "Could not find this question in the quiz");
+                                                                    toast.error(translateUI(language, "Không tìm thấy câu hỏi này trong bài tập", "Could not find this question in the quiz"));
                                                                 }
                                                             }}
                                                         >
-                                                            <Check className="h-3 w-3" /> {language === 'vi' ? 'Sửa đáp án nhanh' : 'Quick fix answer'}
+                                                            <Check className="h-3 w-3" /> {translateUI(language, 'Sửa đáp án nhanh', 'Quick fix answer')}
                                                         </Button>
                                                         <Button
                                                             size="sm"
@@ -1066,7 +1065,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                                 }
                                                             }}
                                                         >
-                                                            <Edit className="h-3 w-3" /> {language === 'vi' ? 'Sửa toàn bộ' : 'Full Edit'}
+                                                            <Edit className="h-3 w-3" /> {translateUI(language, 'Sửa toàn bộ', 'Full Edit')}
                                                         </Button>
                                                         {report.status === 'pending' && (
                                                             <Button 
@@ -1075,7 +1074,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                                 className="h-7 text-[10px] font-bold rounded-lg border-green-200 text-green-600 hover:bg-green-50"
                                                                 onClick={() => report.id && handleResolveReport(report.id)}
                                                             >
-                                                                {language === 'vi' ? 'Đã xử lý' : 'Resolve'}
+                                                                {translateUI(language, 'Đã xử lý', 'Resolve')}
                                                             </Button>
                                                         )}
                                                         <div className={`px-2 py-1 text-[10px] font-bold rounded uppercase tracking-wider ${report.status === 'resolved' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>
@@ -1086,23 +1085,23 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                 
                                                 <div className="space-y-3">
                                                     <div className="p-3 bg-white dark:bg-zinc-800 rounded-xl border border-red-50 dark:border-zinc-700">
-                                                        <p className="text-[10px] font-bold text-zinc-400 uppercase mb-1">{language === 'vi' ? 'Câu hỏi' : 'Question'} #{report.questionIndex + 1}</p>
+                                                        <p className="text-[10px] font-bold text-zinc-400 uppercase mb-1">{translateUI(language, 'Câu hỏi', 'Question')} #{report.questionIndex + 1}</p>
                                                         <p className="text-sm italic text-zinc-600 dark:text-zinc-400">"{report.questionText}"</p>
                                                     </div>
                                                     
                                                     <div>
-                                                        <p className="text-[10px] font-bold text-red-400 uppercase mb-1">{language === 'vi' ? 'Nội dung báo cáo' : 'Report content'}</p>
+                                                        <p className="text-[10px] font-bold text-red-400 uppercase mb-1">{translateUI(language, 'Nội dung báo cáo', 'Report content')}</p>
                                                         <p className="text-sm font-medium">{report.reason}</p>
                                                     </div>
 
                                                     {editingReportId === report.id && (
                                                         <div className="mt-4 p-4 bg-sky-50 dark:bg-sky-900/20 rounded-xl border border-sky-100 dark:border-sky-800 animate-in fade-in slide-in-from-top-2">
                                                             <div className="flex justify-between items-center mb-3">
-                                                                <p className="text-[10px] font-bold text-sky-600 uppercase">{language === 'vi' ? 'Sửa đáp án nhanh' : 'Quick fix answer'}</p>
+                                                                <p className="text-[10px] font-bold text-sky-600 uppercase">{translateUI(language, 'Sửa đáp án nhanh', 'Quick fix answer')}</p>
                                                                 <div className="text-[10px] bg-white dark:bg-zinc-800 px-2 py-0.5 rounded border border-sky-100 dark:border-zinc-700">
-                                                                    <span className="text-zinc-400">{language === 'vi' ? 'Hiện tại' : 'Current'}: </span>
+                                                                    <span className="text-zinc-400">{translateUI(language, 'Hiện tại', 'Current')}: </span>
                                                                     <span className="font-bold text-sky-500">
-                                                                        {(currentQuiz?.questions.find(q => q.id === report.questionId) || currentQuiz?.questions[report.questionIndex])?.correctAnswer?.join(", ") || (language === 'vi' ? 'Chưa có' : 'None')}
+                                                                        {(currentQuiz?.questions.find(q => q.id === report.questionId) || currentQuiz?.questions[report.questionIndex])?.correctAnswer?.join(", ") || (translateUI(language, 'Chưa có', 'None'))}
                                                                     </span>
                                                                 </div>
                                                             </div>
@@ -1118,7 +1117,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                                     if (isOpen) {
                                                                         return (
                                                                             <Textarea 
-                                                                                placeholder={language === 'vi' ? "Nhập đáp án đúng mới..." : "Enter new correct answer..."}
+                                                                                placeholder={translateUI(language, "Nhập đáp án đúng mới...", "Enter new correct answer...")}
                                                                                 value={resolvingAnswer[0] || ""}
                                                                                 onChange={(e) => setResolvingAnswer([e.target.value])}
                                                                                 className="bg-white dark:bg-zinc-800 border-sky-100"
@@ -1157,7 +1156,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                                     onClick={() => handleQuickResolve(report)}
                                                                     disabled={isReportsLoading}
                                                                 >
-                                                                    {isReportsLoading ? t.common.loading : (language === 'vi' ? 'Cập nhật & Xử lý' : 'Update & Resolve')}
+                                                                    {isReportsLoading ? t.common.loading : (translateUI(language, 'Cập nhật & Xử lý', 'Update & Resolve'))}
                                                                 </Button>
                                                                 <Button size="sm" variant="ghost" className="h-9 rounded-xl text-[11px] font-bold" onClick={() => setEditingReportId(null)}>
                                                                     {t.common.cancel}
@@ -1169,7 +1168,7 @@ export function CourseDetailsModal({ isOpen, onClose, quiz, initialTab }: Course
                                                     {report.status === 'resolved' && report.resolvedByName && (
                                                         <div className="mt-2 flex items-center gap-2 text-[10px] text-green-600 font-bold">
                                                             <CheckCircle className="h-3 w-3" />
-                                                            {language === 'vi' ? 'Đã sửa bởi' : 'Resolved by'}: {report.resolvedByName}
+                                                            {translateUI(language, 'Đã sửa bởi', 'Resolved by')}: {report.resolvedByName}
                                                             {report.resolvedAt && (
                                                                 <span className="text-zinc-400 font-medium"> • {formatDate(report.resolvedAt)}</span>
                                                             )}

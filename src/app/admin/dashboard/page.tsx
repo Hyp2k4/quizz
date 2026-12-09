@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -149,7 +150,7 @@ export default function AdminDashboardPage() {
                             <h1 className="text-4xl font-black tracking-tight">{t.admin.title}</h1>
                         </div>
                         <p className="text-[rgb(var(--muted-foreground))]">
-                            {language === 'vi' ? 'Quản lý toàn bộ hệ thống và người dùng' : 'Manage the entire system and users'}
+                            {translateUI(language, 'Quản lý toàn bộ hệ thống và người dùng', 'Manage the entire system and users')}
                         </p>
                     </div>
 
@@ -176,13 +177,13 @@ export default function AdminDashboardPage() {
                             onClick={() => setActiveTab('grading')}
                             className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'grading' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
                         >
-                            {language === 'vi' ? 'Chấm tự luận' : 'Open grading'}
+                            {translateUI(language, 'Chấm tự luận', 'Open grading')}
                         </button>
                         <button
                             onClick={() => router.push('/admin/chat')}
                             className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800`}
                         >
-                            {language === 'vi' ? 'Quản lý Chat' : 'Chat Management'}
+                            {translateUI(language, 'Quản lý Chat', 'Chat Management')}
                         </button>
                     </div>
                 </div>
@@ -242,12 +243,10 @@ export default function AdminDashboardPage() {
                             <CardContent className="p-8 space-y-8">
                                 <div className="space-y-2">
                                     <h2 className="text-2xl font-black">
-                                        {language === 'vi' ? 'Cấu hình chấm câu tự luận' : 'Open-ended grading settings'}
+                                        {translateUI(language, 'Cấu hình chấm câu tự luận', 'Open-ended grading settings')}
                                     </h2>
                                     <p className="text-sm text-[rgb(var(--muted-foreground))]">
-                                        {language === 'vi'
-                                            ? 'Thiết lập mức độ “gần đúng” cho câu tự luận (áp dụng toàn hệ thống).'
-                                            : 'Tune how “close enough” open answers are (system-wide).'}
+                                        {translateUI(language, 'Thiết lập mức độ “gần đúng” cho câu tự luận (áp dụng toàn hệ thống).', 'Tune how “close enough” open answers are (system-wide).')}
                                     </p>
                                 </div>
 
@@ -258,22 +257,22 @@ export default function AdminDashboardPage() {
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                             <div className="space-y-2">
                                                 <label className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                                    {language === 'vi' ? 'Chế độ' : 'Mode'}
+                                                    {translateUI(language, 'Chế độ', 'Mode')}
                                                 </label>
                                                 <select
                                                     value={openCfg.mode}
                                                     onChange={(e) => setOpenCfg(prev => prev ? ({ ...prev, mode: e.target.value as any }) : prev)}
                                                     className="w-full px-4 py-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800 border border-[rgb(var(--border))] font-bold outline-none focus:ring-2 ring-sky-500/20"
                                                 >
-                                                    <option value="strict">{language === 'vi' ? 'Khắt khe (strict)' : 'Strict'}</option>
-                                                    <option value="normal">{language === 'vi' ? 'Bình thường (normal)' : 'Normal'}</option>
-                                                    <option value="lenient">{language === 'vi' ? 'Dễ (lenient)' : 'Lenient'}</option>
+                                                    <option value="strict">{translateUI(language, 'Khắt khe (strict)', 'Strict')}</option>
+                                                    <option value="normal">{translateUI(language, 'Bình thường (normal)', 'Normal')}</option>
+                                                    <option value="lenient">{translateUI(language, 'Dễ (lenient)', 'Lenient')}</option>
                                                 </select>
                                             </div>
 
                                             <div className="space-y-2">
                                                 <label className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                                    {language === 'vi' ? 'Ngưỡng đúng (match ratio)' : 'Correct threshold (match ratio)'}
+                                                    {translateUI(language, 'Ngưỡng đúng (match ratio)', 'Correct threshold (match ratio)')}
                                                 </label>
                                                 <div className="flex items-center gap-4">
                                                     <input
@@ -290,9 +289,7 @@ export default function AdminDashboardPage() {
                                                     </span>
                                                 </div>
                                                 <p className="text-xs text-[rgb(var(--muted-foreground))]">
-                                                    {language === 'vi'
-                                                        ? 'Tỉ lệ từ/ý khớp so với đáp án mẫu để tính là đúng.'
-                                                        : 'How much should match the model answer to be considered correct.'}
+                                                    {translateUI(language, 'Tỉ lệ từ/ý khớp so với đáp án mẫu để tính là đúng.', 'How much should match the model answer to be considered correct.')}
                                                 </p>
                                             </div>
                                         </div>
@@ -300,7 +297,7 @@ export default function AdminDashboardPage() {
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                             <div className="space-y-3">
                                                 <label className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                                    {language === 'vi' ? 'Chuẩn hoá tiếng Việt' : 'Vietnamese normalization'}
+                                                    {translateUI(language, 'Chuẩn hoá tiếng Việt', 'Vietnamese normalization')}
                                                 </label>
                                                 <label className="flex items-center gap-3 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-800 border border-[rgb(var(--border))]">
                                                     <input
@@ -310,9 +307,9 @@ export default function AdminDashboardPage() {
                                                         className="w-4 h-4"
                                                     />
                                                     <div className="min-w-0">
-                                                        <p className="font-black text-sm">{language === 'vi' ? 'Bỏ dấu khi so khớp' : 'Ignore diacritics'}</p>
+                                                        <p className="font-black text-sm">{translateUI(language, 'Bỏ dấu khi so khớp', 'Ignore diacritics')}</p>
                                                         <p className="text-xs text-[rgb(var(--muted-foreground))] truncate">
-                                                            {language === 'vi' ? 'Ví dụ: "quy dong" ≈ "quy đồng"' : 'Example: "quy dong" ≈ "quy đồng"'}
+                                                            {translateUI(language, 'Ví dụ: "quy dong" ≈ "quy đồng"', 'Example: "quy dong" ≈ "quy đồng"')}
                                                         </p>
                                                     </div>
                                                 </label>
@@ -320,7 +317,7 @@ export default function AdminDashboardPage() {
 
                                             <div className="space-y-3">
                                                 <label className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                                    {language === 'vi' ? 'Fuzzy chính tả' : 'Typo tolerance'}
+                                                    {translateUI(language, 'Fuzzy chính tả', 'Typo tolerance')}
                                                 </label>
                                                 <label className="flex items-center gap-3 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-800 border border-[rgb(var(--border))]">
                                                     <input
@@ -330,9 +327,9 @@ export default function AdminDashboardPage() {
                                                         className="w-4 h-4"
                                                     />
                                                     <div className="min-w-0">
-                                                        <p className="font-black text-sm">{language === 'vi' ? 'Cho phép sai chính tả nhẹ' : 'Allow small typos'}</p>
+                                                        <p className="font-black text-sm">{translateUI(language, 'Cho phép sai chính tả nhẹ', 'Allow small typos')}</p>
                                                         <p className="text-xs text-[rgb(var(--muted-foreground))]">
-                                                            {language === 'vi' ? 'Chỉ áp dụng cho từ dài.' : 'Only applied to longer tokens.'}
+                                                            {translateUI(language, 'Chỉ áp dụng cho từ dài.', 'Only applied to longer tokens.')}
                                                         </p>
                                                     </div>
                                                 </label>
@@ -342,7 +339,7 @@ export default function AdminDashboardPage() {
                                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                             <div className="space-y-2">
                                                 <label className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                                    {language === 'vi' ? 'Sai tối đa (edit distance)' : 'Max edit distance'}
+                                                    {translateUI(language, 'Sai tối đa (edit distance)', 'Max edit distance')}
                                                 </label>
                                                 <input
                                                     type="number"
@@ -355,12 +352,12 @@ export default function AdminDashboardPage() {
                                                     disabled={!openCfg.enableFuzzy}
                                                 />
                                                 <p className="text-xs text-[rgb(var(--muted-foreground))]">
-                                                    {language === 'vi' ? '0 = không fuzzy, 1 = sai 1 ký tự.' : '0 disables fuzzy, 1 allows 1 char off.'}
+                                                    {translateUI(language, '0 = không fuzzy, 1 = sai 1 ký tự.', '0 disables fuzzy, 1 allows 1 char off.')}
                                                 </p>
                                             </div>
                                             <div className="space-y-2">
                                                 <label className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                                    {language === 'vi' ? 'Chỉ fuzzy với từ dài ≥' : 'Only fuzzy if token length ≥'}
+                                                    {translateUI(language, 'Chỉ fuzzy với từ dài ≥', 'Only fuzzy if token length ≥')}
                                                 </label>
                                                 <input
                                                     type="number"
@@ -383,13 +380,13 @@ export default function AdminDashboardPage() {
                                                     try {
                                                         const cfg = await getOpenGradingConfigAdmin();
                                                         setOpenCfg(cfg);
-                                                        toast.success(language === 'vi' ? "Đã tải lại cấu hình" : "Config reloaded");
+                                                        toast.success(translateUI(language, "Đã tải lại cấu hình", "Config reloaded"));
                                                     } catch {
-                                                        toast.error(language === 'vi' ? "Không tải được cấu hình" : "Failed to reload");
+                                                        toast.error(translateUI(language, "Không tải được cấu hình", "Failed to reload"));
                                                     }
                                                 }}
                                             >
-                                                {language === 'vi' ? 'Tải lại' : 'Reload'}
+                                                {translateUI(language, 'Tải lại', 'Reload')}
                                             </Button>
                                             <Button
                                                 className="rounded-2xl h-12 px-8 font-black bg-sky-600 hover:bg-sky-700"
@@ -406,16 +403,16 @@ export default function AdminDashboardPage() {
                                                             maxEditDistance: openCfg.maxEditDistance,
                                                             minTokenLengthForFuzzy: openCfg.minTokenLengthForFuzzy
                                                         });
-                                                        toast.success(language === 'vi' ? "Đã lưu cấu hình chấm tự luận" : "Saved open grading config");
+                                                        toast.success(translateUI(language, "Đã lưu cấu hình chấm tự luận", "Saved open grading config"));
                                                     } catch (e) {
                                                         console.error(e);
-                                                        toast.error(language === 'vi' ? "Lưu thất bại" : "Save failed");
+                                                        toast.error(translateUI(language, "Lưu thất bại", "Save failed"));
                                                     } finally {
                                                         setSavingCfg(false);
                                                     }
                                                 }}
                                             >
-                                                {savingCfg ? (language === 'vi' ? 'Đang lưu...' : 'Saving...') : (language === 'vi' ? 'Lưu cấu hình' : 'Save')}
+                                                {savingCfg ? (translateUI(language, 'Đang lưu...', 'Saving...')) : (translateUI(language, 'Lưu cấu hình', 'Save'))}
                                             </Button>
                                         </div>
                                     </div>
@@ -432,14 +429,14 @@ export default function AdminDashboardPage() {
                                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-zinc-400" />
                                 <input
                                     type="text"
-                                    placeholder={language === 'vi' ? 'Tìm kiếm nhanh...' : 'Search everything...'}
+                                    placeholder={translateUI(language, 'Tìm kiếm nhanh...', 'Search everything...')}
                                     value={searchQuery}
                                     onChange={(e) => setSearchQuery(e.target.value)}
                                     className="w-full pl-12 pr-4 py-3 bg-white dark:bg-zinc-900 border border-[rgb(var(--border))] rounded-2xl outline-none focus:ring-2 ring-sky-500/20 transition-all font-medium"
                                 />
                             </div>
                             <Button variant="outline" className="rounded-xl gap-2 h-12 px-6">
-                                <Filter className="h-4 w-4" /> {language === 'vi' ? 'Bộ lọc' : 'Filters'}
+                                <Filter className="h-4 w-4" /> {translateUI(language, 'Bộ lọc', 'Filters')}
                             </Button>
                         </div>
 

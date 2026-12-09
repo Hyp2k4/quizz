@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
@@ -74,7 +75,7 @@ export function Navbar() {
 
     return (
         <>
-            <nav aria-label={language === "vi" ? "Điều hướng chính" : "Main navigation"} className="fixed left-0 right-0 top-0 z-[60] px-3 py-3 md:px-6">
+            <nav aria-label={translateUI(language, "Điều hướng chính", "Main navigation")} className="fixed left-0 right-0 top-0 z-[60] px-3 py-3 md:px-6">
                 <div className="glass mx-auto flex h-16 max-w-7xl items-center justify-between rounded-full px-3 shadow-[0_8px_28px_rgba(20,54,86,0.1)] md:px-5">
                     <Link href="/" className="flex items-center gap-2 md:gap-3 shrink-0">
                         <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--secondary))] p-1">
@@ -115,7 +116,7 @@ export function Navbar() {
                                 </button>
                                 <button
                                     onClick={() => setLanguage('en')}
-                                    className={`rounded-full px-2.5 py-1.5 text-xs font-bold transition-all ${language === 'en' ? 'bg-sky-100 text-sky-900 dark:bg-sky-900 dark:text-sky-100' : 'text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]'}`}
+                                    className={`rounded-full px-2.5 py-1.5 text-xs font-bold transition-all ${language === 'vi' ? 'text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]' : 'bg-sky-100 text-sky-900 dark:bg-sky-900 dark:text-sky-100'}`}
                                 >
                                     EN
                                 </button>
@@ -127,7 +128,7 @@ export function Navbar() {
                                 size="icon"
                                 onClick={toggleTheme}
                                 className="h-9 w-9 rounded-full border border-[rgb(var(--border))] bg-[rgb(var(--card))] text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--primary))]"
-                                aria-label={language === 'vi' ? 'Đổi giao diện sáng/tối' : 'Toggle light and dark mode'}
+                                aria-label={translateUI(language, 'Đổi giao diện sáng/tối', 'Toggle light and dark mode')}
                             >
                                 <AnimatePresence mode="wait" initial={false}>
                                     {theme === 'dark' ? (
@@ -157,7 +158,7 @@ export function Navbar() {
                             <Button size="sm" onClick={handleCreateClick} className="h-10 gap-2 rounded-full px-4">
                                 <PlusCircle className="h-4 w-4" />
                                 <span className="hidden lg:inline">{t.navbar.createQuiz}</span>
-                                <span className="lg:hidden">{language === 'vi' ? 'Tạo quiz' : 'Create'}</span>
+                                <span className="lg:hidden">{translateUI(language, 'Tạo quiz', 'Create')}</span>
                             </Button>
 
 
@@ -200,21 +201,21 @@ export function Navbar() {
                                                     <Link href="/review" onClick={() => setIsProfileOpen(false)}>
                                                         <button className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 transition-colors text-sm font-bold">
                                                             <History className="h-4 w-4" />
-                                                            {language === 'vi' ? 'Câu hỏi đã sai' : 'Wrong Questions'}
+                                                            {translateUI(language, 'Câu hỏi đã sai', 'Wrong Questions')}
                                                         </button>
                                                     </Link>
 
                                                     <Link href="/dashboard" onClick={() => setIsProfileOpen(false)}>
                                                         <button className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-sm font-medium">
                                                             <LayoutDashboard className="h-4 w-4" />
-                                                            {language === 'vi' ? 'Tiến độ học tập' : 'Learning progress'}
+                                                            {translateUI(language, 'Tiến độ học tập', 'Learning progress')}
                                                         </button>
                                                     </Link>
 
                                                     <Link href="/classroom" onClick={() => setIsProfileOpen(false)}>
                                                         <button className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-sm font-medium">
                                                             <BookOpen className="h-4 w-4" />
-                                                            {language === 'vi' ? 'Lớp học' : 'Classroom'}
+                                                            {translateUI(language, 'Lớp học', 'Classroom')}
                                                         </button>
                                                     </Link>
 
@@ -249,8 +250,8 @@ export function Navbar() {
                             <button
                                 onClick={() => setIsMenuOpen(!isMenuOpen)}
                                 aria-label={isMenuOpen
-                                    ? (language === "vi" ? "Đóng menu" : "Close menu")
-                                    : (language === "vi" ? "Mở menu" : "Open menu")}
+                                    ? (translateUI(language, "Đóng menu", "Close menu"))
+                                    : (translateUI(language, "Mở menu", "Open menu"))}
                                 aria-expanded={isMenuOpen}
                                 className="flex h-10 w-10 items-center justify-center rounded-full border border-[rgb(var(--border))] bg-[rgb(var(--card))] text-[rgb(var(--foreground))] shadow-sm transition-colors hover:bg-[rgb(var(--secondary))] lg:hidden"
                             >
@@ -287,7 +288,7 @@ export function Navbar() {
                             className="fixed bottom-0 right-0 top-0 z-[80] flex w-[320px] max-w-[88vw] flex-col border-l border-[rgb(var(--border))] bg-[rgb(var(--card))] shadow-2xl lg:hidden"
                         >
                             <div className="p-6 flex items-center justify-between border-b dark:border-zinc-800">
-                                <span className="font-bold text-lg">{language === 'vi' ? 'Điều hướng' : 'Navigation'}</span>
+                                <span className="font-bold text-lg">{translateUI(language, 'Điều hướng', 'Navigation')}</span>
                                 <Button variant="ghost" size="icon" onClick={() => setIsMenuOpen(false)}>
                                     <X className="h-5 w-5" />
                                 </Button>
@@ -315,7 +316,7 @@ export function Navbar() {
                                         <>
                                             <Link href="/review" className="flex items-center gap-3 p-3 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 transition-colors font-bold">
                                                 <History className="h-5 w-5" />
-                                                {language === 'vi' ? 'Câu hỏi đã sai' : 'Wrong Questions'}
+                                                {translateUI(language, 'Câu hỏi đã sai', 'Wrong Questions')}
                                             </Link>
                                             <Link href="/my-courses" className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors font-medium">
                                                 <BookOpen className="h-5 w-5" />
@@ -323,11 +324,11 @@ export function Navbar() {
                                             </Link>
                                             <Link href="/dashboard" className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors font-medium">
                                                 <LayoutDashboard className="h-5 w-5" />
-                                                {language === 'vi' ? 'Tiến độ học tập' : 'Learning progress'}
+                                                {translateUI(language, 'Tiến độ học tập', 'Learning progress')}
                                             </Link>
                                             <Link href="/classroom" className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors font-medium">
                                                 <BookOpen className="h-5 w-5" />
-                                                {language === 'vi' ? 'Lớp học' : 'Classroom'}
+                                                {translateUI(language, 'Lớp học', 'Classroom')}
                                             </Link>
                                         </>
                                     )}
@@ -369,7 +370,7 @@ export function Navbar() {
                                     {/* Language Switcher Mobile */}
                                     <div className="flex justify-center gap-2 pt-2">
                                         <button onClick={() => setLanguage('vi')} className={`flex-1 py-2 px-4 rounded-xl border text-sm font-bold ${language === 'vi' ? 'bg-zinc-900 text-white dark:bg-white dark:text-black border-zinc-900' : 'bg-transparent text-zinc-500 border-zinc-200 dark:border-zinc-800'}`}>VN</button>
-                                        <button onClick={() => setLanguage('en')} className={`flex-1 py-2 px-4 rounded-xl border text-sm font-bold ${language === 'en' ? 'bg-zinc-900 text-white dark:bg-white dark:text-black border-zinc-900' : 'bg-transparent text-zinc-500 border-zinc-200 dark:border-zinc-800'}`}>EN</button>
+                                        <button onClick={() => setLanguage('en')} className={`flex-1 py-2 px-4 rounded-xl border text-sm font-bold ${language === 'vi' ? 'bg-transparent text-zinc-500 border-zinc-200 dark:border-zinc-800' : 'bg-zinc-900 text-white dark:bg-white dark:text-black border-zinc-900'}`}>EN</button>
                                     </div>
 
                                     {/* Night Mode Switcher Mobile */}
@@ -379,7 +380,7 @@ export function Navbar() {
                                     >
                                         <div className="flex items-center gap-3">
                                             {theme === 'dark' ? <Moon className="h-5 w-5 text-sky-400" /> : <Sun className="h-5 w-5 text-amber-500" />}
-                                            <span>{language === 'vi' ? 'Chế độ tối' : 'Night Mode'}</span>
+                                            <span>{translateUI(language, 'Chế độ tối', 'Night Mode')}</span>
                                         </div>
                                         <div className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors duration-300 ${theme === 'dark' ? 'bg-sky-500 justify-end' : 'bg-zinc-200 justify-start'}`}>
                                             <div className="bg-white w-4 h-4 rounded-full shadow-md" />

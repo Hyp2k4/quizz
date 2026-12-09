@@ -1,4 +1,5 @@
 "use client";
+import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState, Suspense } from "react";
 import { getUserQuizzes, deleteQuiz, QuizData } from "@/services/quizService";
@@ -41,13 +42,13 @@ function MyCoursesContent() {
     const handleShare = (quizId: string) => {
         const url = `${window.location.origin}/courses/${quizId}`;
         navigator.clipboard.writeText(url);
-        toast.success(language === 'vi' ? "Đã sao chép liên kết khóa học!" : "Course link copied!");
+        toast.success(translateUI(language, "Đã sao chép liên kết khóa học!", "Course link copied!"));
     };
 
     const handleShareSubject = (subject: string) => {
         const url = `${window.location.origin}/courses?subject=${encodeURIComponent(subject)}`;
         navigator.clipboard.writeText(url);
-        toast.success(language === 'vi' ? `Đã sao chép liên kết môn ${subject}!` : `${subject} subject link copied!`);
+        toast.success(translateUI(language, "Đã sao chép liên kết môn {__AI_UI_0__}!", "{__AI_UI_0__} subject link copied!", [(subject)], [(subject)]));
     };
 
     useEffect(() => {
@@ -108,20 +109,20 @@ function MyCoursesContent() {
         if (inviteId) {
             router.push(`/accept-invite/${inviteId}`);
         } else {
-            toast.error(language === 'vi' ? "Link không hợp lệ" : "Invalid link");
+            toast.error(translateUI(language, "Link không hợp lệ", "Invalid link"));
         }
     };
 
     const confirmDelete = async () => {
         if (!deleteId) return;
 
-        const toastId = toast.loading(language === 'vi' ? "Đang xóa..." : "Deleting...");
+        const toastId = toast.loading(translateUI(language, "Đang xóa...", "Deleting..."));
         try {
             await deleteQuiz(deleteId);
             setQuizzes(quizzes.filter(q => q.id !== deleteId));
-            toast.success(language === 'vi' ? "Đã xóa thành công" : "Quiz deleted successfully", { id: toastId });
+            toast.success(translateUI(language, "Đã xóa thành công", "Quiz deleted successfully"), { id: toastId });
         } catch (error) {
-            toast.error(language === 'vi' ? "Lỗi khi xóa bài trắc nghiệm" : "Failed to delete quiz. Check permissions.", { id: toastId });
+            toast.error(translateUI(language, "Lỗi khi xóa bài trắc nghiệm", "Failed to delete quiz. Check permissions."), { id: toastId });
         } finally {
             setDeleteId(null);
         }
@@ -160,11 +161,11 @@ function MyCoursesContent() {
                 ) : quizzes.length === 0 ? (
                     <div className="text-center py-20 bg-[rgb(var(--card))] rounded-3xl border border-dashed border-[rgb(var(--border))]">
                         <p className="text-[rgb(var(--muted-foreground))] mb-4">
-                            {language === 'vi' ? 'Bạn chưa tạo bài trắc nghiệm nào.' : "You haven't created any quizzes yet."}
+                            {translateUI(language, 'Bạn chưa tạo bài trắc nghiệm nào.', "You haven't created any quizzes yet.")}
                         </p>
                         <Link href="/questionbuilder">
                             <Button variant="outline">
-                                {language === 'vi' ? 'Tạo bài trắc nghiệm đầu tiên' : 'Create your first quiz'}
+                                {translateUI(language, 'Tạo bài trắc nghiệm đầu tiên', 'Create your first quiz')}
                             </Button>
                         </Link>
                     </div>
@@ -172,7 +173,7 @@ function MyCoursesContent() {
                     <div className="space-y-12">
                         {Object.entries(
                             quizzes.reduce((acc, quiz) => {
-                                const subject = quiz.subject?.trim() || (language === 'vi' ? "Chưa phân loại" : "Uncategorized");
+                                const subject = quiz.subject?.trim() || (translateUI(language, "Chưa phân loại", "Uncategorized"));
                                 if (!acc[subject]) acc[subject] = [];
                                 acc[subject].push(quiz);
                                 return acc;
@@ -268,7 +269,7 @@ function MyCoursesContent() {
                                                                 {quiz.chapter !== undefined && quiz.chapter !== null && (quiz.chapter as any) !== "" && (
                                                                     <div className="text-xs font-extrabold text-sky-600 dark:text-sky-400 mb-2 flex items-center gap-1.5">
                                                                         <span className="px-2 py-0.5 bg-sky-50 dark:bg-sky-950/40 rounded-md border border-sky-100/50 dark:border-sky-900/30">
-                                                                            {language === 'vi' ? `Chương ${quiz.chapter}` : `Chapter ${quiz.chapter}`}
+                                                                            {translateUI(language, "Chương {__AI_UI_0__}", "Chapter {__AI_UI_0__}", [(quiz.chapter)], [(quiz.chapter)])}
                                                                         </span>
                                                                         {quiz.chapterName && <span className="truncate max-w-[150px]">— {quiz.chapterName}</span>}
                                                                     </div>
@@ -284,10 +285,10 @@ function MyCoursesContent() {
                                                             </CardHeader>
                                                             <CardContent>
                                                                 <p className="text-sm text-zinc-500 line-clamp-2 min-h-[40px] leading-relaxed">
-                                                                    {quiz.description || (language === 'vi' ? "Không có mô tả." : "No description provided.")}
+                                                                    {quiz.description || (translateUI(language, "Không có mô tả.", "No description provided."))}
                                                                 </p>
                                                                 <div className="mt-4 flex items-center gap-3 text-[10px] font-black uppercase tracking-widest text-zinc-400">
-                                                                    <span className="flex items-center gap-1"><Layers className="h-3 w-3" /> {quiz.questions?.length || 0} {language === 'vi' ? 'CÂU HỎI' : 'QUESTIONS'}</span>
+                                                                    <span className="flex items-center gap-1"><Layers className="h-3 w-3" /> {quiz.questions?.length || 0} {translateUI(language, 'CÂU HỎI', 'QUESTIONS')}</span>
                                                                     <span className="h-1 w-1 bg-zinc-300 rounded-full" />
                                                                     <span>{new Date(quiz.createdAt?.seconds * 1000).toLocaleDateString(language === 'vi' ? 'vi-VN' : 'en-US')}</span>
                                                                 </div>
@@ -324,8 +325,8 @@ function MyCoursesContent() {
 
                 <ConfirmDialog
                     isOpen={!!deleteId}
-                    title={language === 'vi' ? "Xóa bài trắc nghiệm?" : "Delete Quiz"}
-                    description={language === 'vi' ? "Bạn có chắc chắn muốn xóa bài trắc nghiệm này? Hành động này không thể hoàn tác." : "Are you sure you want to delete this quiz? This action cannot be undone."}
+                    title={translateUI(language, "Xóa bài trắc nghiệm?", "Delete Quiz")}
+                    description={translateUI(language, "Bạn có chắc chắn muốn xóa bài trắc nghiệm này? Hành động này không thể hoàn tác.", "Are you sure you want to delete this quiz? This action cannot be undone.")}
                     confirmText={t.common.delete}
                     cancelText={t.common.cancel}
                     variant="danger"
@@ -369,7 +370,7 @@ function MyCoursesContent() {
                             </div>
                             <div className="flex flex-col gap-2">
                                 <Button onClick={handleJoin} className="w-full h-12 rounded-2xl font-bold flex gap-2">
-                                    {language === 'vi' ? 'Tiếp tục' : 'Continue'} <ExternalLink className="h-4 w-4" />
+                                    {translateUI(language, 'Tiếp tục', 'Continue')} <ExternalLink className="h-4 w-4" />
                                 </Button>
                                 <Button variant="ghost" onClick={() => setIsJoinModalOpen(false)} className="w-full h-12 rounded-2xl text-zinc-400">
                                     {t.common.cancel}
