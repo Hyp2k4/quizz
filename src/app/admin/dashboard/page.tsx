@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
+import { MaintenanceModeControl } from "@/components/admin/MaintenanceModeControl";
 import {
     getAllUsers,
     getAllQuizzesAdmin,
@@ -185,6 +186,8 @@ export default function AdminDashboardPage() {
                         </button>
                     </div>
                 </div>
+
+                <MaintenanceModeControl />
 
                 {/* Content */}
                 {activeTab === 'stats' && stats && (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, use, useRef } from "react";
-import { getQuizById, saveQuizResult, QuizData, QuizResult, QuizChallenge, createNotification, getQuizLeaderboard, getChallengeLeaderboard, createQuizChallenge, subscribeToQuizChallenge, joinQuizChallenge, setQuizChallengeReady, verifyQuizAccessCode, reportQuestionIssue, recordQuizView, getQuizzesBySubject, getQuizResultById, syncSubjectWrongQuestions, getSubjectWrongQuestions } from "@/services/quizService";
+import { getQuizById, saveQuizResult, QuizData, QuizResult, QuizChallenge, createNotification, getQuizLeaderboard, getChallengeLeaderboard, createQuizChallenge, subscribeToQuizChallenge, joinQuizChallenge, setQuizChallengeReady, verifyQuizAccessCode, reportQuestionIssue, recordQuizView, getQuizzesBySubject, getQuizResultById, syncSubjectWrongQuestions } from "@/services/quizService";
 import { ReportDialog } from "@/components/quiz/ReportDialog";
 import { AnswerRevealModeSelector, type AnswerRevealMode } from "@/components/quiz/AnswerRevealModeSelector";
 import { Navbar } from "@/components/layout/Navbar";
@@ -414,9 +414,6 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
     const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
     const [answerRevealMode, setAnswerRevealMode] = useState<AnswerRevealMode>("after-submit");
 
-    const [subjectWrongQuestions, setSubjectWrongQuestions] = useState<any[]>([]);
-
-
     // Private Access State
     const [isAccessGranted, setIsAccessGranted] = useState(false);
     const [inputCode, setInputCode] = useState("");
@@ -478,9 +475,6 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                             // Fetch related quizzes if subject exists
                             if (data.subject) {
                                 getQuizzesBySubject(data.subject, data.id).then(setRelatedQuizzes);
-                                if (user) {
-                                    getSubjectWrongQuestions(user.uid, data.subject).then(setSubjectWrongQuestions);
-                                }
                             }
                         }
                         setLoading(false);
@@ -864,8 +858,6 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                 isCorrect: !wrongIndices.includes(i)
             }));
             await syncSubjectWrongQuestions(user.uid, quiz.subject, results);
-            // Refresh wrong questions list
-            getSubjectWrongQuestions(user.uid, quiz.subject).then(setSubjectWrongQuestions);
         }
 
         // Create notification for course owner
@@ -1569,56 +1561,6 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                 </div>
                             );
                         })}
-
-                        {/* Subject Wrong Questions Pool */}
-                        {!isSubmitted && subjectWrongQuestions.length > 0 && (
-                            <div className="mt-12 space-y-6 pt-12 border-t border-zinc-100 dark:border-white/5">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                                    <div className="space-y-1">
-                                        <div className="flex items-center gap-3">
-                                            <div className="h-8 w-8 bg-red-100 text-red-600 rounded-xl flex items-center justify-center">
-                                                <AlertCircle className="h-5 w-5" />
-                                            </div>
-                                            <h2 className="text-xl font-black">{language === 'vi' ? `Câu hỏi cần ôn tập cho môn ${quiz.subject}` : `Review questions for ${quiz.subject}`}</h2>
-                                        </div>
-                                        <p className="text-sm text-zinc-500">{language === 'vi' ? 'Đây là những câu bạn từng trả lời sai trong môn học này. Hãy ôn tập lại để khắc sâu kiến thức nhé!' : 'These are questions you answered incorrectly in this subject. Review them to solidify your knowledge!'}</p>
-                                    </div>
-                                    <Button 
-                                        onClick={() => router.push(`/practice/${encodeURIComponent(quiz.subject || '')}?mode=wrong`)}
-                                        className="rounded-2xl bg-red-600 hover:bg-red-700 font-bold shadow-lg shadow-red-500/20 gap-2 shrink-0 h-12 px-6"
-                                    >
-                                        <RotateCcw className="h-4 w-4" />
-                                        {language === 'vi' ? `Luyện tập câu sai (${subjectWrongQuestions.length})` : `Practice Errors (${subjectWrongQuestions.length})`}
-                                    </Button>
-                                </div>
-                                
-                                <div className="space-y-4">
-                                    {subjectWrongQuestions.map((sq, si) => (
-                                        <Card key={`wrong-${si}`} className="border-l-4 border-l-red-500 bg-red-50/5 hover:bg-red-50/10 transition-colors">
-                                            <CardContent className="p-4 flex gap-4">
-                                                <div className="h-6 w-6 bg-red-100 text-red-600 rounded-full flex items-center justify-center shrink-0 text-xs font-bold">{si + 1}</div>
-                                                <div className="space-y-2">
-                                                    <p className="font-bold text-sm">{sq.text}</p>
-                                                    <div className="flex flex-wrap items-center gap-2 md:gap-4">
-                                                        <span className="text-[10px] bg-red-100 text-red-600 px-2 py-0.5 rounded-full font-bold uppercase shrink-0">{language === 'vi' ? 'Còn sai' : 'Still wrong'}</span>
-                                                        <Button variant="ghost" size="sm" className="h-6 text-[10px] gap-1 px-2 shrink-0" onClick={() => {
-                                                            // Small hack to scroll to a similar question if it exists in current quiz
-                                                            const idx = quiz.questions.findIndex(q => q.text === sq.text);
-                                                            if (idx !== -1) {
-                                                                document.getElementById(`question-${idx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                                                            }
-                                                        }}>
-                                                            <ArrowLeft className="h-3 w-3 rotate-180" /> {language === 'vi' ? 'Tìm trong bài này' : 'Find in this quiz'}
-                                                        </Button>
-                                                    </div>
-                                                </div>
-                                            </CardContent>
-                                        </Card>
-                                    ))}
-                                </div>
-                            </div>
-                        )}
-
 
                         <ConfirmDialog
                             isOpen={confirmOpen}

@@ -859,3 +859,34 @@ export const getSubjectWrongQuestions = async (userId: string, subject: string):
         return [];
     }
 };
+
+export const getUserSubjectWrongQuestions = async (userId: string): Promise<{ subject: string; questions: Question[] }[]> => {
+    if (!userId || userId === "guest") return [];
+
+    const snapshot = await getDocs(query(
+        collection(db, "subject_wrong_questions"),
+        where("userId", "==", userId)
+    ));
+    const questionsBySubject = new Map<string, Question[]>();
+
+    snapshot.docs.forEach(questionDoc => {
+        const data = questionDoc.data();
+        if (!data.subject || !data.question) return;
+
+        const questions = questionsBySubject.get(data.subject) ?? [];
+        questions.push(data.question as Question);
+        questionsBySubject.set(data.subject, questions);
+    });
+
+    return Array.from(questionsBySubject, ([subject, questions]) => ({ subject, questions }));
+};
+
+export const clearSubjectWrongQuestions = async (userId: string, subject?: string): Promise<void> => {
+    if (!userId || userId === "guest") return;
+
+    const constraints = [where("userId", "==", userId)];
+    if (subject) constraints.push(where("subject", "==", subject));
+
+    const snapshot = await getDocs(query(collection(db, "subject_wrong_questions"), ...constraints));
+    await Promise.all(snapshot.docs.map(questionDoc => deleteDoc(questionDoc.ref)));
+};

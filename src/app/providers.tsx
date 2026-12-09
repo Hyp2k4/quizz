@@ -8,19 +8,22 @@ import { ClassroomPresenceTracker } from "@/components/classroom/ClassroomPresen
 import { SupportChatWidget } from "@/components/chat/SupportChatWidget";
 import { MusicChatWidget } from "@/components/chat/MusicChatWidget";
 import { AIChatWidget } from "@/components/chat/AIChatWidget";
+import { MaintenanceGate } from "@/components/layout/MaintenanceGate";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
       <LanguageProvider>
-        <ClassroomPresenceTracker />
-        <PageTransition>
-            {children}
-        </PageTransition>
-        <SupportChatWidget />
-        <MusicChatWidget />
-        <AIChatWidget />
-        <Toaster position="top-center" richColors theme="system" />
+        <MaintenanceGate>
+          <ClassroomPresenceTracker />
+          <PageTransition>
+              {children}
+          </PageTransition>
+          <SupportChatWidget />
+          <MusicChatWidget />
+          <AIChatWidget />
+          <Toaster position="top-center" richColors theme="system" />
+        </MaintenanceGate>
       </LanguageProvider>
     </AuthProvider>
   );

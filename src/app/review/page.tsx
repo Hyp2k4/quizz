@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
-import { getUserQuizResults, QuizResult, getSubjectWrongQuestions } from "@/services/quizService";
+import { getUserSubjectWrongQuestions, clearSubjectWrongQuestions } from "@/services/quizService";
 import { Navbar } from "@/components/layout/Navbar";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { BookOpen, ChevronRight, CheckCircle, XCircle, Trophy, RotateCcw, Filter, Search, ArrowRight, Layers } from "lucide-react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { BookOpen, CheckCircle, XCircle, RotateCcw, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useRouter } from "next/navigation";
@@ -30,6 +31,9 @@ function ReviewContent() {
     const [subjectGroups, setSubjectGroups] = useState<{ subject: string; questions: any[] }[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
+    const [resetTarget, setResetTarget] = useState<{ subject: string | null; label: string } | null>(null);
+    const [isResetting, setIsResetting] = useState(false);
+    const [resetError, setResetError] = useState("");
     const router = useRouter();
 
     useEffect(() => {
@@ -42,20 +46,7 @@ function ReviewContent() {
             if (!user) return;
             try {
                 setLoading(true);
-                const quizResults = await getUserQuizResults(user.uid);
-                const uniqueSubjects = Array.from(new Set(quizResults.map(r => r.subject).filter(Boolean) as string[]));
-                
-                const subjectsData: { subject: string; questions: any[] }[] = [];
-                for (const subj of uniqueSubjects) {
-                    const wrongQs = await getSubjectWrongQuestions(user.uid, subj);
-                    if (wrongQs.length > 0) {
-                        subjectsData.push({
-                            subject: subj,
-                            questions: wrongQs
-                        });
-                    }
-                }
-                setSubjectGroups(subjectsData);
+                setSubjectGroups(await getUserSubjectWrongQuestions(user.uid));
             } catch (e) {
                 console.error(e);
             } finally {
@@ -71,6 +62,28 @@ function ReviewContent() {
     const filteredGroups = subjectGroups.filter(g => 
         g.subject.toLowerCase().includes(searchQuery.toLowerCase())
     );
+
+    const handleResetWrongQuestions = async () => {
+        if (!user || !resetTarget) return;
+
+        const { subject } = resetTarget;
+        setIsResetting(true);
+        setResetError("");
+        try {
+            await clearSubjectWrongQuestions(user.uid, subject ?? undefined);
+            setSubjectGroups(groups => subject
+                ? groups.filter(group => group.subject !== subject)
+                : []);
+            setResetTarget(null);
+        } catch (error) {
+            console.error("Error resetting wrong questions:", error);
+            setResetError(language === "vi"
+                ? "Không thể xóa danh sách câu sai. Vui lòng thử lại."
+                : "Could not clear the incorrect questions. Please try again.");
+        } finally {
+            setIsResetting(false);
+        }
+    };
 
     return (
         <div className="min-h-screen bg-[rgb(var(--background))]">
@@ -91,16 +104,38 @@ function ReviewContent() {
                         </p>
                     </div>
 
-                    <div className="relative group w-full md:w-80">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-zinc-400 group-focus-within:text-sky-500 transition-colors" />
-                        <input
-                            placeholder={language === 'vi' ? "Tìm môn học..." : "Search subjects..."}
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="w-full h-12 pl-12 pr-4 bg-white dark:bg-zinc-900 border-2 border-zinc-100 dark:border-zinc-800 focus:border-sky-500 rounded-2xl text-sm outline-none transition-all shadow-sm"
-                        />
+                    <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
+                        {subjectGroups.length > 0 && (
+                            <Button
+                                variant="outline"
+                                disabled={isResetting}
+                                onClick={() => setResetTarget({
+                                    subject: null,
+                                    label: language === "vi" ? "tất cả môn học" : "all subjects"
+                                })}
+                                className="h-12 gap-2 rounded-2xl border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950/30"
+                            >
+                                <Trash2 className="h-4 w-4" />
+                                {language === "vi" ? "Xóa tất cả câu sai" : "Clear all mistakes"}
+                            </Button>
+                        )}
+                        <div className="relative group w-full md:w-80">
+                            <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-zinc-400 group-focus-within:text-sky-500 transition-colors" />
+                            <input
+                                placeholder={language === 'vi' ? "Tìm môn học..." : "Search subjects..."}
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="w-full h-12 pl-12 pr-4 bg-white dark:bg-zinc-900 border-2 border-zinc-100 dark:border-zinc-800 focus:border-sky-500 rounded-2xl text-sm outline-none transition-all shadow-sm"
+                            />
+                        </div>
                     </div>
                 </div>
+
+                {resetError && (
+                    <p role="alert" className="mb-6 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700 dark:bg-red-950/30 dark:text-red-300">
+                        {resetError}
+                    </p>
+                )}
 
                 {loading ? (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -174,13 +209,22 @@ function ReviewContent() {
                                         </div>
                                     </CardContent>
 
-                                    <CardFooter className="p-8 pt-4">
+                                    <CardFooter className="flex-col gap-3 p-8 pt-4">
                                         <Link href={`/practice/${encodeURIComponent(group.subject)}?mode=wrong`} className="w-full">
                                             <Button className="w-full h-14 gap-2 rounded-2xl bg-red-600 hover:bg-red-700 font-bold shadow-lg shadow-red-500/20 text-base">
                                                 <RotateCcw className="h-5 w-5" />
                                                 {language === 'vi' ? 'Luyện tập câu sai' : 'Practice Wrong Questions'}
                                             </Button>
                                         </Link>
+                                        <Button
+                                            variant="outline"
+                                            disabled={isResetting}
+                                            onClick={() => setResetTarget({ subject: group.subject, label: group.subject })}
+                                            className="w-full gap-2 rounded-xl border-red-200 text-red-600 hover:bg-red-50 dark:border-red-900 dark:hover:bg-red-950/30"
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                            {language === "vi" ? "Xóa câu sai môn này" : "Clear this subject"}
+                                        </Button>
                                     </CardFooter>
                                 </Card>
                             </motion.div>
@@ -188,6 +232,18 @@ function ReviewContent() {
                     </div>
                 )}
             </main>
+            <ConfirmDialog
+                isOpen={resetTarget !== null}
+                title={language === "vi" ? "Xóa câu sai?" : "Clear incorrect questions?"}
+                description={language === "vi"
+                    ? `Bạn có chắc muốn xóa danh sách câu sai của ${resetTarget?.label ?? ""}? Thao tác này không thể hoàn tác.`
+                    : `Are you sure you want to clear the incorrect-question list for ${resetTarget?.label ?? ""}? This cannot be undone.`}
+                confirmText={language === "vi" ? "Xóa danh sách" : "Clear list"}
+                cancelText={language === "vi" ? "Hủy" : "Cancel"}
+                variant="danger"
+                onConfirm={() => void handleResetWrongQuestions()}
+                onCancel={() => setResetTarget(null)}
+            />
         </div>
     );
 }
