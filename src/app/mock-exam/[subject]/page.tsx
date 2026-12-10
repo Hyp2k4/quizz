@@ -72,29 +72,29 @@ function ExamQuestion({
 
     return (
         <Card className={`mb-6 border-l-4 shadow-md transition-colors ${readOnly ? (isCorrect ? 'border-l-green-500 bg-green-50/10' : 'border-l-red-500 bg-red-50/10') : 'border-l-indigo-500'}`}>
-            <CardContent className="pt-6">
-                <div className="flex gap-4">
-                    <div className={`h-8 w-8 rounded-full flex items-center justify-center font-bold shrink-0 shadow-sm ${readOnly ? (isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700') : 'bg-indigo-100 text-indigo-700'}`}>
+            <CardContent className="px-3 pt-4 sm:px-5 sm:pt-6">
+                <div className="flex gap-2 sm:gap-4">
+                    <div className={`h-7 w-7 sm:h-8 sm:w-8 rounded-full flex items-center justify-center text-sm sm:text-base font-bold shrink-0 shadow-sm ${readOnly ? (isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700') : 'bg-indigo-100 text-indigo-700'}`}>
                         {readOnly ? (isCorrect ? <CheckCircle className="h-5 w-5" /> : <XCircle className="h-5 w-5" />) : index + 1}
                     </div>
                     <div className="w-full min-w-0">
                         <h3
-                            className="font-semibold text-lg mb-4 text-zinc-800 dark:text-zinc-100 break-words"
-                            style={{ fontSize: question.fontSize ? `${question.fontSize}px` : undefined, lineHeight: 1.5 }}
+                            className="font-semibold text-base sm:text-lg mb-3 sm:mb-4 text-zinc-800 dark:text-zinc-100 break-words [overflow-wrap:anywhere]"
+                            style={{ fontSize: question.fontSize ? `clamp(16px, 2.2vw, ${question.fontSize}px)` : undefined, lineHeight: 1.5 }}
                             dangerouslySetInnerHTML={{ __html: normalizeQuestionNumber(question.text) }}
                         />
 
                         {question.imageUrl && (
-                            <div className="mb-6 rounded-2xl overflow-hidden bg-zinc-50 border border-zinc-100 dark:border-zinc-800">
-                                <img src={question.imageUrl} alt="Question" className="max-h-[400px] w-auto mx-auto object-contain" />
+                            <div className="mb-4 sm:mb-6 rounded-xl sm:rounded-2xl overflow-hidden bg-zinc-50 border border-zinc-100 dark:border-zinc-800">
+                                <img src={question.imageUrl} alt="Question" className="w-full max-h-[260px] sm:max-h-[400px] mx-auto object-contain" />
                             </div>
                         )}
 
-                        <div className="grid grid-cols-1 gap-3">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 sm:gap-3">
                             {isOpen ? (
                                 readOnly ? (
-                                    <div className="w-full p-3 rounded-lg border border-zinc-100 dark:border-zinc-800 bg-white dark:bg-black/20 min-h-[100px]">
-                                        <p className="mb-4 text-zinc-800 dark:text-zinc-200 text-base leading-relaxed">
+                                    <div className="md:col-span-2 w-full p-3 sm:p-4 rounded-xl border border-zinc-100 dark:border-zinc-800 bg-white dark:bg-black/20 min-h-[100px]">
+                                        <p className="mb-4 text-zinc-800 dark:text-zinc-200 text-sm sm:text-base leading-relaxed break-words [overflow-wrap:anywhere]">
                                             {(() => {
                                                 const uStr = selected as string || "";
                                                 const cStr = Array.isArray(question.correctAnswer) ? question.correctAnswer[0] : (question.correctAnswer || "");
@@ -118,8 +118,8 @@ function ExamQuestion({
                                         
                                         <div className="mt-4 p-4 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-900/50 rounded-xl">
                                             <p className="text-sm font-bold text-indigo-800 dark:text-indigo-400 mb-1">Đáp án mẫu:</p>
-                                            <p className="text-indigo-700 dark:text-indigo-300">{Array.isArray(question.correctAnswer) ? question.correctAnswer[0] : question.correctAnswer}</p>
-                                            <p className="text-sm mt-3 font-medium text-indigo-700 dark:text-indigo-300 bg-white dark:bg-black/20 inline-block px-3 py-1 rounded-lg">
+                                            <p className="text-sm sm:text-base break-words [overflow-wrap:anywhere] text-indigo-700 dark:text-indigo-300">{Array.isArray(question.correctAnswer) ? question.correctAnswer[0] : question.correctAnswer}</p>
+                                            <p className="text-xs sm:text-sm mt-3 font-medium text-indigo-700 dark:text-indigo-300 bg-white dark:bg-black/20 inline-block px-3 py-1 rounded-lg">
                                                 Tỉ lệ khớp: {(() => {
                                                     const uStr = selected as string || "";
                                                     const cStr = Array.isArray(question.correctAnswer) ? question.correctAnswer[0] : (question.correctAnswer || "");
@@ -140,9 +140,9 @@ function ExamQuestion({
                                         </div>
                                     </div>
                                 ) : (
-                                    <>
+                                    <div className="md:col-span-2 space-y-3">
                                         <textarea
-                                            className="w-full p-3 rounded-lg border border-zinc-100 dark:border-zinc-800 bg-white dark:bg-black/20 min-h-[100px] focus:border-indigo-500 outline-none transition-all"
+                                            className="w-full p-3 sm:p-4 text-sm sm:text-base rounded-xl border border-zinc-100 dark:border-zinc-800 bg-white dark:bg-black/20 min-h-[120px] resize-y focus:border-indigo-500 outline-none transition-all"
                                             placeholder={translateUI(language, "Nhập câu trả lời...", "Type answer...")}
                                             value={selected as string || ''}
                                             onChange={(e) => !readOnly && onChange(e.target.value)}
@@ -150,19 +150,19 @@ function ExamQuestion({
                                         />
                                         {!readOnly && onCheck && String(selected || "").trim() !== "" && (
                                             <div className="flex justify-end">
-                                                <Button size="sm" onClick={onCheck} className="rounded-full">
+                                                <Button size="sm" onClick={onCheck} className="rounded-full w-full sm:w-auto">
                                                     {translateUI(language, 'Kiểm tra đáp án', 'Check answer')}
                                                 </Button>
                                             </div>
                                         )}
-                                    </>
+                                    </div>
                                 )
                             ) : (
                                 question.options?.map((opt: string, i: number) => {
                                     const isSelected = isMultiple ? (selected as string[])?.includes(opt) : selected === opt;
                                     const isActuallyCorrect = readOnly && (isMultiple ? question.correctAnswer?.includes(opt) : question.correctAnswer?.[0] === opt);
 
-                                    let optionClass = `flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${readOnly ? 'cursor-default' : 'hover:bg-indigo-50 dark:hover:bg-zinc-800'}`;
+                                    let optionClass = `flex items-start gap-2.5 sm:gap-3 p-3 sm:p-4 min-w-0 rounded-xl border cursor-pointer transition-all ${readOnly ? 'cursor-default' : 'hover:bg-indigo-50 dark:hover:bg-zinc-800'}`;
                                     if (readOnly) {
                                         if (isActuallyCorrect) optionClass += " border-green-500 bg-green-50 dark:bg-green-900/20";
                                         else if (isSelected) optionClass += " border-red-500 bg-red-50 dark:bg-red-900/20";
@@ -183,9 +183,9 @@ function ExamQuestion({
                                                 className="mt-0.5 w-4 h-4 text-indigo-600 shrink-0"
                                             />
                                             <span
-                                                className="text-sm break-words"
+                                                className="text-sm sm:text-base leading-relaxed min-w-0 break-words [overflow-wrap:anywhere]"
                                                 dangerouslySetInnerHTML={{ __html: opt }}
-                                                style={{ fontSize: question.answerFontSize ? `${question.answerFontSize}px` : undefined }}
+                                                style={{ fontSize: question.answerFontSize ? `clamp(13px, 1.8vw, ${question.answerFontSize}px)` : undefined }}
                                             />
                                         </label>
                                     );
@@ -490,16 +490,16 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
         return (
             <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
                 <Navbar />
-                <main className="pt-32 px-4 sm:px-6 max-w-2xl mx-auto pb-20">
-                    <Card className="p-6 sm:p-10 space-y-6 sm:space-y-8 rounded-[2rem] sm:rounded-[3rem] shadow-2xl border-none bg-white dark:bg-zinc-900">
+                <main className="pt-24 px-3 sm:px-5 md:px-6 max-w-2xl mx-auto pb-16 sm:pb-20">
+                    <Card className="p-4 sm:p-7 md:p-10 space-y-5 sm:space-y-8 rounded-2xl sm:rounded-[2.5rem] md:rounded-[3rem] shadow-2xl border-none bg-white dark:bg-zinc-900">
                         <div className="text-center">
-                            <div className="mx-auto w-20 h-20 sm:w-24 sm:h-24 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 rounded-[1.5rem] sm:rounded-[2rem] flex items-center justify-center mb-4 shadow-inner transform -rotate-6">
-                                <Trophy className="h-10 w-10 sm:h-12 sm:w-12" />
+                            <div className="mx-auto w-16 h-16 sm:w-24 sm:h-24 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 rounded-2xl sm:rounded-[2rem] flex items-center justify-center mb-3 sm:mb-4 shadow-inner transform -rotate-6">
+                                <Trophy className="h-8 w-8 sm:h-12 sm:w-12" />
                             </div>
-                            <h1 className="text-2xl sm:text-4xl font-black text-zinc-900 dark:text-zinc-50 leading-tight">
+                            <h1 className="text-xl sm:text-3xl md:text-4xl font-black text-zinc-900 dark:text-zinc-50 leading-tight break-words [overflow-wrap:anywhere]">
                                 {translateUI(language, "Thi thử môn {__AI_UI_0__}", "Mock Exam: {__AI_UI_0__}", [(subject)], [(subject)])}
                             </h1>
-                            <p className="text-zinc-500 text-sm mt-2">
+                            <p className="text-zinc-500 text-xs sm:text-sm mt-2 leading-relaxed">
                                 {translateUI(language, 'Chọn các chương bạn muốn thi thử, sau đó chọn đề 40 hoặc 60 câu.', 'Select chapters to include, then choose a 40-question or 60-question exam.')}
                             </p>
                         </div>
@@ -553,23 +553,23 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                                         [quiz.id!]: !prev[quiz.id!]
                                                     }));
                                                 }}
-                                                className={`flex items-center justify-between p-3.5 rounded-2xl border-2 transition-all cursor-pointer select-none ${isChecked
+                                                className={`flex items-center justify-between gap-2 p-3 sm:p-3.5 rounded-2xl border-2 transition-all cursor-pointer select-none ${isChecked
                                                         ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-900/20'
                                                         : 'border-zinc-150 dark:border-zinc-800/80 bg-white dark:bg-zinc-900/40 hover:border-zinc-200 dark:hover:border-zinc-700'
                                                     }`}
                                             >
-                                                <div className="flex items-center gap-3">
+                                                <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
                                                     <div className={`w-5 h-5 rounded flex items-center justify-center border transition-all ${isChecked
                                                             ? 'bg-indigo-500 border-indigo-500 text-white'
                                                             : 'border-zinc-300 dark:border-zinc-700'
                                                         }`}>
                                                         {isChecked && <Check className="w-4 h-4 stroke-[3px]" />}
                                                     </div>
-                                                    <div className="flex items-center gap-2">
+                                                    <div className="flex items-start gap-2 min-w-0">
                                                         <BookOpen className="h-4 w-4 text-indigo-500 shrink-0" />
-                                                        <span className="text-sm font-bold text-zinc-800 dark:text-zinc-100 line-clamp-1 flex items-center gap-1">
+                                                        <span className="text-xs sm:text-sm font-bold text-zinc-800 dark:text-zinc-100 leading-snug break-words [overflow-wrap:anywhere]">
                                                             {quiz.chapter !== undefined && quiz.chapter !== null && (quiz.chapter as any) !== "" ? (
-                                                                <span className="text-indigo-600 dark:text-indigo-400 font-extrabold mr-1 shrink-0">
+                                                                <span className="text-indigo-600 dark:text-indigo-400 font-extrabold mr-1">
                                                                     [{translateUI(language, "Chương {__AI_UI_0__}", "Ch {__AI_UI_0__}", [(quiz.chapter)], [(quiz.chapter)])}]
                                                                 </span>
                                                             ) : null}
@@ -577,7 +577,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                                         </span>
                                                     </div>
                                                 </div>
-                                                <span className="text-xs font-semibold px-2.5 py-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 rounded-lg shrink-0">
+                                                <span className="text-[10px] sm:text-xs font-semibold px-2 sm:px-2.5 py-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 rounded-lg shrink-0 whitespace-nowrap">
                                                     {validCount} {translateUI(language, 'câu', 'qs')}
                                                 </span>
                                             </motion.div>
@@ -585,28 +585,28 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                     })}
                                 </div>
 
-                                <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-150 dark:border-zinc-800 space-y-2 text-sm mt-4">
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-zinc-500 font-medium">
+                                <div className="p-3 sm:p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-150 dark:border-zinc-800 space-y-2 text-xs sm:text-sm mt-4">
+                                    <div className="flex justify-between items-start gap-3">
+                                        <span className="text-zinc-500 font-medium leading-snug">
                                             {translateUI(language, 'Đã chọn:', 'Selected Chapters:')}
                                         </span>
-                                        <span className="font-bold text-zinc-800 dark:text-zinc-200">
+                                        <span className="font-bold text-zinc-800 dark:text-zinc-200 text-right whitespace-nowrap">
                                             {selectedCount} / {quizzes.length} {translateUI(language, 'chương', 'chapters')}
                                         </span>
                                     </div>
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-zinc-500 font-medium">
+                                    <div className="flex justify-between items-start gap-3">
+                                        <span className="text-zinc-500 font-medium leading-snug">
                                             {translateUI(language, 'Tổng số câu hỏi sẽ thi:', 'Total questions:')}
                                         </span>
-                                        <span className="font-bold text-indigo-600 dark:text-indigo-400">
+                                        <span className="font-bold text-indigo-600 dark:text-indigo-400 text-right whitespace-nowrap">
                                             {examQuestionCount} {translateUI(language, 'câu hỏi', 'questions')}
                                         </span>
                                     </div>
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-zinc-500 font-medium">
+                                    <div className="flex justify-between items-start gap-3">
+                                        <span className="text-zinc-500 font-medium leading-snug">
                                             {translateUI(language, 'Thời gian làm bài:', 'Time Limit:')}
                                         </span>
-                                        <span className="font-bold text-zinc-800 dark:text-zinc-200">
+                                        <span className="font-bold text-zinc-800 dark:text-zinc-200 text-right whitespace-nowrap">
                                             {Math.round(getExamTimeLimit(examQuestionCount) / 60)} {translateUI(language, 'phút', 'minutes')}
                                         </span>
                                     </div>
@@ -659,14 +659,14 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                         </h3>
                         <div className="space-y-3">
                             {leaderboard.map((r, i) => (
-                                <div key={r.id} className="flex items-center justify-between p-4 bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-zinc-100 dark:border-zinc-800">
+                                <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:gap-4 p-3 sm:p-4 bg-white dark:bg-zinc-900 rounded-2xl shadow-sm border border-zinc-100 dark:border-zinc-800">
                                     <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                                         <span className={`w-8 h-8 rounded-full flex items-center justify-center font-bold shrink-0 ${i === 0 ? 'bg-yellow-100 text-yellow-700' : 'bg-zinc-100 text-zinc-600'}`}>{i + 1}</span>
-                                        <span className="font-bold truncate text-sm sm:text-base">{r.userName}</span>
+                                        <span className="font-bold break-words [overflow-wrap:anywhere] text-sm sm:text-base min-w-0">{r.userName}</span>
                                     </div>
-                                    <div className="flex items-center gap-4 sm:gap-6 shrink-0">
-                                        <span className="text-indigo-600 font-black text-sm sm:text-base">{r.score}/{r.totalQuestions}</span>
-                                        <span className="text-[10px] sm:text-xs text-zinc-400 font-mono">{formatCountdown(Math.floor(r.timeTakenMs / 1000))}</span>
+                                    <div className="flex items-center gap-2 sm:gap-4 md:gap-6 shrink-0">
+                                        <span className="text-indigo-600 font-black text-xs sm:text-sm md:text-base whitespace-nowrap">{r.score}/{r.totalQuestions}</span>
+                                        <span className="text-[9px] sm:text-xs text-zinc-400 font-mono whitespace-nowrap">{formatCountdown(Math.floor(r.timeTakenMs / 1000))}</span>
                                     </div>
                                 </div>
                             ))}
@@ -684,34 +684,34 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
         <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
             <Navbar />
 
-            <main className="pt-24 md:pt-32 px-4 md:px-6 max-w-4xl mx-auto pb-20">
-                <div className="flex flex-col sm:flex-row justify-between items-center bg-indigo-50 dark:bg-indigo-900/20 p-3 md:p-4 rounded-xl sticky top-20 z-10 backdrop-blur-md shadow-sm gap-2 sm:gap-0">
-                    <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 rounded-xl flex items-center justify-center">
+            <main className="pt-24 px-3 sm:px-5 md:px-6 max-w-4xl mx-auto pb-16 sm:pb-20">
+                <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] items-center bg-indigo-50 dark:bg-indigo-900/20 p-2.5 sm:p-3 md:p-4 rounded-xl sticky top-20 z-10 backdrop-blur-md shadow-sm gap-2">
+                    <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                        <div className="w-8 h-8 sm:w-9 sm:h-9 bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 rounded-xl flex items-center justify-center shrink-0">
                             <BookOpen className="h-5 w-5" />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                             <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest leading-none mb-1">
                                 {translateUI(language, 'Đang thi thử môn', 'Mock exam')}
                             </p>
-                            <p className="text-sm font-black truncate max-w-[180px] text-zinc-900 dark:text-zinc-50">{subject}</p>
+                            <p className="text-xs sm:text-sm font-black truncate max-w-[150px] sm:max-w-[220px] md:max-w-[260px] text-zinc-900 dark:text-zinc-50">{subject}</p>
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-4">
-                        <span className={`flex items-center gap-2 rounded-xl px-3 py-1.5 font-mono text-lg font-bold ${timeLeft < 300 ? 'bg-red-50 text-red-600 animate-pulse' : 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400'}`}>
+                    <div className="flex items-center justify-between sm:justify-end gap-2 sm:gap-3">
+                        <span className={`flex items-center gap-1.5 sm:gap-2 rounded-xl px-2.5 sm:px-3 py-1.5 font-mono text-base sm:text-lg font-bold ${timeLeft < 300 ? 'bg-red-50 text-red-600 animate-pulse' : 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400'}`}>
                             <Timer className="h-4 w-4" />
                             {formatCountdown(timeLeft)}
                         </span>
                         {!isSubmitted && (
-                            <div className="flex items-center gap-3">
-                                <span className="text-sm text-[rgb(var(--muted-foreground))]">
+                            <div className="flex items-center gap-2 sm:gap-3">
+                                <span className="text-xs sm:text-sm whitespace-nowrap text-[rgb(var(--muted-foreground))]">
                                     {answeredCount} / {questions.length}
                                 </span>
                                 <Button
                                     size="sm"
                                     onClick={() => setConfirmOpen(true)}
-                                    className="rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold h-8 px-3"
+                                    className="rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold h-8 px-2.5 sm:px-3"
                                 >
                                     {translateUI(language, 'Nộp bài', 'Submit')}
                                 </Button>
@@ -722,14 +722,14 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
 
                 {!isSubmitted && questions.length > 0 && (
                     <div className="space-y-6 pt-6">
-                        <div className="p-4 md:p-6 bg-white dark:bg-zinc-900 rounded-[2rem] border border-zinc-150 dark:border-zinc-800 shadow-sm space-y-4">
-                            <div className="flex justify-between items-center text-xs font-bold text-zinc-400 uppercase tracking-widest">
+                        <div className="p-3 sm:p-4 md:p-6 bg-white dark:bg-zinc-900 rounded-2xl sm:rounded-[2rem] border border-zinc-150 dark:border-zinc-800 shadow-sm space-y-3 sm:space-y-4">
+                            <div className="flex justify-between items-center gap-2 text-[10px] sm:text-xs font-bold text-zinc-400 uppercase tracking-widest">
                                 <span>{translateUI(language, 'Bản đồ câu hỏi', 'Question Map')}</span>
-                                <span className="text-indigo-600 dark:text-indigo-400">
+                                <span className="text-indigo-600 dark:text-indigo-400 text-right">
                                     {answeredCount} / {questions.length} {translateUI(language, 'đã làm', 'answered')}
                                 </span>
                             </div>
-                            <div className="flex flex-wrap gap-2 md:gap-3">
+                            <div className="grid grid-cols-[repeat(auto-fit,minmax(2.25rem,2.75rem))] justify-start gap-1.5 sm:gap-2 md:gap-3">
                                 {questions.map((_, index) => {
                                     const answer = answers[index];
                                     const isAnswered = answer !== undefined && (Array.isArray(answer)
@@ -740,9 +740,9 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                         <button
                                             key={index}
                                             onClick={() => setActiveQuestionIndex(index)}
-                                            className={`w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl font-bold text-sm md:text-base transition-all flex items-center justify-center border-2 ${
+                                            className={`w-9 h-9 sm:w-10 sm:h-10 md:w-12 md:h-12 rounded-lg sm:rounded-xl md:rounded-2xl font-bold text-sm md:text-base transition-all flex items-center justify-center border-2 ${
                                                 isActive
-                                                    ? 'border-indigo-500 bg-indigo-600 text-white shadow-lg shadow-indigo-500/30 scale-110 z-10'
+                                                    ? 'border-indigo-500 bg-indigo-600 text-white shadow-lg shadow-indigo-500/30 sm:scale-105 z-10'
                                                     : isAnswered
                                                         ? 'border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-400 hover:border-indigo-300'
                                                         : 'border-zinc-200 bg-zinc-50 text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/40 dark:text-zinc-400 hover:border-zinc-300'
@@ -783,20 +783,20 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                             />
                         </div>
 
-                        <div className="flex justify-between items-center bg-white dark:bg-zinc-900 p-4 md:p-6 rounded-[2rem] border border-zinc-150 dark:border-zinc-800 shadow-md">
+                        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 bg-white dark:bg-zinc-900 p-3 sm:p-4 md:p-6 rounded-2xl sm:rounded-[2rem] border border-zinc-150 dark:border-zinc-800 shadow-md">
                             <Button
                                 variant="outline"
                                 disabled={activeQuestionIndex === 0}
                                 onClick={() => setActiveQuestionIndex(index => Math.max(0, index - 1))}
-                                className="rounded-2xl px-4 md:px-6 font-bold h-12"
+                                className="rounded-xl sm:rounded-2xl px-2 sm:px-4 md:px-6 font-bold h-11 sm:h-12 text-xs sm:text-sm min-w-0"
                             >
                                 <ArrowLeft className="h-5 w-5 mr-1 hidden sm:block" />
-                                {translateUI(language, 'Quay lại', 'Previous')}
+                                <span className="truncate">{translateUI(language, 'Quay lại', 'Previous')}</span>
                             </Button>
 
-                            <span className="font-extrabold text-sm md:text-base text-zinc-500 dark:text-zinc-400 text-center">
+                            <span className="font-extrabold text-xs sm:text-sm md:text-base text-zinc-500 dark:text-zinc-400 text-center whitespace-nowrap px-1">
                                 <span className="text-zinc-900 dark:text-zinc-100">{activeQuestionIndex + 1}</span> / {questions.length}
-                                <span className="block text-[10px] font-medium text-zinc-400">
+                                <span className="hidden sm:block text-[10px] font-medium text-zinc-400">
                                     {translateUI(language, "← → · 1–4: đáp án A–D", "← → · 1–4: answers A–D")}
                                 </span>
                             </span>
@@ -804,17 +804,17 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                             {activeQuestionIndex < questions.length - 1 ? (
                                 <Button
                                     onClick={() => setActiveQuestionIndex(index => Math.min(questions.length - 1, index + 1))}
-                                    className="rounded-2xl px-4 md:px-6 font-bold h-12 bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/20"
+                                    className="justify-self-end rounded-xl sm:rounded-2xl px-2 sm:px-4 md:px-6 font-bold h-11 sm:h-12 text-xs sm:text-sm min-w-0 bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/20"
                                 >
-                                    {translateUI(language, 'Tiếp theo', 'Next')}
+                                    <span className="truncate">{translateUI(language, 'Tiếp theo', 'Next')}</span>
                                     <ArrowRight className="h-5 w-5 ml-1 hidden sm:block" />
                                 </Button>
                             ) : (
                                 <Button
                                     onClick={() => setConfirmOpen(true)}
-                                    className="rounded-2xl px-4 md:px-6 font-bold h-12 bg-green-600 text-white hover:bg-green-700 shadow-lg shadow-green-500/25"
+                                    className="justify-self-end rounded-xl sm:rounded-2xl px-2 sm:px-4 md:px-6 font-bold h-11 sm:h-12 text-xs sm:text-sm min-w-0 bg-green-600 text-white hover:bg-green-700 shadow-lg shadow-green-500/25"
                                 >
-                                    {translateUI(language, 'Nộp bài', 'Submit')}
+                                    <span className="truncate">{translateUI(language, 'Nộp bài', 'Submit')}</span>
                                 </Button>
                             )}
                         </div>
@@ -823,19 +823,19 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
 
                 {isSubmitted && (
                     <>
-                        <div className="mt-6 p-8 md:p-10 bg-indigo-900/10 border border-indigo-500/20 rounded-[2rem] text-center space-y-6">
-                            <div className="mx-auto w-16 h-16 bg-yellow-100 text-yellow-600 rounded-2xl flex items-center justify-center">
-                                <Trophy className="h-8 w-8" />
+                        <div className="mt-4 sm:mt-6 p-4 sm:p-8 md:p-10 bg-indigo-900/10 border border-indigo-500/20 rounded-2xl sm:rounded-[2rem] text-center space-y-4 sm:space-y-6">
+                            <div className="mx-auto w-14 h-14 sm:w-16 sm:h-16 bg-yellow-100 text-yellow-600 rounded-2xl flex items-center justify-center">
+                                <Trophy className="h-7 w-7 sm:h-8 sm:w-8" />
                             </div>
-                            <h2 className="text-2xl font-black">{translateUI(language, 'Kết quả thi thử', 'Mock Exam Result')}</h2>
-                            <p className="text-5xl font-black text-indigo-600">
-                                {score} <span className="text-2xl text-zinc-400">/ {questions.length}</span>
+                            <h2 className="text-xl sm:text-2xl font-black">{translateUI(language, 'Kết quả thi thử', 'Mock Exam Result')}</h2>
+                            <p className="text-4xl sm:text-5xl font-black text-indigo-600 break-words">
+                                {score} <span className="text-xl sm:text-2xl text-zinc-400">/ {questions.length}</span>
                             </p>
-                            <div className="flex justify-center gap-4">
-                                <Button variant="outline" onClick={() => window.location.reload()} className="h-12 rounded-2xl px-8 font-bold">
+                            <div className="flex flex-col sm:flex-row justify-center gap-2.5 sm:gap-4">
+                                <Button variant="outline" onClick={() => window.location.reload()} className="w-full sm:w-auto h-11 sm:h-12 rounded-xl sm:rounded-2xl px-4 sm:px-8 text-sm sm:text-base font-bold">
                                     {translateUI(language, 'Thử lại bài mới', 'Try another exam')}
                                 </Button>
-                                <Button onClick={() => router.push('/courses')} className="h-12 rounded-2xl px-8 font-bold bg-indigo-600">
+                                <Button onClick={() => router.push('/courses')} className="w-full sm:w-auto h-11 sm:h-12 rounded-xl sm:rounded-2xl px-4 sm:px-8 text-sm sm:text-base font-bold bg-indigo-600">
                                     {translateUI(language, 'Về trang chủ', 'Go to courses')}
                                 </Button>
                             </div>
