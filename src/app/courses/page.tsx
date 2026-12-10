@@ -14,6 +14,7 @@ import { CourseDetailsModal } from "@/components/quiz/CourseDetailsModal";
 import { getQuizByAccessCode } from "@/services/quizService";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
+import { LustioMascot } from "@/components/character/LustioMascot";
 
 export default function CoursesPage() {
     return (
@@ -186,7 +187,7 @@ function CoursesContent() {
                             </motion.div>
                         ) : (
                             <>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+                                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                                     {Object.entries(
                                         filteredQuizzes.reduce((acc, quiz) => {
                                             const subject = quiz.subject?.trim() || (translateUI(language, "Khác", "Others"));
@@ -200,7 +201,7 @@ function CoursesContent() {
                                             <div
                                                 key={subject}
                                                 onClick={() => setModalSubject({ subject, quizzes: rawQuizzes })}
-                                                className="group relative h-48 w-full cursor-pointer overflow-hidden rounded-2xl shadow-sm transition-all hover:-translate-y-1 hover:shadow-xl hover:ring-2 hover:ring-sky-400/50 sm:h-56"
+                                                className="group relative h-[260px] w-full cursor-pointer overflow-hidden rounded-[20px] border-3 border-[rgb(var(--border))]/75 shadow-[6px_7px_0_rgba(49,55,91,0.14)] transition-all hover:-translate-y-1.5 hover:shadow-[8px_10px_0_rgba(49,55,91,0.18)] sm:h-[280px]"
                                             >
                                                 <div 
                                                     className={`absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105 ${imageUrl ? "" : "bg-gradient-to-br from-sky-800 via-blue-700 to-cyan-600"}`}
@@ -209,16 +210,21 @@ function CoursesContent() {
                                                 <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/10 group-hover:from-black/80 transition-colors duration-300" />
                                                 
                                                 {/* Content */}
-                                                <div className="absolute inset-0 p-6 flex flex-col justify-end items-start text-left z-10">
-                                                    <div className="w-12 h-12 rounded-xl bg-white/20 backdrop-blur-md text-white flex items-center justify-center mb-auto opacity-0 group-hover:opacity-100 transition-opacity duration-300 shadow-xl">
-                                                        <BookOpen className="h-6 w-6" />
+                                                <div className="absolute inset-0 z-10 flex flex-col items-start p-5 text-left">
+                                                    <div className="flex w-full items-start justify-between">
+                                                        <div className="flex h-14 w-14 items-center justify-center border-3 border-white/80 bg-[rgb(var(--card))]/95 shadow-[4px_4px_0_rgba(49,55,91,0.22)]">
+                                                            <LustioMascot className="h-12 w-12" mood="happy" />
+                                                        </div>
+                                                        <span className="border-2 border-white/80 bg-yellow-400 px-3 py-1.5 text-sm font-black text-indigo-950 shadow-[3px_3px_0_rgba(49,55,91,0.25)]">
+                                                            LV.{rawQuizzes.length}
+                                                        </span>
                                                     </div>
                                                     
-                                                    <h3 className="text-2xl font-black text-white line-clamp-2 leading-tight mb-2 drop-shadow-md">
+                                                    <h3 className="mt-auto text-[26px] font-black leading-[1.08] text-white line-clamp-2 drop-shadow-[3px_3px_0_rgba(49,55,91,0.85)]">
                                                         {subject}
                                                     </h3>
-                                                    <div className="flex items-center gap-2">
-                                                        <span className="text-xs font-bold text-sky-100 bg-sky-600/80 backdrop-blur-sm px-3 py-1 rounded-full shadow-sm">
+                                                    <div className="mt-3 flex items-center gap-2">
+                                                        <span className="border-2 border-white/70 bg-sky-600 px-3 py-1.5 text-sm font-black text-white shadow-[3px_3px_0_rgba(49,55,91,0.35)]">
                                                             {rawQuizzes.length} {translateUI(language, 'chương/đề', 'chapters')}
                                                         </span>
                                                     </div>
@@ -238,7 +244,7 @@ function CoursesContent() {
                                             onClick={() => setModalSubject(null)}
                                         >
                                             <motion.div
-                                                className="bg-white dark:bg-zinc-900 w-full max-w-5xl max-h-[90vh] rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col border dark:border-zinc-800 relative"
+                                                className="relative flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden border-3 border-[rgb(var(--border))] bg-[rgb(var(--card))] shadow-[8px_8px_0_rgba(49,55,91,0.18)]"
                                                 initial={{ scale: 0.95, y: 20 }}
                                                 animate={{ scale: 1, y: 0 }}
                                                 exit={{ scale: 0.95, y: 20 }}
@@ -249,8 +255,8 @@ function CoursesContent() {
                                                     <div className="flex items-center gap-4">
                                                         <div className="h-12 w-1.5 bg-sky-600 rounded-full" />
                                                         <div>
-                                                            <h2 className="text-3xl font-black text-zinc-900 dark:text-zinc-50 mb-1">{modalSubject.subject}</h2>
-                                                            <p className="text-sm font-medium text-zinc-500">
+                                                            <h2 className="mb-1 text-4xl font-black text-[rgb(var(--foreground))]">{modalSubject.subject}</h2>
+                                                            <p className="text-base font-bold text-[rgb(var(--muted-foreground))]">
                                                                 {modalSubject.quizzes.length} {translateUI(language, 'chương/đề được tìm thấy', 'chapters found')}
                                                             </p>
                                                         </div>
@@ -295,7 +301,7 @@ function CoursesContent() {
                                                 </div>
 
                                                 {/* Body */}
-                                                <div className="p-6 md:p-8 overflow-y-auto bg-zinc-50/50 dark:bg-zinc-950/50 flex-1">
+                                                <div className="flex-1 overflow-y-auto bg-[rgb(var(--background))]/55 p-6 md:p-8">
                                                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                                                         {[...modalSubject.quizzes].sort((a, b) => {
                                                             const aVal = a.chapter !== undefined && a.chapter !== null && (a.chapter as any) !== "" ? Number(a.chapter) : Infinity;
@@ -303,28 +309,28 @@ function CoursesContent() {
                                                             if (aVal === bVal) return (a.title || "").localeCompare(b.title || "");
                                                             return aVal - bVal;
                                                         }).map(quiz => (
-                                                            <Card key={quiz.id} className="border-none shadow-md hover:shadow-xl transition-all duration-300 bg-white dark:bg-zinc-900 rounded-3xl overflow-hidden group hover:ring-2 ring-sky-500/50 flex flex-col relative">
+                                                            <Card key={quiz.id} className="relative flex flex-col overflow-hidden border-3 border-[rgb(var(--border))]/75 bg-[rgb(var(--card))] shadow-[6px_7px_0_rgba(49,55,91,0.13)] transition-all duration-300 group hover:-translate-y-1 hover:shadow-[8px_10px_0_rgba(49,55,91,0.18)]">
                                                                 {/* Course Thumbnail */}
                                                                 <div 
-                                                                    className={`relative h-32 w-full bg-cover bg-center ${quiz.imageUrl ? "" : "bg-gradient-to-br from-sky-800 via-blue-700 to-cyan-600"}`}
+                                                                    className={`relative h-40 w-full border-b-3 border-[rgb(var(--border))]/70 bg-cover bg-center ${quiz.imageUrl ? "" : "bg-gradient-to-br from-sky-700 via-blue-600 to-cyan-500"}`}
                                                                     style={quiz.imageUrl ? { backgroundImage: `url('${quiz.imageUrl}')` } : undefined}
                                                                 >
                                                                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
                                                                     <div className="absolute bottom-3 left-4 right-4 flex justify-between items-end">
                                                                         {quiz.chapter !== undefined && quiz.chapter !== null && (quiz.chapter as any) !== "" && (
-                                                                            <span className="px-3 py-1 bg-sky-500/90 backdrop-blur-sm text-white text-xs font-black rounded-lg shadow-sm">
+                                                                            <span className="border-2 border-white/80 bg-sky-600 px-3 py-1.5 text-sm font-black text-white shadow-[3px_3px_0_rgba(49,55,91,0.45)]">
                                                                                 {translateUI(language, 'CHƯƠNG', 'CH')} {quiz.chapter}
                                                                             </span>
                                                                         )}
-                                                                        <span className="px-3 py-1 bg-zinc-900/80 backdrop-blur-sm text-white text-xs font-bold rounded-lg ml-auto shadow-sm">
+                                                                        <span className="ml-auto border-2 border-white/80 bg-indigo-950 px-3 py-1.5 text-sm font-black text-yellow-300 shadow-[3px_3px_0_rgba(49,55,91,0.45)]">
                                                                             {quiz.questions?.length || 0} {translateUI(language, 'CÂU', 'QS')}
                                                                         </span>
                                                                     </div>
                                                                 </div>
 
-                                                                <div className="p-5 flex-1 flex flex-col">
+                                                                <div className="flex flex-1 flex-col p-6">
                                                                     <div className="flex justify-between items-start mb-2">
-                                                                        <h3 className="font-bold text-lg line-clamp-2 leading-snug group-hover:text-sky-600 transition-colors">
+                                                                        <h3 className="line-clamp-2 text-xl font-black leading-tight text-[rgb(var(--foreground))] group-hover:text-sky-700 dark:group-hover:text-sky-300">
                                                                             {quiz.title}
                                                                         </h3>
                                                                         <Button
@@ -339,13 +345,13 @@ function CoursesContent() {
                                                                             <Share2 className="h-4 w-4" />
                                                                         </Button>
                                                                     </div>
-                                                                    <p className="text-sm text-zinc-500 line-clamp-2 mb-4 flex-1">
+                                                                    <p className="mb-5 flex-1 line-clamp-2 text-[15px] font-semibold leading-6 text-[rgb(var(--muted-foreground))]">
                                                                         {quiz.description || (translateUI(language, "Không có mô tả", "No description"))}
                                                                     </p>
                                                                     <div className="flex gap-2 mt-auto pt-4 border-t border-zinc-100 dark:border-zinc-800/50">
                                                                         <Button 
                                                                             variant="secondary" 
-                                                                            className="flex-1 rounded-xl text-sm h-10 font-bold bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700"
+                                                                            className="h-12 flex-1 text-sm font-black"
                                                                             onClick={() => {
                                                                                 setSelectedQuiz(quiz);
                                                                                 setIsDetailsOpen(true);
@@ -354,7 +360,7 @@ function CoursesContent() {
                                                                             {t.common.details}
                                                                         </Button>
                                                                         <Link href={`/courses/${quiz.id}`} className="flex-[1.5]">
-                                                                            <Button className="w-full rounded-xl text-sm h-10 bg-sky-600 hover:bg-sky-700 text-white font-bold shadow-md shadow-sky-500/20">
+                                                                            <Button className="h-12 w-full text-sm font-black bg-sky-600 text-white">
                                                                                 {translateUI(language, 'Làm bài', 'Start')}
                                                                             </Button>
                                                                         </Link>
