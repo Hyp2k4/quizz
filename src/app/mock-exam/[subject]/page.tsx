@@ -3,11 +3,10 @@ import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState, use, useRef } from "react";
 import {
-    getMockExamQuestions,
     saveMockExamResult,
     getMockExamLeaderboard,
     createNotification,
-    getQuizzesBySubject
+    getAllPublicQuizzesBySubject
 } from "@/services/quizService";
 import { Navbar } from "@/components/layout/Navbar";
 import { AnswerRevealModeSelector, type AnswerRevealMode } from "@/components/quiz/AnswerRevealModeSelector";
@@ -34,6 +33,8 @@ const formatCountdown = (seconds: number) => {
     const s = seconds % 60;
     return `${m}:${s < 10 ? '0' : ''}${s}`;
 };
+
+const getExamTimeLimit = (questionCount: number) => Math.max(300, questionCount * 90);
 
 // Reuse arraysEqual
 const arraysEqual = (a: any[], b: any[]) => {
@@ -213,7 +214,6 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
 
     const [quizzes, setQuizzes] = useState<any[]>([]);
     const [selectedQuizzes, setSelectedQuizzes] = useState<Record<string, boolean>>({});
-    const [examQuestionLimit, setExamQuestionLimit] = useState<40 | 60>(40);
     const [questions, setQuestions] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [isStarted, setIsStarted] = useState(false);
@@ -258,21 +258,10 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
             return;
         }
 
-        // Pick up to the selected limit of questions randomly
+        // Include every eligible question from the selected chapters.
         const shuffled = pool.sort(() => Math.random() - 0.5);
-        const examQuestions = shuffled.slice(0, examQuestionLimit);
-
-        setQuestions(examQuestions);
-
-        // Calculate limit: 40 qs -> 60 mins, 60 qs -> 90 mins
-        const chosenLimit = examQuestionLimit;
-        const timeLimitForMode = chosenLimit === 40 ? 3600 : 5400;
-
-        // Scale time limit down if there are fewer questions than the selected limit
-        const limit = examQuestions.length >= chosenLimit
-            ? timeLimitForMode
-            : Math.max(300, Math.round((examQuestions.length / chosenLimit) * timeLimitForMode));
-
+        setQuestions(shuffled);
+        const limit = getExamTimeLimit(shuffled.length);
         setTimeLeft(limit);
         setTotalTimeLimit(limit);
 
@@ -284,7 +273,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
             setLoading(true);
             try {
                 getOpenGradingConfig().then(setOpenGradingCfg).catch(() => {});
-                const subjectQuizzes = await getQuizzesBySubject(subject, undefined, 100);
+                const subjectQuizzes = await getAllPublicQuizzesBySubject(subject);
                 const sortedQuizzes = [...subjectQuizzes].sort((a, b) => {
                     const aVal = a.chapter !== undefined && a.chapter !== null && (a.chapter as any) !== "" ? Number(a.chapter) : Infinity;
                     const bVal = b.chapter !== undefined && b.chapter !== null && (b.chapter as any) !== "" ? Number(b.chapter) : Infinity;
@@ -492,7 +481,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                 {translateUI(language, "Thi thử môn {__AI_UI_0__}", "Mock Exam: {__AI_UI_0__}", [(subject)], [(subject)])}
                             </h1>
                             <p className="text-zinc-500 text-sm mt-2">
-                                {translateUI(language, 'Chọn các chương bạn muốn thi thử. Hệ thống sẽ lấy ngẫu nhiên tối đa 40 câu hỏi và tính giờ làm bài.', 'Select chapters to include in your mock exam. Up to 40 random questions will be drawn with a countdown timer.')}
+                                {translateUI(language, 'Chọn các chương bạn muốn thi thử. Bài thi sẽ gồm tất cả câu hỏi trong các chương đã chọn và được tính giờ.', 'Select chapters to include in your mock exam. The exam will include every question from the selected chapters and be timed.')}
                             </p>
                         </div>
 
@@ -577,37 +566,6 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                     })}
                                 </div>
 
-                                {/* Select questions limit and time limit */}
-                                <div className="space-y-3 pt-2">
-                                    <p className="text-xs font-bold text-zinc-400 uppercase tracking-widest">
-                                        {translateUI(language, 'Chọn số câu hỏi và thời gian thi', 'Select question count and time limit')}
-                                    </p>
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div
-                                            onClick={() => setExamQuestionLimit(40)}
-                                            className={`p-4 rounded-2xl border-2 transition-all cursor-pointer text-center flex flex-col items-center justify-center gap-1 ${examQuestionLimit === 40
-                                                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20 shadow-sm shadow-indigo-500/10'
-                                                    : 'border-zinc-150 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 hover:border-zinc-200 dark:hover:border-zinc-700'
-                                                }`}
-                                        >
-                                            <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">40</span>
-                                            <span className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{translateUI(language, '40 câu hỏi', '40 questions')}</span>
-                                            <span className="text-xs text-zinc-500">{translateUI(language, 'Thời gian: 60 phút', 'Time: 60 mins')}</span>
-                                        </div>
-                                        <div
-                                            onClick={() => setExamQuestionLimit(60)}
-                                            className={`p-4 rounded-2xl border-2 transition-all cursor-pointer text-center flex flex-col items-center justify-center gap-1 ${examQuestionLimit === 60
-                                                    ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-900/20 shadow-sm shadow-indigo-500/10'
-                                                    : 'border-zinc-150 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 hover:border-zinc-200 dark:hover:border-zinc-700'
-                                                }`}
-                                        >
-                                            <span className="text-2xl font-black text-indigo-600 dark:text-indigo-400">60</span>
-                                            <span className="text-sm font-bold text-zinc-800 dark:text-zinc-200">{translateUI(language, '60 câu hỏi', '60 questions')}</span>
-                                            <span className="text-xs text-zinc-500">{translateUI(language, 'Thời gian: 90 phút', 'Time: 90 mins')}</span>
-                                        </div>
-                                    </div>
-                                </div>
-
                                 <div className="p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-150 dark:border-zinc-800 space-y-2 text-sm mt-4">
                                     <div className="flex justify-between items-center">
                                         <span className="text-zinc-500 font-medium">
@@ -619,10 +577,10 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                     </div>
                                     <div className="flex justify-between items-center">
                                         <span className="text-zinc-500 font-medium">
-                                            {translateUI(language, "Tổng số câu hỏi sẽ thi (tối đa {__AI_UI_0__}):", "Exam questions pool (max {__AI_UI_0__}):", [(examQuestionLimit)], [(examQuestionLimit)])}
+                                            {translateUI(language, 'Tổng số câu hỏi sẽ thi:', 'Total questions:')}
                                         </span>
                                         <span className="font-bold text-indigo-600 dark:text-indigo-400">
-                                            {Math.min(examQuestionLimit, totalSelectedQuestionsCount)} {translateUI(language, 'câu hỏi', 'questions')}
+                                            {totalSelectedQuestionsCount} {translateUI(language, 'câu hỏi', 'questions')}
                                         </span>
                                     </div>
                                     <div className="flex justify-between items-center">
@@ -630,7 +588,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                             {translateUI(language, 'Thời gian làm bài:', 'Time Limit:')}
                                         </span>
                                         <span className="font-bold text-zinc-800 dark:text-zinc-200">
-                                            {Math.round((Math.min(examQuestionLimit, totalSelectedQuestionsCount) >= examQuestionLimit ? (examQuestionLimit === 40 ? 3600 : 5400) : Math.max(300, Math.round((Math.min(examQuestionLimit, totalSelectedQuestionsCount) / examQuestionLimit) * (examQuestionLimit === 40 ? 3600 : 5400)))) / 60)} {translateUI(language, 'phút', 'minutes')}
+                                            {Math.round(getExamTimeLimit(totalSelectedQuestionsCount) / 60)} {translateUI(language, 'phút', 'minutes')}
                                         </span>
                                     </div>
                                 </div>

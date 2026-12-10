@@ -1,9 +1,7 @@
 export const UI_TRANSLATION_CATALOG: readonly string[] = [
   "(No answer)",
   "0 disables fuzzy, 1 allows 1 char off.",
-  "40 questions",
   "50/50 Elim",
-  "60 questions",
   "A brighter way to learn",
   "A class member",
   "A community quiz.",

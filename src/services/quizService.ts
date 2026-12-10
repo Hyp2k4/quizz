@@ -561,8 +561,7 @@ export const getAllPublicQuizzesBySubject = async (subject: string): Promise<Qui
 
 export const getMockExamQuestions = async (subject: string): Promise<Question[]> => {
     try {
-        // Fetch more quizzes to get a diverse pool of questions
-        const quizzes = await getQuizzesBySubject(subject, undefined, 50);
+        const quizzes = await getAllPublicQuizzesBySubject(subject);
         
         let allQuestions: Question[] = [];
         quizzes.forEach(quiz => {
@@ -572,9 +571,7 @@ export const getMockExamQuestions = async (subject: string): Promise<Question[]>
             allQuestions = [...allQuestions, ...filtered];
         });
         
-        // Shuffle and pick 40
-        const shuffled = allQuestions.sort(() => Math.random() - 0.5);
-        return shuffled.slice(0, 40);
+        return allQuestions.sort(() => Math.random() - 0.5);
     } catch (error) {
         console.error("Error fetching mock questions:", error);
         return [];
@@ -583,8 +580,7 @@ export const getMockExamQuestions = async (subject: string): Promise<Question[]>
 
 export const getAllSubjectQuestions = async (subject: string): Promise<Question[]> => {
     try {
-        // Fetch all quizzes for this subject (up to 100 for now)
-        const quizzes = await getQuizzesBySubject(subject, undefined, 100);
+        const quizzes = await getAllPublicQuizzesBySubject(subject);
         
         let allQuestions: Question[] = [];
         quizzes.forEach(quiz => {
