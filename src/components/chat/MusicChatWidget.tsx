@@ -30,6 +30,7 @@ import {
     saveMusicTrack,
     subscribeToMusicTracks,
 } from "@/services/musicService";
+import { LustioMascot } from "@/components/character/LustioMascot";
 
 interface ConversationMessage {
     role: "user" | "bot";
@@ -517,12 +518,12 @@ export function MusicChatWidget() {
                 transition={{ duration: 0.18 }}
                 aria-label={translateUI(language, "Chatbot phát nhạc", "Music chatbot")}
                 aria-hidden={!isOpen}
-                className={`absolute bottom-16 left-0 flex h-[min(680px,calc(100vh-110px))] w-[380px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900 ${isOpen ? "" : "pointer-events-none"}`}
+                className={`absolute bottom-16 left-0 flex h-[min(680px,calc(100vh-110px))] w-[380px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[18px] border-3 border-[rgb(var(--border))]/70 bg-[rgb(var(--card))] shadow-[5px_6px_0_rgba(49,55,91,0.14),0_18px_40px_rgba(49,55,91,0.16)] ${isOpen ? "" : "pointer-events-none"}`}
             >
-                        <div className="flex items-center justify-between bg-gradient-to-r from-violet-600 to-sky-500 p-4 text-white">
+                        <div className="flex items-center justify-between border-b-4 border-[rgb(var(--border))] bg-violet-700 p-4 text-white">
                             <div className="flex items-center gap-3">
-                                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20">
-                                    <Music2 className="h-5 w-5" />
+                                <div className="flex h-12 w-12 items-center justify-center border-2 border-white/70 bg-white/15">
+                                    <LustioMascot className="h-11 w-11" mood="music" />
                                 </div>
                                 <div>
                                     <h2 className="font-bold">{translateUI(language, "Bạn đồng hành âm nhạc", "Music companion")}</h2>
@@ -652,9 +653,9 @@ export function MusicChatWidget() {
                     ? translateUI(language, "Đóng chatbot nhạc", "Close music chatbot")
                     : translateUI(language, "Mở chatbot nhạc", "Open music chatbot")}
                 aria-expanded={isOpen}
-                className="relative flex h-14 w-14 items-center justify-center rounded-full bg-violet-600 text-white shadow-xl hover:bg-violet-700"
+                className="relative flex h-16 w-16 items-center justify-center overflow-hidden bg-violet-700 p-1 text-white hover:bg-violet-600"
             >
-                {isOpen ? <X className="h-6 w-6" /> : <Music2 className="h-6 w-6" />}
+                {isOpen ? <X className="h-6 w-6" /> : <LustioMascot className="h-14 w-14" mood="music" />}
             </motion.button>
         </div>
     );

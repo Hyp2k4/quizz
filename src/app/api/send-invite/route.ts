@@ -26,7 +26,7 @@ export async function POST(request: Request) {
                         Chấp nhận lời mời
                     </a>
                 </div>
-                <p style="font-size: 11px; color: #999;">Đây là email tự động từ hệ thống Lustio Quizz.</p>
+                <p style="font-size: 11px; color: #999;">Đây là email tự động từ hệ thống Lustio.</p>
             </div>
         ` : `
             <div style="font-family: sans-serif; padding: 20px; color: #333;">
@@ -37,12 +37,12 @@ export async function POST(request: Request) {
                         Accept Invitation
                     </a>
                 </div>
-                <p style="font-size: 11px; color: #999;">This is an automated email from Lustio Quizz.</p>
+                <p style="font-size: 11px; color: #999;">This is an automated email from Lustio.</p>
             </div>
         `;
 
         const { data, error } = await resend.emails.send({
-            from: 'Lustio Quizz <onboarding@resend.dev>',
+            from: 'Lustio <onboarding@resend.dev>',
             to: inviteeEmail,
             subject: subject,
             html: html,

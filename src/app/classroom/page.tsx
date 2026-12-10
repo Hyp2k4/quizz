@@ -8,6 +8,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { LustioMascot } from "@/components/character/LustioMascot";
 import { ClassroomActivityDialog } from "@/components/classroom/ClassroomActivityDialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -639,7 +640,10 @@ export default function ClassroomPage() {
                                                 <div className="grid gap-3 sm:grid-cols-2">
                                                     {members.map(member => (
                                                         <div key={member.id} className="flex items-center justify-between gap-3 rounded-xl border border-[rgb(var(--border))] p-3">
-                                                            <p className="truncate font-semibold">{member.displayName}</p>
+                                                            <div className="flex min-w-0 items-center gap-3">
+                                                                <LustioMascot className="h-12 w-12 shrink-0" mood="happy" />
+                                                                <p className="truncate font-semibold">{member.displayName}</p>
+                                                            </div>
                                                             {isOwner && (
                                                                 <Button
                                                                     variant="outline"

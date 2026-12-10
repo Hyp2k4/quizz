@@ -11,7 +11,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", ...props }, ref) => {
     const variants = {
       primary:
-        "bg-[rgb(var(--primary))] text-[rgb(var(--primary-foreground))] hover:brightness-105 shadow-sm shadow-blue-900/10",
+        "border-[rgb(var(--border))] bg-[rgb(var(--primary))] text-[rgb(var(--primary-foreground))] shadow-[4px_4px_0_rgb(49_55_91)] hover:brightness-105",
       secondary:
         "bg-[rgb(var(--secondary))] text-[rgb(var(--secondary-foreground))] hover:bg-[rgb(var(--secondary))/80]",
       outline:
@@ -32,7 +32,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         className={cn(
-          "inline-flex items-center justify-center rounded-xl font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--background))] disabled:pointer-events-none disabled:opacity-50 active:scale-[0.99]",
+          "inline-flex items-center justify-center rounded-xl border-2 border-transparent font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[rgb(var(--primary))] focus-visible:ring-offset-2 focus-visible:ring-offset-[rgb(var(--background))] disabled:pointer-events-none disabled:opacity-50 active:translate-y-[2px] active:shadow-none hover:-translate-y-0.5",
           variants[variant],
           sizes[size],
           className

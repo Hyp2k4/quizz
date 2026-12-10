@@ -46,6 +46,8 @@ export interface ClassroomPresence {
     quizTitle: string | null;
     isActive: boolean;
     lastActive?: Timestamp;
+    mascotStyle?: "lustio" | "anonymous";
+    equippedMascotCostume?: "crown" | "scarf" | "wizard" | "ninja" | null;
 }
 
 export interface PresenceActivity {
@@ -241,13 +243,19 @@ export async function updateClassroomPresence(
     userId: string,
     displayName: string,
     activity: PresenceActivity,
-    isActive = true
+    isActive = true,
+    profile?: {
+        mascotStyle?: "lustio" | "anonymous";
+        equippedMascotCostume?: "crown" | "scarf" | "wizard" | "ninja" | null;
+    }
 ): Promise<void> {
     await setDoc(doc(db, "classroom_presence", `${classId}_${userId}`), {
         classId,
         userId,
         displayName,
         ...activity,
+        ...(profile?.mascotStyle ? { mascotStyle: profile.mascotStyle } : {}),
+        ...(profile?.equippedMascotCostume ? { equippedMascotCostume: profile.equippedMascotCostume } : {}),
         isActive,
         lastActive: serverTimestamp()
     }, { merge: true });

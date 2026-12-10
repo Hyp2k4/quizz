@@ -217,6 +217,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
     const [questions, setQuestions] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [isStarted, setIsStarted] = useState(false);
+    const [examQuestionCount, setExamQuestionCount] = useState<40 | 60>(40);
     const [isSubmitted, setIsSubmitted] = useState(false);
     const [timeLeft, setTimeLeft] = useState(3600); // 60 minutes
     const [totalTimeLimit, setTotalTimeLimit] = useState(3600);
@@ -243,6 +244,12 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
         totalSelectedQuestionsCount += validCount;
     });
 
+    useEffect(() => {
+        if (examQuestionCount === 60 && totalSelectedQuestionsCount < 60) {
+            setExamQuestionCount(40);
+        }
+    }, [examQuestionCount, totalSelectedQuestionsCount]);
+
     const handleStartExam = () => {
         const activeQuizzes = quizzes.filter(q => selectedQuizzes[q.id!]);
         let pool: any[] = [];
@@ -253,15 +260,23 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
             pool = [...pool, ...valid];
         });
 
-        if (pool.length === 0) {
-            toast.error(translateUI(language, "Vui lòng chọn chương có câu hỏi để thi!", "Please select chapters containing questions to start the exam!"));
+        if (pool.length < examQuestionCount) {
+            toast.error(translateUI(
+                language,
+                `Cần ít nhất ${examQuestionCount} câu hỏi để bắt đầu bài thi. Hiện chỉ có ${pool.length} câu.`,
+                `At least ${examQuestionCount} questions are required to start. Only ${pool.length} are available.`
+            ));
             return;
         }
 
-        // Include every eligible question from the selected chapters.
-        const shuffled = pool.sort(() => Math.random() - 0.5);
-        setQuestions(shuffled);
-        const limit = getExamTimeLimit(shuffled.length);
+        const shuffled = [...pool];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        const selectedQuestions = shuffled.slice(0, examQuestionCount);
+        setQuestions(selectedQuestions);
+        const limit = getExamTimeLimit(selectedQuestions.length);
         setTimeLeft(limit);
         setTotalTimeLimit(limit);
 
@@ -481,7 +496,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                 {translateUI(language, "Thi thử môn {__AI_UI_0__}", "Mock Exam: {__AI_UI_0__}", [(subject)], [(subject)])}
                             </h1>
                             <p className="text-zinc-500 text-sm mt-2">
-                                {translateUI(language, 'Chọn các chương bạn muốn thi thử. Bài thi sẽ gồm tất cả câu hỏi trong các chương đã chọn và được tính giờ.', 'Select chapters to include in your mock exam. The exam will include every question from the selected chapters and be timed.')}
+                                {translateUI(language, 'Chọn các chương bạn muốn thi thử, sau đó chọn đề 40 hoặc 60 câu.', 'Select chapters to include, then choose a 40-question or 60-question exam.')}
                             </p>
                         </div>
 
@@ -580,7 +595,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                             {translateUI(language, 'Tổng số câu hỏi sẽ thi:', 'Total questions:')}
                                         </span>
                                         <span className="font-bold text-indigo-600 dark:text-indigo-400">
-                                            {totalSelectedQuestionsCount} {translateUI(language, 'câu hỏi', 'questions')}
+                                            {examQuestionCount} {translateUI(language, 'câu hỏi', 'questions')}
                                         </span>
                                     </div>
                                     <div className="flex justify-between items-center">
@@ -588,12 +603,37 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                             {translateUI(language, 'Thời gian làm bài:', 'Time Limit:')}
                                         </span>
                                         <span className="font-bold text-zinc-800 dark:text-zinc-200">
-                                            {Math.round(getExamTimeLimit(totalSelectedQuestionsCount) / 60)} {translateUI(language, 'phút', 'minutes')}
+                                            {Math.round(getExamTimeLimit(examQuestionCount) / 60)} {translateUI(language, 'phút', 'minutes')}
                                         </span>
                                     </div>
                                 </div>
                             </div>
                         )}
+
+                        <div className="grid grid-cols-2 gap-3">
+                            {([40, 60] as const).map((count) => {
+                                const available = count <= totalSelectedQuestionsCount;
+                                const selected = examQuestionCount === count;
+                                return (
+                                    <button
+                                        key={count}
+                                        type="button"
+                                        disabled={!available}
+                                        onClick={() => setExamQuestionCount(count)}
+                                        className={`rounded-2xl border-2 p-4 text-center transition-all ${
+                                            selected
+                                                ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"
+                                                : "border-zinc-200 bg-white text-zinc-700 hover:border-indigo-300 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200"
+                                        } disabled:cursor-not-allowed disabled:opacity-50`}
+                                    >
+                                        <span className="block text-xl font-black">{count}</span>
+                                        <span className="text-xs font-bold">
+                                            {translateUI(language, "câu hỏi", "questions")}
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
 
                         <AnswerRevealModeSelector
                             value={answerRevealMode}
@@ -602,7 +642,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                         />
                         <Button
                             onClick={handleStartExam}
-                            disabled={selectedCount === 0 || totalSelectedQuestionsCount === 0}
+                            disabled={selectedCount === 0 || totalSelectedQuestionsCount < examQuestionCount}
                             className="w-full h-14 sm:h-16 rounded-2xl sm:rounded-3xl bg-indigo-600 text-lg sm:text-xl font-bold hover:scale-[1.01] active:scale-95 transition-all shadow-xl shadow-indigo-500/20 disabled:opacity-50 disabled:pointer-events-none"
                         >
                             {translateUI(language, 'Bắt đầu thi ngay', 'Start Exam Now')}

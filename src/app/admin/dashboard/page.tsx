@@ -34,7 +34,10 @@ import {
     MoreVertical,
     CheckCircle2,
     XCircle,
-    UserCircle
+    UserCircle,
+    Trophy,
+    Crown,
+    Medal
 } from "lucide-react";
 import { toast } from "sonner";
 import { OpenGradingConfig } from "@/utils/openGrading";
@@ -52,6 +55,8 @@ export default function AdminDashboardPage() {
     const [searchQuery, setSearchQuery] = useState("");
     const [openCfg, setOpenCfg] = useState<OpenGradingConfig | null>(null);
     const [savingCfg, setSavingCfg] = useState(false);
+    const [rankingPeriod, setRankingPeriod] = useState<'day' | 'month' | 'year'>('month');
+    const [statsChartMode, setStatsChartMode] = useState<'bar' | 'ring'>('bar');
 
     useEffect(() => {
         if (!authLoading && (!user || !isAdmin)) {
@@ -192,6 +197,7 @@ export default function AdminDashboardPage() {
 
                 {/* Content */}
                 {activeTab === 'stats' && stats && (
+                    <>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
                         <Card className="border-none bg-gradient-to-br from-sky-500 to-sky-600 text-white rounded-[32px] overflow-hidden relative group">
                             <Users className="absolute right-[-20px] top-[-20px] h-40 w-40 opacity-10 group-hover:rotate-12 transition-transform duration-500" />
@@ -235,6 +241,128 @@ export default function AdminDashboardPage() {
                             </CardContent>
                         </Card>
                     </div>
+
+                    <section className="grid gap-6 mb-10 lg:grid-cols-[1.35fr_0.65fr]">
+                        <Card className="retro-panel">
+                            <CardContent className="p-6">
+                                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                                    <div>
+                                        <p className="text-xs font-black uppercase tracking-[0.16em] text-sky-600">SYSTEM ACTIVITY</p>
+                                        <h2 className="mt-1 text-xl font-black">{translateUI(language, 'Lượt làm bài 7 ngày gần nhất', 'Quiz attempts in the last 7 days')}</h2>
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <Button size="sm" variant={statsChartMode === 'bar' ? 'primary' : 'outline'} onClick={() => setStatsChartMode('bar')}>
+                                            {translateUI(language, 'Cột', 'Bars')}
+                                        </Button>
+                                        <Button size="sm" variant={statsChartMode === 'ring' ? 'primary' : 'outline'} onClick={() => setStatsChartMode('ring')}>
+                                            {translateUI(language, 'Chi tiết', 'Details')}
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                {statsChartMode === 'bar' ? (
+                                    <div className="flex h-56 items-end gap-3 border-b-4 border-l-4 border-[rgb(var(--border))] px-3 pb-2">
+                                        {stats.activity.map((item: { label: string; attempts: number }) => {
+                                            const max = Math.max(1, ...stats.activity.map((entry: { attempts: number }) => entry.attempts));
+                                            const height = Math.max(8, Math.round((item.attempts / max) * 180));
+                                            return (
+                                                <div key={item.label} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
+                                                    <span className="text-xs font-black text-sky-700 dark:text-sky-300">{item.attempts}</span>
+                                                    <div className="w-full max-w-12 rounded-t-md border-2 border-sky-900/20 bg-gradient-to-t from-sky-600 to-cyan-300 shadow-[inset_0_-5px_0_rgba(30,64,175,0.18)]" style={{ height }} />
+                                                    <span className="text-[11px] font-bold uppercase text-[rgb(var(--muted-foreground))]">{item.label}</span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                ) : (
+                                    <div className="grid gap-3 sm:grid-cols-2">
+                                        {stats.activity.map((item: { label: string; attempts: number }) => (
+                                            <div key={item.label} className="flex items-center justify-between rounded-2xl border-2 border-[rgb(var(--border))]/60 bg-[rgb(var(--muted))]/35 p-4">
+                                                <span className="font-black uppercase">{item.label}</span>
+                                                <span className="rounded-xl bg-sky-600 px-3 py-2 text-lg font-black text-white">{item.attempts}</span>
+                                            </div>
+                                        ))}
+                                    </div>
+                                )}
+                            </CardContent>
+                        </Card>
+
+                        <Card className="retro-panel">
+                            <CardContent className="p-6">
+                                <div className="mb-5">
+                                    <p className="text-xs font-black uppercase tracking-[0.16em] text-amber-600">HARD WORKERS</p>
+                                    <h2 className="mt-1 text-xl font-black">{translateUI(language, 'Người chăm chỉ nhất', 'Most active learners')}</h2>
+                                </div>
+                                <div className="mb-4 grid grid-cols-3 gap-2">
+                                    {(['day', 'month', 'year'] as const).map(period => (
+                                        <Button key={period} size="sm" variant={rankingPeriod === period ? 'primary' : 'outline'} onClick={() => setRankingPeriod(period)}>
+                                            {period === 'day' ? 'Ngày' : period === 'month' ? 'Tháng' : 'Năm'}
+                                        </Button>
+                                    ))}
+                                </div>
+                                {(rankingPeriod === 'day' ? stats.topDay : rankingPeriod === 'month' ? stats.topMonth : stats.topYear).map((person: { name: string; attempts: number }, index: number) => (
+                                    <div key={`${person.name}-${index}`} className="mb-2 flex items-center gap-3 rounded-2xl border-2 border-[rgb(var(--border))]/50 p-3">
+                                        <span className={`flex h-9 w-9 items-center justify-center rounded-full border-2 ${index === 0 ? 'border-amber-400 bg-amber-100 text-amber-700' : index === 1 ? 'border-zinc-400 bg-zinc-100 text-zinc-600' : 'border-orange-400 bg-orange-100 text-orange-700'}`}>
+                                            {index === 0 ? <Crown className="h-5 w-5" /> : index === 1 ? <Medal className="h-5 w-5" /> : index + 1}
+                                        </span>
+                                        <span className="min-w-0 flex-1 truncate font-black">{person.name}</span>
+                                        <span className="text-sm font-black text-sky-600">{person.attempts} bài</span>
+                                    </div>
+                                ))}
+                            </CardContent>
+                        </Card>
+                    </section>
+
+                    <section className="grid gap-6 mb-10 lg:grid-cols-2">
+                        <Card className="retro-panel">
+                            <CardContent className="p-6">
+                                <div className="mb-5">
+                                    <p className="text-xs font-black uppercase tracking-[0.16em] text-emerald-600">TOP QUIZZES</p>
+                                    <h2 className="mt-1 text-xl font-black">{translateUI(language, 'Các bài làm nhiều nhất', 'Most attempted quizzes')}</h2>
+                                </div>
+                                <div className="space-y-4">
+                                    {stats.topQuizzes.map((quiz: { name: string; attempts: number }, index: number) => {
+                                        const max = Math.max(1, ...stats.topQuizzes.map((item: { attempts: number }) => item.attempts));
+                                        const percent = Math.round((quiz.attempts / max) * 100);
+                                        return (
+                                            <div key={`${quiz.name}-${index}`}>
+                                                <div className="mb-1 flex items-center justify-between gap-3">
+                                                    <span className="truncate font-bold">{index + 1}. {quiz.name}</span>
+                                                    <span className="font-black text-emerald-600">{quiz.attempts}</span>
+                                                </div>
+                                                <div className="h-4 border-2 border-[rgb(var(--border))]/40 bg-[rgb(var(--muted))]/40">
+                                                    <div className="h-full bg-gradient-to-r from-emerald-600 to-lime-400" style={{ width: `${percent}%` }} />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </CardContent>
+                        </Card>
+                        <Card className="retro-panel">
+                            <CardContent className="p-6">
+                                <div className="mb-5">
+                                    <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-600">CONTENT MIX</p>
+                                    <h2 className="mt-1 text-xl font-black">{translateUI(language, 'Cơ cấu quiz và lượt làm', 'Quiz and attempt mix')}</h2>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    {[
+                                        { label: translateUI(language, 'Người dùng', 'Users'), value: stats.totalUsers, color: 'bg-sky-500' },
+                                        { label: translateUI(language, 'Quiz', 'Quizzes'), value: stats.totalQuizzes, color: 'bg-emerald-500' },
+                                        { label: translateUI(language, 'Lượt làm', 'Attempts'), value: stats.totalResults, color: 'bg-amber-500' },
+                                        { label: translateUI(language, 'TB/lượt', 'Avg/user'), value: stats.totalUsers ? Math.round(stats.totalResults / stats.totalUsers) : 0, color: 'bg-violet-500' },
+                                    ].map(item => (
+                                        <div key={item.label} className="rounded-2xl border-2 border-[rgb(var(--border))]/50 p-4">
+                                            <div className={`mb-3 h-3 w-12 ${item.color}`} />
+                                            <p className="text-3xl font-black">{item.value}</p>
+                                            <p className="mt-1 text-xs font-bold uppercase text-[rgb(var(--muted-foreground))]">{item.label}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </section>
+                    </>
                 )}
 
                 {activeTab === 'grading' && (

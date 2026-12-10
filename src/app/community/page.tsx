@@ -2,7 +2,6 @@
 import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, BookOpen, Search, Sparkles, TrendingUp } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
@@ -10,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { getQuizzes, QuizData } from "@/services/quizService";
+import { LustioMascot } from "@/components/character/LustioMascot";
 
 export default function CommunityPage() {
     const { language } = useLanguage();
@@ -55,13 +55,9 @@ export default function CommunityPage() {
             <Navbar />
             <main className="mx-auto max-w-7xl px-4 pb-20 pt-32 md:px-6">
                 <section className="winter-hero relative mb-10 overflow-hidden rounded-[2rem] p-6 shadow-[0_20px_54px_rgba(19,53,82,0.16)] md:p-10">
-                    <Image
-                        src="/winter-learning.svg"
-                        alt=""
-                        width={500}
-                        height={360}
-                        className="pointer-events-none absolute -bottom-4 -right-10 hidden w-[43%] max-w-[500px] opacity-80 lg:block"
-                    />
+                    <div className="pointer-events-none absolute bottom-0 right-4 hidden h-[92%] w-[36%] items-end justify-center lg:flex">
+                        <LustioMascot className="h-full w-full drop-shadow-[8px_8px_0_rgba(49,55,91,0.25)]" mood="happy" />
+                    </div>
                     <div className="relative z-10 max-w-3xl">
                         <div className="mb-3 inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-sky-200">
                             <Sparkles className="h-4 w-4" />

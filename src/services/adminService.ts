@@ -50,11 +50,82 @@ export const getSystemStats = async () => {
     const usersCount = await getCountFromServer(collection(db, "users"));
     const quizzesCount = await getCountFromServer(collection(db, "quizzes"));
     const resultsCount = await getCountFromServer(collection(db, "quiz_results"));
+    const [resultSnapshot, quizSnapshot] = await Promise.all([
+        getDocs(collection(db, "quiz_results")),
+        getDocs(collection(db, "quizzes"))
+    ]);
+
+    const results = resultSnapshot.docs.map(resultDoc => ({ id: resultDoc.id, ...resultDoc.data() })) as Array<{
+        id: string;
+        userId?: string;
+        userName?: string;
+        quizId?: string;
+        quizTitle?: string;
+        subject?: string;
+        createdAt?: { toDate?: () => Date };
+    }>;
+    const quizTitles = new Map(
+        quizSnapshot.docs.map(quizDoc => [quizDoc.id, (quizDoc.data().title as string) || "Quiz"])
+    );
+
+    const toDate = (value: unknown) => {
+        if (value && typeof value === "object" && "toDate" in value) {
+            const fn = (value as { toDate?: () => Date }).toDate;
+            if (fn) return fn.call(value);
+        }
+        return new Date();
+    };
+
+    const now = new Date();
+    const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const startOfYear = new Date(now.getFullYear(), 0, 1);
+
+    const hardWorkerRanking = (from: Date) => {
+        const counts = new Map<string, { name: string; attempts: number }>();
+        results.forEach(result => {
+            const created = toDate(result.createdAt);
+            if (created < from) return;
+            const key = result.userId || result.userName || "Anonymous";
+            const current = counts.get(key) || { name: result.userName || "Anonymous", attempts: 0 };
+            current.attempts += 1;
+            counts.set(key, current);
+        });
+        return [...counts.values()].sort((a, b) => b.attempts - a.attempts).slice(0, 5);
+    };
+
+    const quizCounts = new Map<string, { name: string; attempts: number }>();
+    results.forEach(result => {
+        const key = result.quizId || result.quizTitle || "unknown";
+        const name = result.quizTitle || quizTitles.get(key) || "Quiz";
+        const current = quizCounts.get(key) || { name, attempts: 0 };
+        current.attempts += 1;
+        quizCounts.set(key, current);
+    });
+
+    const activity = Array.from({ length: 7 }, (_, index) => {
+        const date = new Date(startOfDay);
+        date.setDate(date.getDate() - (6 - index));
+        const key = `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+        const attempts = results.filter(result => {
+            const created = toDate(result.createdAt);
+            return `${created.getFullYear()}-${created.getMonth()}-${created.getDate()}` === key;
+        }).length;
+        return {
+            label: date.toLocaleDateString("vi-VN", { weekday: "short" }),
+            attempts
+        };
+    });
     
     return {
         totalUsers: usersCount.data().count,
         totalQuizzes: quizzesCount.data().count,
-        totalResults: resultsCount.data().count
+        totalResults: resultsCount.data().count,
+        topDay: hardWorkerRanking(startOfDay),
+        topMonth: hardWorkerRanking(startOfMonth),
+        topYear: hardWorkerRanking(startOfYear),
+        topQuizzes: [...quizCounts.values()].sort((a, b) => b.attempts - a.attempts).slice(0, 6),
+        activity
     };
 };
 

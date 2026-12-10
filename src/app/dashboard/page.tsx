@@ -8,7 +8,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Trophy, Clock, ChevronRight, BookOpen, BarChart3 } from "lucide-react";
+import { Trophy, Clock, ChevronRight, BookOpen, BarChart3, Target, CheckCircle2, XCircle, Flame } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -17,6 +17,7 @@ export default function DashboardPage() {
     const { t, language } = useLanguage();
     const [results, setResults] = useState<(QuizResult & { quiz?: QuizData })[]>([]);
     const [loading, setLoading] = useState(true);
+    const [subjectChartMode, setSubjectChartMode] = useState<'bar' | 'detail'>('bar');
     const router = useRouter();
 
     useEffect(() => {
@@ -83,6 +84,18 @@ export default function DashboardPage() {
     const weakestSubject = Object.entries(subjectTotals)
         .filter(([, value]) => value.total > 0)
         .sort((a, b) => a[1].correct / a[1].total - b[1].correct / b[1].total)[0]?.[0];
+    const correctAnswers = totalCorrect;
+    const incorrectAnswers = Math.max(0, totalQuestions - totalCorrect);
+    const accuracyCorrectPercent = totalQuestions ? Math.round((correctAnswers / totalQuestions) * 100) : 0;
+    const bestResult = results.reduce<(QuizResult & { quiz?: QuizData }) | null>((best, result) => {
+        if (!result.totalQuestions) return best;
+        if (!best) return result;
+        return result.score / result.totalQuestions > best.score / best.totalQuestions ? result : best;
+    }, null);
+    const subjectStats = Object.entries(subjectTotals)
+        .filter(([, value]) => value.total > 0)
+        .sort((a, b) => b[1].correct / b[1].total - a[1].correct / a[1].total)
+        .slice(0, 6);
 
     if (authLoading) return <div className="min-h-screen pt-32 text-center">{t.common.loading}</div>;
 
@@ -108,23 +121,115 @@ export default function DashboardPage() {
                     </div>
                 </div>
 
-                <section className="mb-10 grid gap-4 md:grid-cols-3">
-                    <Card className="border-[rgb(var(--border))]">
+                <section className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <Card className="retro-panel pixel-corners border-[rgb(var(--border))]">
                         <CardContent className="p-5">
-                            <p className="text-sm text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Lượt luyện tập', 'Practice attempts')}</p>
-                            <p className="mt-1 text-3xl font-black">{results.length}</p>
+                            <div className="flex items-center justify-between">
+                                <p className="text-sm font-bold text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Lượt luyện tập', 'Practice attempts')}</p>
+                                <Flame className="h-5 w-5 text-orange-500" />
+                            </div>
+                            <p className="mt-3 text-4xl font-black text-sky-600 dark:text-sky-300">{results.length}</p>
                         </CardContent>
                     </Card>
-                    <Card className="border-[rgb(var(--border))]">
+                    <Card className="retro-panel pixel-corners border-[rgb(var(--border))]">
                         <CardContent className="p-5">
-                            <p className="text-sm text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Điểm trung bình', 'Average score')}</p>
-                            <p className="mt-1 text-3xl font-black">{averageScore}%</p>
+                            <div className="flex items-center justify-between">
+                                <p className="text-sm font-bold text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Độ chính xác', 'Accuracy')}</p>
+                                <Target className="h-5 w-5 text-violet-500" />
+                            </div>
+                            <p className="mt-3 text-4xl font-black text-violet-600 dark:text-violet-300">{averageScore}%</p>
                         </CardContent>
                     </Card>
-                    <Card className="border-[rgb(var(--border))]">
+                    <Card className="retro-panel pixel-corners border-[rgb(var(--border))]">
                         <CardContent className="p-5">
-                            <p className="text-sm text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Nên ôn tiếp', 'Suggested focus')}</p>
-                            <p className="mt-1 truncate text-xl font-bold">{weakestSubject || (translateUI(language, 'Chưa đủ dữ liệu', 'Not enough data'))}</p>
+                            <div className="flex items-center justify-between">
+                                <p className="text-sm font-bold text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Câu trả lời đúng', 'Correct answers')}</p>
+                                <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                            </div>
+                            <p className="mt-3 text-4xl font-black text-emerald-600 dark:text-emerald-300">{correctAnswers}</p>
+                        </CardContent>
+                    </Card>
+                    <Card className="retro-panel pixel-corners border-[rgb(var(--border))]">
+                        <CardContent className="p-5">
+                            <div className="flex items-center justify-between">
+                                <p className="text-sm font-bold text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Cần ôn tiếp', 'Suggested focus')}</p>
+                                <XCircle className="h-5 w-5 text-red-500" />
+                            </div>
+                            <p className="mt-3 truncate text-xl font-black">{weakestSubject || (translateUI(language, 'Chưa đủ dữ liệu', 'Not enough data'))}</p>
+                        </CardContent>
+                    </Card>
+                </section>
+
+                <section className="mb-10 grid gap-5 lg:grid-cols-[1.45fr_0.75fr]">
+                    <Card className="retro-panel pixel-corners border-[rgb(var(--border))]">
+                        <CardContent className="p-5 sm:p-7">
+                            <div className="mb-6 flex items-center justify-between">
+                                <div>
+                                    <p className="text-xs font-black uppercase tracking-[0.18em] text-sky-600 dark:text-sky-300">LEVEL PROGRESS</p>
+                                    <h2 className="mt-1 text-xl font-black">{translateUI(language, 'Kết quả theo môn học', 'Results by subject')}</h2>
+                                </div>
+                                <div className="flex gap-2">
+                                    <Button size="sm" variant={subjectChartMode === 'bar' ? 'primary' : 'outline'} onClick={() => setSubjectChartMode('bar')}>
+                                        <BarChart3 className="mr-1 h-4 w-4" /> {translateUI(language, 'Cột', 'Bars')}
+                                    </Button>
+                                    <Button size="sm" variant={subjectChartMode === 'detail' ? 'primary' : 'outline'} onClick={() => setSubjectChartMode('detail')}>
+                                        {translateUI(language, 'Chi tiết', 'Details')}
+                                    </Button>
+                                </div>
+                            </div>
+                            {subjectStats.length ? (
+                                <div className={subjectChartMode === 'bar' ? "space-y-5" : "grid gap-3 sm:grid-cols-2"}>
+                                    {subjectStats.map(([subjectName, value]) => {
+                                        const percent = Math.round((value.correct / value.total) * 100);
+                                        return (
+                                            <div key={subjectName} className={subjectChartMode === 'detail' ? "rounded-2xl border-2 border-[rgb(var(--border))]/50 p-4" : ""}>
+                                                <div className="mb-2 flex items-center justify-between gap-4 text-sm">
+                                                    <span className="max-w-[70%] truncate font-bold">{subjectName}</span>
+                                                    <span className="font-black text-sky-600 dark:text-sky-300">{percent}%</span>
+                                                </div>
+                                                <div className="h-5 overflow-hidden rounded-md border-2 border-sky-900/10 bg-sky-100 dark:bg-sky-950/50">
+                                                    <div
+                                                        className="h-full border-r-2 border-sky-900/20 bg-gradient-to-r from-sky-500 to-cyan-400 shadow-[inset_0_-4px_0_rgba(30,64,175,0.18)] transition-all duration-700"
+                                                        style={{ width: `${percent}%` }}
+                                                    />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <p className="py-10 text-center text-sm text-[rgb(var(--muted-foreground))]">
+                                    {translateUI(language, 'Chưa có dữ liệu theo môn.', 'No subject data yet.')}
+                                </p>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    <Card className="retro-panel pixel-corners border-[rgb(var(--border))]">
+                        <CardContent className="flex h-full flex-col items-center justify-center p-5 sm:p-7">
+                            <p className="mb-5 text-xs font-black uppercase tracking-[0.18em] text-violet-600 dark:text-violet-300">SCORE RING</p>
+                            <div
+                                className="relative flex h-44 w-44 items-center justify-center rounded-full shadow-[5px_5px_0_rgba(79,70,229,0.16)]"
+                                style={{
+                                    background: `conic-gradient(#22c55e 0 ${accuracyCorrectPercent}%, #ef4444 ${accuracyCorrectPercent}% 100%)`
+                                }}
+                            >
+                                <div className="flex h-[132px] w-[132px] flex-col items-center justify-center rounded-full border-2 border-[rgb(var(--border))] bg-[rgb(var(--card))]">
+                                    <span className="text-4xl font-black">{accuracyCorrectPercent}%</span>
+                                    <span className="mt-1 text-xs font-bold text-[rgb(var(--muted-foreground))]">
+                                        {translateUI(language, 'Độ chính xác', 'Accuracy')}
+                                    </span>
+                                </div>
+                            </div>
+                            <div className="mt-6 flex w-full justify-center gap-6 text-sm">
+                                <span className="flex items-center gap-2 font-bold"><span className="h-3 w-3 rounded-sm bg-emerald-500" />{correctAnswers} đúng</span>
+                                <span className="flex items-center gap-2 font-bold"><span className="h-3 w-3 rounded-sm bg-red-500" />{incorrectAnswers} sai</span>
+                            </div>
+                            {bestResult && (
+                                <p className="mt-5 text-center text-xs text-[rgb(var(--muted-foreground))]">
+                                    {translateUI(language, 'Kết quả tốt nhất:', 'Best result:')} <strong>{bestResult.score}/{bestResult.totalQuestions}</strong>
+                                </p>
+                            )}
                         </CardContent>
                     </Card>
                 </section>

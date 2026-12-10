@@ -2,7 +2,6 @@
 import { translateUI } from "@/i18n/aiTranslation";
 
 import { FormEvent, useEffect, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, BookOpen, GraduationCap, Sparkles, Trophy, UploadCloud } from "lucide-react";
@@ -12,6 +11,7 @@ import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { getQuizzes, QuizData } from "@/services/quizService";
+import { LustioMascot } from "@/components/character/LustioMascot";
 
 export default function LandingPage() {
     const { language } = useLanguage();
@@ -51,14 +51,9 @@ export default function LandingPage() {
                 <section className="px-4 pb-12 pt-28 sm:px-6 sm:pt-32">
                     <div className="winter-hero relative mx-auto max-w-7xl overflow-hidden rounded-[2rem] shadow-[0_28px_70px_rgba(19,53,82,0.22)]">
                         <div className="winter-hero-stars pointer-events-none absolute inset-0" />
-                        <Image
-                            src="/winter-learning.svg"
-                            alt=""
-                            width={760}
-                            height={540}
-                            priority
-                            className="pointer-events-none absolute bottom-0 right-0 hidden w-[42%] max-w-[540px] opacity-100 lg:block"
-                        />
+                        <div className="absolute bottom-2 right-6 hidden h-[70%] w-[34%] items-end justify-center lg:flex">
+                            <LustioMascot className="h-full w-full drop-shadow-[8px_8px_0_rgba(49,55,91,0.28)]" mood="curious" />
+                        </div>
                         <div className="relative z-10 max-w-3xl px-6 py-12 sm:px-10 sm:py-16 lg:px-14 lg:py-20">
                             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-sky-50 backdrop-blur">
                                 <Sparkles className="h-4 w-4 text-sky-200" />

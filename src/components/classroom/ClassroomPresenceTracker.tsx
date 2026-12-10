@@ -75,7 +75,7 @@ async function getActivityForPath(pathname: string): Promise<PresenceActivity> {
 }
 
 export function ClassroomPresenceTracker() {
-    const { user } = useAuth();
+    const { user, userData } = useAuth();
     const pathname = usePathname();
     const [classroomData, setClassroomData] = useState<{ userId: string; items: Classroom[] } | null>(null);
     const [activity, setActivity] = useState<PresenceActivity>(defaultActivity);
@@ -124,7 +124,11 @@ export function ClassroomPresenceTracker() {
                     user.uid,
                     user.displayName || user.email || "User",
                     activity,
-                    isActive
+                    isActive,
+                    {
+                        mascotStyle: userData?.mascotStyle,
+                        equippedMascotCostume: userData?.equippedMascotCostume
+                    }
                 )));
             } catch (error) {
                 if (!cancelled) console.error("Could not update classroom presence:", error);

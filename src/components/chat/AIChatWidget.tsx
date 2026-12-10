@@ -8,6 +8,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { LustioMascot } from "@/components/character/LustioMascot";
 
 interface ChatMessage {
     role: "user" | "assistant";
@@ -199,12 +200,12 @@ export function AIChatWidget() {
                         exit={{ opacity: 0, y: 16, scale: 0.97 }}
                         transition={{ duration: 0.18 }}
                         aria-label={translateUI(language, "Chat với AI", "AI chat")}
-                        className="mb-4 flex h-[min(580px,calc(100vh-150px))] w-[380px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-3xl border border-zinc-200 bg-white shadow-2xl dark:border-zinc-800 dark:bg-zinc-900"
+                        className="mb-4 flex h-[min(580px,calc(100vh-150px))] w-[380px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[18px] border-3 border-[rgb(var(--border))]/70 bg-[rgb(var(--card))] shadow-[5px_6px_0_rgba(49,55,91,0.14),0_18px_40px_rgba(49,55,91,0.16)]"
                     >
-                        <div className="flex items-center justify-between bg-gradient-to-r from-indigo-600 to-violet-600 p-4 text-white">
+                        <div className="flex items-center justify-between border-b-4 border-[rgb(var(--border))] bg-violet-700 p-4 text-white">
                             <div className="flex items-center gap-3">
-                                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/20">
-                                    <Sparkles className="h-5 w-5" />
+                                <span className="flex h-12 w-12 items-center justify-center border-2 border-white/70 bg-white/15">
+                                    <LustioMascot className="h-11 w-11" mood="curious" />
                                 </span>
                                 <div>
                                     <h2 className="font-bold">{translateUI(language, "Hỏi đáp cùng AI", "Ask AI")}</h2>
@@ -228,7 +229,7 @@ export function AIChatWidget() {
                             <div className="flex flex-1 items-center justify-center text-sm text-zinc-500">Loading...</div>
                         ) : !user ? (
                             <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-                                <Sparkles className="h-10 w-10 text-violet-500" />
+                                <LustioMascot className="h-24 w-24" mood="curious" />
                                 <p className="text-sm text-zinc-600 dark:text-zinc-300">
                                     {translateUI(language, "Đăng nhập để trò chuyện với AI.", "Sign in to chat with AI.")}
                                 </p>
@@ -283,9 +284,9 @@ export function AIChatWidget() {
                     ? translateUI(language, "Đóng chat AI", "Close AI chat")
                     : translateUI(language, "Mở chat AI", "Open AI chat")}
                 aria-expanded={isOpen}
-                className="flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-xl hover:bg-indigo-700"
+                className="flex h-16 w-16 items-center justify-center overflow-hidden bg-violet-700 p-1 text-white hover:bg-violet-600"
             >
-                {isOpen ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
+                {isOpen ? <X className="h-6 w-6" /> : <LustioMascot className="h-14 w-14" mood="curious" />}
             </motion.button>
         </div>
     );

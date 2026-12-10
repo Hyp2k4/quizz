@@ -3,7 +3,7 @@ import { translateUI } from "@/i18n/aiTranslation";
 
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
-import { Zap, LogIn, LogOut, User as UserIcon, Menu, X, PlusCircle, LayoutDashboard, BookOpen, Shield, Sun, Moon } from "lucide-react";
+import { Zap, LogIn, LogOut, User as UserIcon, Menu, X, PlusCircle, LayoutDashboard, BookOpen, Shield, Sun, Moon, Settings } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter, usePathname } from "next/navigation";
@@ -12,6 +12,7 @@ import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { NotificationInbox } from "@/components/quiz/NotificationInbox";
 import { ChevronDown, History } from "lucide-react";
+import { LustioMascot } from "@/components/character/LustioMascot";
 
 export function Navbar() {
     const { t, language, setLanguage } = useLanguage();
@@ -78,11 +79,11 @@ export function Navbar() {
             <nav aria-label={translateUI(language, "Điều hướng chính", "Main navigation")} className="fixed left-0 right-0 top-0 z-[60] px-3 py-3 md:px-6">
                 <div className="glass mx-auto flex h-16 max-w-7xl items-center justify-between rounded-full px-3 shadow-[0_8px_28px_rgba(20,54,86,0.1)] md:px-5">
                     <Link href="/" className="flex items-center gap-2 md:gap-3 shrink-0">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--secondary))] p-1">
-                            <img src="/logo.png" alt="" className="h-full w-full object-contain" />
+                        <span className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[rgb(var(--border))] bg-[rgb(var(--secondary))] p-0.5 shadow-[3px_3px_0_rgba(49,55,91,0.16)]">
+                            <LustioMascot className="h-full w-full" mood="happy" />
                         </span>
                         <span className="hidden text-lg font-extrabold tracking-tight text-[rgb(var(--foreground))] sm:block md:text-xl">
-                            Lustio Quiz
+                            Lustio
                         </span>
                     </Link>
 
@@ -227,6 +228,13 @@ export function Navbar() {
                                                         </button>
                                                     </Link>
 
+                                                    <Link href="/settings" onClick={() => setIsProfileOpen(false)}>
+                                                        <button className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-sm font-medium">
+                                                            <Settings className="h-4 w-4" />
+                                                            {translateUI(language, 'Cài đặt tài khoản', 'Account settings')}
+                                                        </button>
+                                                    </Link>
+
                                                     <button 
                                                         onClick={() => { logout(); setIsProfileOpen(false); }}
                                                         className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-sm font-medium text-zinc-500"
@@ -322,6 +330,10 @@ export function Navbar() {
                                                 <BookOpen className="h-5 w-5" />
                                                 {t.navbar.myCourses}
                                             </Link>
+                                            <Link href="/settings" className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors font-medium">
+                                                <Settings className="h-5 w-5" />
+                                                {translateUI(language, 'Cài đặt tài khoản', 'Account settings')}
+                                            </Link>
                                             <Link href="/dashboard" className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors font-medium">
                                                 <LayoutDashboard className="h-5 w-5" />
                                                 {translateUI(language, 'Tiến độ học tập', 'Learning progress')}
@@ -390,7 +402,7 @@ export function Navbar() {
                             </div>
 
                             <div className="p-6 text-center text-[10px] text-zinc-400 font-medium tracking-widest uppercase">
-                                Lustio Quiz v1.2.0
+                                Lustio v1.2.0
                             </div>
                         </motion.div>
                     </>

@@ -361,12 +361,16 @@ export const getMockExamLeaderboard = async (subject: string): Promise<any[]> =>
         const q = query(
             collection(db, "mock_exam_results"),
             where("subject", "==", subject),
-            orderBy("score", "desc"),
-            orderBy("timeTakenMs", "asc"),
-            limit(10)
+            limit(100)
         );
         const snap = await getDocs(q);
-        return snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        return snap.docs
+            .map(doc => ({ id: doc.id, ...doc.data() }))
+            .sort((a: any, b: any) =>
+                (Number(b.score) || 0) - (Number(a.score) || 0)
+                || (Number(a.timeTakenMs) || 0) - (Number(b.timeTakenMs) || 0)
+            )
+            .slice(0, 10);
     } catch (e) {
         console.error("Error fetching mock leaderboard:", e);
         return [];

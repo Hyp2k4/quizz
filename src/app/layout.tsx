@@ -14,17 +14,17 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Lustio Quiz - Master Your Knowledge",
-  description: "Create and share professional quizzes with AI-assisted tools. Integration of faith and knowledge.",
+  title: "Lustio - Learn Your Way",
+  description: "Học tập, luyện quiz, thi thử và theo dõi tiến độ cùng linh vật Lustio.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/logo.png",
-    apple: "/logo.png",
+    icon: "/lustio-logo.svg",
+    apple: "/lustio-logo.svg",
   },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Lustio Quiz",
+    title: "Lustio",
   },
 };
 

@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { createNotification } from "@/services/quizService";
 import { ClassroomPresence, StudySession } from "@/services/classroomService";
+import { LustioMascot } from "@/components/character/LustioMascot";
 
 export function ClassroomActivityDialog({
     activeMembers,
@@ -133,9 +134,16 @@ export function ClassroomActivityDialog({
                     <div className="space-y-2">
                         {activeMembers.map(person => (
                             <div key={person.userId} className="flex items-center justify-between gap-3 rounded-xl border border-[rgb(var(--border))] p-3">
-                                <div className="min-w-0">
-                                    <p className="truncate font-semibold">{person.displayName}{person.userId === currentUserId ? (isVietnamese ? " (bạn)" : " (you)") : ""}</p>
-                                    <p className="truncate text-sm text-[rgb(var(--muted-foreground))]">{getActivityText(person)}</p>
+                                <div className="flex min-w-0 items-center gap-3">
+                                    <LustioMascot
+                                        className="h-14 w-14 shrink-0"
+                                        mood={person.mascotStyle === "anonymous" ? "anonymous" : "happy"}
+                                        costume={person.equippedMascotCostume}
+                                    />
+                                    <div className="min-w-0">
+                                        <p className="truncate font-semibold">{person.displayName}{person.userId === currentUserId ? (isVietnamese ? " (bạn)" : " (you)") : ""}</p>
+                                        <p className="truncate text-sm text-[rgb(var(--muted-foreground))]">{getActivityText(person)}</p>
+                                    </div>
                                 </div>
                                 {person.userId !== currentUserId && (
                                     <Button

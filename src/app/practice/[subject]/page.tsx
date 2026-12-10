@@ -22,7 +22,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 import {
     Trophy, CheckCircle, XCircle, AlertCircle, PlayCircle,
-    BookOpen, LogIn, ArrowLeft, ArrowRight, Home, LayoutGrid, Zap, Check, Lightbulb, ChevronDown
+    BookOpen, LogIn, ArrowLeft, ArrowRight, Home, LayoutGrid, Zap, Check, Lightbulb
 } from "lucide-react";
 import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
@@ -286,17 +286,6 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
     const [unansweredCount, setUnansweredCount] = useState(0);
     const [openGradingCfg, setOpenGradingCfg] = useState<any>(null);
 
-    const STORAGE_KEY = `practice_list_open_${subject}`;
-    const [isListOpen, setIsListOpen] = useState<boolean>(() => {
-        if (typeof window === 'undefined') return false;
-        const stored = localStorage.getItem(STORAGE_KEY);
-        return stored === null ? false : stored === 'true';
-    });
-
-    useEffect(() => {
-        localStorage.setItem(STORAGE_KEY, String(isListOpen));
-    }, [isListOpen, STORAGE_KEY]);
-
     useEffect(() => {
         getOpenGradingConfig().then(setOpenGradingCfg).catch(() => {});
     }, []);
@@ -399,29 +388,24 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
     }, [questions, currentQuestionIndex, answerRevealMode, revealed, isStarted, isSubmitted, confirmOpen, mode, user, subject]);
 
     const handleStartPractice = () => {
-        const selectedIds = Object.keys(selectedQuizzes).filter(id => selectedQuizzes[id]);
-        if (selectedIds.length === 0) {
-            toast.error(translateUI(language, "Vui lòng chọn ít nhất 1 chương để luyện tập!", "Please select at least 1 chapter to practice!"));
-            return;
-        }
-
         let allQuestions: any[] = [];
         quizzes.forEach(quiz => {
-            if (quiz.id && selectedQuizzes[quiz.id]) {
-                const validQs = (quiz.questions || []).filter((q: any) =>
-                    q.type === 'open' || (q.correctAnswer && q.correctAnswer.length > 0)
-                );
-                allQuestions = [...allQuestions, ...validQs];
-            }
+            const validQs = (quiz.questions || []).filter((q: any) =>
+                q.type === 'open' || (q.correctAnswer && q.correctAnswer.length > 0)
+            );
+            allQuestions = [...allQuestions, ...validQs];
         });
 
         if (allQuestions.length === 0) {
-            toast.error(translateUI(language, "Các chương được chọn không có câu hỏi hợp lệ!", "Selected chapters have no valid questions!"));
+            toast.error(translateUI(language, "Môn học này không có câu hỏi hợp lệ!", "This subject has no valid questions!"));
             return;
         }
 
-        // Shuffle questions
-        const shuffled = allQuestions.sort(() => Math.random() - 0.5);
+        const shuffled = [...allQuestions];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
         // attach open grading config for open questions (so PracticeQuestion can access without prop drilling)
         setQuestions(shuffled.filter(Boolean).map(q => q?.type === 'open' ? ({ ...q, __openCfg: openGradingCfg }) : q));
         setIsStarted(true);
@@ -549,14 +533,10 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
     if (!isStarted) {
         if (mode !== 'wrong') {
             const noQuizzes = quizzes.length === 0;
-            const totalSelected = quizzes
-                .filter(q => q.id && selectedQuizzes[q.id])
-                .reduce((sum, q) => sum + (q.questions?.filter((question: any) =>
+            const totalSelected = quizzes.reduce((sum, q) =>
+                sum + (q.questions?.filter((question: any) =>
                     question.type === 'open' || (question.correctAnswer && question.correctAnswer.length > 0)
                 ).length || 0), 0);
-
-            const allSelected = quizzes.length > 0 && quizzes.every(q => q.id && selectedQuizzes[q.id]);
-            const selectedCount = Object.values(selectedQuizzes).filter(Boolean).length;
 
             return (
                 <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
@@ -573,7 +553,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                             {translateUI(language, "Luyện tập môn {__AI_UI_0__}", "Practice: {__AI_UI_0__}", [(subject)], [(subject)])}
                                         </h1>
                                         <p className="text-zinc-500 text-sm mt-1">
-                                            {translateUI(language, 'Chọn chương/bài tập để tạo bộ câu hỏi ngẫu nhiên.', 'Select chapters/exercises to generate a random question set.')}
+                                            {translateUI(language, 'Bộ câu hỏi gồm tất cả câu hợp lệ trong môn học.', 'The practice set includes all valid questions in this subject.')}
                                         </p>
                                     </div>
                                 </div>
@@ -593,120 +573,14 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                 </div>
                             ) : (
                                 <div className="space-y-6">
-                                    {/* Collapsible header */}
-                                    <button
-                                        type="button"
-                                        onClick={() => setIsListOpen(prev => !prev)}
-                                        className="w-full flex items-center justify-between group rounded-2xl px-4 py-3 bg-zinc-50 dark:bg-zinc-800/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all border border-zinc-100 dark:border-zinc-800"
-                                    >
-                                        <div className="flex items-center gap-2">
-                                            <BookOpen className="h-4 w-4 text-sky-500" />
-                                            <p className="text-xs font-bold text-zinc-500 dark:text-zinc-400 uppercase tracking-widest">
-                                                {translateUI(language, "Danh sách chương ({__AI_UI_0__}/{__AI_UI_1__} đã chọn)", "Chapters ({__AI_UI_0__}/{__AI_UI_1__} selected)", [(selectedCount), (quizzes.length)], [(selectedCount), (quizzes.length)])}
-                                            </p>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            {isListOpen && (
-                                                <span
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        if (allSelected) {
-                                                            const noneSelected: Record<string, boolean> = {};
-                                                            quizzes.forEach(q => { if (q.id) noneSelected[q.id] = false; });
-                                                            setSelectedQuizzes(noneSelected);
-                                                        } else {
-                                                            const allSel: Record<string, boolean> = {};
-                                                            quizzes.forEach(q => { if (q.id) allSel[q.id] = true; });
-                                                            setSelectedQuizzes(allSel);
-                                                        }
-                                                    }}
-                                                    className="text-xs font-bold text-sky-600 hover:text-sky-700 px-3 py-1 rounded-lg hover:bg-sky-50 dark:hover:bg-sky-950/20 transition-all"
-                                                >
-                                                    {allSelected
-                                                        ? (translateUI(language, 'Bỏ tất cả', 'Deselect All'))
-                                                        : (translateUI(language, 'Chọn tất cả', 'Select All'))}
-                                                </span>
-                                            )}
-                                            <motion.div
-                                                animate={{ rotate: isListOpen ? 180 : 0 }}
-                                                transition={{ duration: 0.2 }}
-                                            >
-                                                <ChevronDown className="h-4 w-4 text-zinc-400 group-hover:text-zinc-600 dark:group-hover:text-zinc-300 transition-colors" />
-                                            </motion.div>
-                                        </div>
-                                    </button>
-
-                                    {/* Chapters Checklist — collapsible */}
-                                    <AnimatePresence initial={false}>
-                                        {isListOpen && (
-                                            <motion.div
-                                                key="chapter-list"
-                                                initial={{ height: 0, opacity: 0 }}
-                                                animate={{ height: 'auto', opacity: 1 }}
-                                                exit={{ height: 0, opacity: 0 }}
-                                                transition={{ duration: 0.25, ease: 'easeInOut' }}
-                                                style={{ overflow: 'hidden' }}
-                                            >
-                                                <div className="max-h-[300px] overflow-y-auto space-y-3 pr-2 scrollbar-thin scrollbar-thumb-zinc-200 dark:scrollbar-thumb-zinc-800">
-                                                    {quizzes.map((quiz) => {
-                                                        const validCount = quiz.questions?.filter((q: any) =>
-                                                            q.type === 'open' || (q.correctAnswer && q.correctAnswer.length > 0)
-                                                        ).length || 0;
-                                                        const isChecked = !!selectedQuizzes[quiz.id!];
-
-                                                        return (
-                                                            <motion.div
-                                                                key={quiz.id}
-                                                                whileHover={{ scale: 1.01 }}
-                                                                onClick={() => {
-                                                                    setSelectedQuizzes(prev => ({
-                                                                        ...prev,
-                                                                        [quiz.id!]: !prev[quiz.id!]
-                                                                    }));
-                                                                }}
-                                                                className={`flex items-center justify-between p-4 rounded-2xl border-2 transition-all cursor-pointer select-none ${isChecked
-                                                                        ? 'border-sky-500 bg-sky-50/50 dark:bg-sky-900/20'
-                                                                        : 'border-zinc-100 dark:border-zinc-800 bg-white dark:bg-zinc-900/40 hover:border-zinc-200 dark:hover:border-zinc-700'
-                                                                    }`}
-                                                            >
-                                                                <div className="flex items-center gap-3">
-                                                                    <div className={`w-5 h-5 rounded flex items-center justify-center border transition-all ${isChecked
-                                                                            ? 'bg-sky-500 border-sky-500 text-white'
-                                                                            : 'border-zinc-300 dark:border-zinc-700'
-                                                                        }`}>
-                                                                        {isChecked && <Check className="w-4 h-4 stroke-[3px]" />}
-                                                                    </div>
-                                                                    <div className="flex items-center gap-2">
-                                                                        <BookOpen className="h-4 w-4 text-sky-500 shrink-0" />
-                                                                        <span className="text-sm font-bold text-zinc-800 dark:text-zinc-100 line-clamp-1 flex items-center gap-1">
-                                                                            {quiz.chapter !== undefined && quiz.chapter !== null && (quiz.chapter as any) !== "" ? (
-                                                                                <span className="text-sky-600 dark:text-sky-400 font-extrabold mr-1 shrink-0">
-                                                                                    [{translateUI(language, "Chương {__AI_UI_0__}", "Ch {__AI_UI_0__}", [(quiz.chapter)], [(quiz.chapter)])}]
-                                                                                </span>
-                                                                            ) : null}
-                                                                            <span>{quiz.title}</span>
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                                <span className="text-xs font-semibold px-2.5 py-1 bg-zinc-100 dark:bg-zinc-800 text-zinc-500 rounded-lg shrink-0">
-                                                                    {validCount} {translateUI(language, 'câu', 'qs')}
-                                                                </span>
-                                                            </motion.div>
-                                                        );
-                                                    })}
-                                                </div>
-                                            </motion.div>
-                                        )}
-                                    </AnimatePresence>
-
                                     {/* Selection Info Box */}
                                     <div className="p-5 rounded-3xl bg-zinc-50 dark:bg-zinc-900/40 border border-zinc-100 dark:border-zinc-800 space-y-3">
                                         <div className="flex justify-between items-center text-sm">
                                             <span className="text-zinc-500 font-medium">
-                                                {translateUI(language, 'Đã chọn:', 'Selected Chapters:')}
+                                                {translateUI(language, 'Phạm vi:', 'Scope:')}
                                             </span>
                                             <span className="font-bold text-zinc-800 dark:text-zinc-200">
-                                                {selectedCount} / {quizzes.length} {translateUI(language, 'chương', 'chapters')}
+                                                {translateUI(language, 'Tất cả chương', 'All chapters')}
                                             </span>
                                         </div>
                                         <div className="flex justify-between items-center text-sm">
@@ -736,7 +610,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                         />
                                         <Button
                                             onClick={handleStartPractice}
-                                            disabled={selectedCount === 0 || totalSelected === 0}
+                                            disabled={totalSelected === 0}
                                             className="w-full h-16 rounded-3xl bg-sky-600 text-xl font-bold hover:scale-102 transition-all shadow-xl shadow-sky-500/20"
                                         >
                                             {translateUI(language, 'Bắt đầu luyện tập', 'Start Practice')}

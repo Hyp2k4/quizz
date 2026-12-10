@@ -21,6 +21,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { getOpenGradingConfig } from "@/services/openGradingService";
 import { gradeOpenAnswer } from "@/utils/openGrading";
 import { submitClassAssignment } from "@/services/classroomService";
+import { LustioMascot } from "@/components/character/LustioMascot";
 
 
 import { doc, updateDoc } from "firebase/firestore";
@@ -1307,7 +1308,14 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
                         {/* Header Info */}
                         <div className="flex flex-col sm:flex-row justify-between items-center bg-indigo-50 dark:bg-indigo-900/20 p-3 md:p-4 rounded-xl sticky top-20 z-10 backdrop-blur-md shadow-sm gap-2 sm:gap-0">
-                            <span className="font-medium text-sm md:text-base text-center sm:text-left truncate max-w-[200px] sm:max-w-none">{translateUI(language, 'Người chơi', 'Player')}: <span className="font-bold text-indigo-600 dark:text-indigo-400">{user ? user.displayName : guestName}</span></span>
+                            <span className="flex items-center gap-2 font-medium text-sm md:text-base text-center sm:text-left truncate max-w-[260px] sm:max-w-none">
+                                <LustioMascot
+                                    className="h-11 w-11 shrink-0"
+                                    mood={userData?.mascotStyle === "anonymous" ? "anonymous" : "happy"}
+                                    costume={userData?.equippedMascotCostume}
+                                />
+                                <span>{translateUI(language, 'Người chơi', 'Player')}: <span className="font-bold text-indigo-600 dark:text-indigo-400">{user ? user.displayName : guestName}</span></span>
+                            </span>
 
                             <div className="flex items-center gap-4">
                                 <span className={`font-mono text-xl font-bold ${isSubmitted ? 'text-green-600' : 'text-indigo-600'}`}>

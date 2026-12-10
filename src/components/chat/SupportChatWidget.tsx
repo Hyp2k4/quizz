@@ -11,6 +11,7 @@ import { ChatMessage, subscribeToMessages, sendMessage, markRoomAsRead, ChatRoom
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { AnimatePresence, motion } from "framer-motion";
+import { LustioMascot } from "@/components/character/LustioMascot";
 
 export function SupportChatWidget() {
     const { user, isAdmin } = useAuth();
@@ -87,13 +88,16 @@ export function SupportChatWidget() {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 20, scale: 0.95 }}
                         transition={{ duration: 0.2 }}
-                        className="bg-white dark:bg-zinc-900 shadow-2xl rounded-3xl w-[350px] max-w-[calc(100vw-32px)] h-[500px] max-h-[calc(100vh-100px)] flex flex-col mb-4 overflow-hidden border border-zinc-200 dark:border-zinc-800"
+                        className="bg-[rgb(var(--card))] rounded-[18px] shadow-[5px_6px_0_rgba(49,55,91,0.14),0_18px_40px_rgba(49,55,91,0.16)] w-[350px] max-w-[calc(100vw-32px)] h-[500px] max-h-[calc(100vh-100px)] flex flex-col mb-4 overflow-hidden border-3 border-[rgb(var(--border))]/70"
                     >
                         {/* Header */}
-                        <div className="bg-sky-500 text-white p-4 flex justify-between items-center">
-                            <div>
-                                <h3 className="font-bold text-lg">{translateUI(language, 'Hỗ trợ & Thông báo', 'Support & Announcements')}</h3>
-                                <p className="text-xs text-sky-100">{translateUI(language, 'Trực tiếp với Quản trị viên', 'Directly with Admin')}</p>
+                        <div className="bg-sky-600 text-white p-4 flex justify-between items-center border-b-4 border-[rgb(var(--border))]">
+                            <div className="flex items-center gap-3">
+                                <LustioMascot className="h-12 w-12" mood="support" />
+                                <div>
+                                    <h3 className="font-bold text-lg">{translateUI(language, 'Hỗ trợ & Thông báo', 'Support & Announcements')}</h3>
+                                    <p className="text-xs text-sky-100">{translateUI(language, 'Trực tiếp với Quản trị viên', 'Directly with Admin')}</p>
+                                </div>
                             </div>
                             <Button variant="ghost" size="icon" onClick={() => setIsOpen(false)} className="text-white hover:bg-white/20 h-8 w-8 rounded-full p-0">
                                 <X className="h-5 w-5" />
@@ -155,9 +159,9 @@ export function SupportChatWidget() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setIsOpen(!isOpen)}
-                className="h-14 w-14 rounded-full bg-sky-500 text-white shadow-xl flex items-center justify-center relative"
+                className="h-16 w-16 bg-sky-600 text-white flex items-center justify-center relative p-1"
             >
-                {isOpen ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
+                {isOpen ? <X className="h-6 w-6" /> : <LustioMascot className="h-14 w-14" mood="support" />}
                 
                 {!isOpen && unreadCount > 0 && (
                     <motion.div 

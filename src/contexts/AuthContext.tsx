@@ -21,6 +21,9 @@ export interface UserData {
     equippedCostume?: string;
     equippedCostumeUrl?: string;
     equippedCostumeItem?: any;
+    themeTemplate?: 'lustio' | 'anonymous' | 'ocean';
+    mascotStyle?: 'lustio' | 'anonymous';
+    equippedMascotCostume?: 'crown' | 'scarf' | 'wizard' | 'ninja' | null;
     inventory?: Record<string, number>; // For power-ups
     createdAt?: any;
     lastLogin?: any;
