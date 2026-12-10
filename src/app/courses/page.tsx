@@ -3,7 +3,7 @@ import { translateUI } from "@/i18n/aiTranslation";
 
 import { useEffect, useState, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getQuizzes, QuizData } from "@/services/quizService";
+import { getQuizzes, getQuizResults, QuizData, QuizResult } from "@/services/quizService";
 import { Navbar } from "@/components/layout/Navbar";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -39,6 +39,8 @@ function CoursesContent() {
     const [isJoining, setIsJoining] = useState(false);
     const [selectedSubject, setSelectedSubject] = useState<string | null>(null);
     const [modalSubject, setModalSubject] = useState<{subject: string, quizzes: QuizData[]} | null>(null);
+    const [quizAverages, setQuizAverages] = useState<Record<string, number>>({});
+    const [subjectAverages, setSubjectAverages] = useState<Record<string, number>>({});
     const router = useRouter();
     const searchParams = useSearchParams();
 
@@ -66,6 +68,31 @@ function CoursesContent() {
             try {
                 const data = await getQuizzes();
                 setQuizzes(data);
+                const resultGroups = await Promise.all(
+                    data.map(async quiz => ({
+                        quiz,
+                        results: quiz.id ? await getQuizResults(quiz.id) : []
+                    }))
+                );
+                const quizAverageMap: Record<string, number> = {};
+                const subjectTotals: Record<string, { correct: number; total: number }> = {};
+                resultGroups.forEach(({ quiz, results }) => {
+                    const correct = results.reduce((sum: number, result: QuizResult) => sum + result.score, 0);
+                    const total = results.reduce((sum: number, result: QuizResult) => sum + result.totalQuestions, 0);
+                    if (quiz.id && total > 0) quizAverageMap[quiz.id] = Math.round((correct / total) * 100);
+                    const subject = quiz.subject?.trim() || "Others";
+                    const current = subjectTotals[subject] || { correct: 0, total: 0 };
+                    current.correct += correct;
+                    current.total += total;
+                    subjectTotals[subject] = current;
+                });
+                setQuizAverages(quizAverageMap);
+                setSubjectAverages(Object.fromEntries(
+                    Object.entries(subjectTotals).map(([subject, value]) => [
+                        subject,
+                        value.total > 0 ? Math.round((value.correct / value.total) * 100) : 0
+                    ])
+                ));
             } catch (e) {
                 console.error(e);
             } finally {
@@ -227,6 +254,11 @@ function CoursesContent() {
                                                         <span className="border-2 border-white/70 bg-sky-600 px-3 py-1.5 text-sm font-black text-white shadow-[3px_3px_0_rgba(49,55,91,0.35)]">
                                                             {rawQuizzes.length} {translateUI(language, 'chương/đề', 'chapters')}
                                                         </span>
+                                                        {subjectAverages[subject] !== undefined && (
+                                                            <span className="border-2 border-white/70 bg-amber-400 px-3 py-1.5 text-sm font-black text-indigo-950 shadow-[3px_3px_0_rgba(49,55,91,0.35)]">
+                                                                {subjectAverages[subject]}% TB
+                                                            </span>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </div>
@@ -348,6 +380,14 @@ function CoursesContent() {
                                                                     <p className="mb-5 flex-1 line-clamp-2 text-[15px] font-semibold leading-6 text-[rgb(var(--muted-foreground))]">
                                                                         {quiz.description || (translateUI(language, "Không có mô tả", "No description"))}
                                                                     </p>
+                                                                    {quiz.id && quizAverages[quiz.id] !== undefined && (
+                                                                        <div className="mb-3 flex items-center justify-between border-2 border-amber-300/60 bg-amber-50 px-3 py-2 dark:bg-amber-950/20">
+                                                                            <span className="text-xs font-black uppercase text-amber-700 dark:text-amber-300">
+                                                                                {translateUI(language, "Điểm trung bình", "Average score")}
+                                                                            </span>
+                                                                            <span className="text-lg font-black text-amber-600">{quizAverages[quiz.id]}%</span>
+                                                                        </div>
+                                                                    )}
                                                                     <div className="flex gap-2 mt-auto pt-4 border-t border-zinc-100 dark:border-zinc-800/50">
                                                                         <Button 
                                                                             variant="secondary" 

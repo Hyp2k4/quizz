@@ -8,15 +8,22 @@ import { Navbar } from "@/components/layout/Navbar";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Trophy, Clock, ChevronRight, BookOpen, BarChart3, Target, CheckCircle2, XCircle, Flame } from "lucide-react";
+import { Trophy, Clock, ChevronRight, BookOpen, BarChart3, Target, CheckCircle2, XCircle, Flame, Heart, Star } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { LustioMascot } from "@/components/character/LustioMascot";
+import { getAppRating, getAppRatingSummary, saveAppRating } from "@/services/appRatingService";
+import { toast } from "sonner";
+import { Textarea } from "@/components/ui/Textarea";
 
 export default function DashboardPage() {
     const { user, loading: authLoading } = useAuth();
     const { t, language } = useLanguage();
     const [results, setResults] = useState<(QuizResult & { quiz?: QuizData })[]>([]);
     const [loading, setLoading] = useState(true);
+    const [appRating, setAppRating] = useState(0);
+    const [appComment, setAppComment] = useState("");
+    const [appSummary, setAppSummary] = useState<{ average: number; count: number; comments: Array<{ userName: string; comment: string; rating: number }> }>({ average: 0, count: 0, comments: [] });
     const [subjectChartMode, setSubjectChartMode] = useState<'bar' | 'detail'>('bar');
     const router = useRouter();
 
@@ -53,6 +60,41 @@ export default function DashboardPage() {
 
         if (user) fetchResults();
     }, [user, authLoading, router]);
+
+    useEffect(() => {
+        if (!user) return;
+        void Promise.all([getAppRating(user.uid), getAppRatingSummary()])
+            .then(([ownRating, summary]) => {
+                if (ownRating) {
+                    setAppRating(ownRating.rating);
+                    setAppComment(ownRating.comment);
+                }
+                setAppSummary(summary);
+            })
+            .catch(error => console.error("Could not load app ratings:", error));
+    }, [user]);
+
+    const saveAppReview = async () => {
+        if (!user) return;
+        if (appRating < 1) {
+            toast.error(translateUI(language, "Hãy chọn từ 1 đến 5 trái tim.", "Please choose from 1 to 5 hearts."));
+            return;
+        }
+        try {
+            await saveAppRating({
+                userId: user.uid,
+                userName: user.displayName || "Anonymous",
+                rating: appRating,
+                comment: appComment
+            });
+            const summary = await getAppRatingSummary();
+            setAppSummary(summary);
+            toast.success(translateUI(language, "Cảm ơn bạn đã đánh giá Lustio!", "Thanks for rating Lustio!"));
+        } catch (error) {
+            console.error(error);
+            toast.error(translateUI(language, "Không thể gửi đánh giá.", "Could not submit your rating."));
+        }
+    };
 
     const formatDate = (date: unknown) => {
         if (!date) return "";
@@ -94,6 +136,23 @@ export default function DashboardPage() {
     }, null);
     const subjectStats = Object.entries(subjectTotals)
         .filter(([, value]) => value.total > 0)
+        .sort((a, b) => b[1].correct / b[1].total - a[1].correct / a[1].total)
+        .slice(0, 6);
+    const chapterTotals = results.reduce<Record<string, { correct: number; total: number }>>((totals, result) => {
+        const title = result.quiz?.title || result.quizTitle;
+        const chapter = result.quiz?.chapter;
+        const name = chapter !== undefined && chapter !== null && String(chapter) !== ""
+            ? `${translateUI(language, "Chương", "Chapter")} ${chapter} · ${title || translateUI(language, "Bài học", "Quiz")}`
+            : title;
+        if (name && result.totalQuestions > 0) {
+            const current = totals[name] || { correct: 0, total: 0 };
+            current.correct += result.score;
+            current.total += result.totalQuestions;
+            totals[name] = current;
+        }
+        return totals;
+    }, {});
+    const chapterStats = Object.entries(chapterTotals)
         .sort((a, b) => b[1].correct / b[1].total - a[1].correct / a[1].total)
         .slice(0, 6);
 
@@ -156,6 +215,103 @@ export default function DashboardPage() {
                                 <XCircle className="h-5 w-5 text-red-500" />
                             </div>
                             <p className="mt-3 truncate text-xl font-black">{weakestSubject || (translateUI(language, 'Chưa đủ dữ liệu', 'Not enough data'))}</p>
+                        </CardContent>
+                    </Card>
+                </section>
+
+                <section className="mb-10 grid gap-5 lg:grid-cols-[1.35fr_0.65fr]">
+                    <Card className="retro-panel">
+                        <CardContent className="p-5 sm:p-7">
+                            <div className="mb-5 flex items-center justify-between">
+                                <div>
+                                    <p className="text-xs font-black uppercase tracking-[0.16em] text-amber-600">CHAPTER SUMMARY</p>
+                                    <h2 className="mt-1 text-xl font-black">{translateUI(language, "Điểm trung bình theo chương", "Average score by chapter")}</h2>
+                                </div>
+                                <BarChart3 className="h-7 w-7 text-amber-500" />
+                            </div>
+                            {chapterStats.length ? (
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    {chapterStats.map(([name, value]) => {
+                                        const percent = Math.round((value.correct / value.total) * 100);
+                                        return (
+                                            <div key={name} className="rounded-2xl border-2 border-[rgb(var(--border))]/50 p-4">
+                                                <p className="mb-3 line-clamp-2 min-h-10 text-sm font-black">{name}</p>
+                                                <div className="mb-2 flex justify-between text-xs font-black">
+                                                    <span>{value.correct}/{value.total}</span>
+                                                    <span className="text-amber-600">{percent}%</span>
+                                                </div>
+                                                <div className="h-4 border-2 border-[rgb(var(--border))]/40 bg-[rgb(var(--muted))]/40">
+                                                    <div className="h-full bg-gradient-to-r from-amber-500 to-yellow-300" style={{ width: `${percent}%` }} />
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            ) : (
+                                <p className="py-8 text-center text-sm text-[rgb(var(--muted-foreground))]">
+                                    {translateUI(language, "Chưa có dữ liệu theo chương.", "No chapter data yet.")}
+                                </p>
+                            )}
+                        </CardContent>
+                    </Card>
+
+                    <Card className="retro-panel">
+                        <CardContent className="p-5 sm:p-7">
+                            <div className="mb-4 flex items-center gap-3">
+                                <LustioMascot className="h-16 w-16" mood="happy" />
+                                <div>
+                                    <p className="text-xs font-black uppercase tracking-[0.16em] text-red-500">APP REVIEW</p>
+                                    <h2 className="text-xl font-black">{translateUI(language, "Đánh giá ứng dụng", "Rate this app")}</h2>
+                                </div>
+                            </div>
+                            <div className="mb-4 flex items-center justify-between">
+                                <div className="flex gap-1">
+                                    {[1, 2, 3, 4, 5].map(value => (
+                                        <button
+                                            key={value}
+                                            type="button"
+                                            aria-label={`${value} ${translateUI(language, "trái tim", "hearts")}`}
+                                            onClick={() => setAppRating(value)}
+                                            className="p-1 transition-transform hover:scale-110"
+                                        >
+                                            <Heart className={`h-8 w-8 ${value <= appRating ? "fill-red-500 text-red-500" : "text-zinc-300 dark:text-zinc-600"}`} />
+                                        </button>
+                                    ))}
+                                </div>
+                                <span className="text-sm font-black text-amber-600">
+                                    {appSummary.average ? appSummary.average.toFixed(1) : "0"} <Star className="inline h-4 w-4 fill-amber-400 text-amber-400" /> · {appSummary.count}
+                                </span>
+                            </div>
+                            <Textarea
+                                value={appComment}
+                                onChange={event => setAppComment(event.target.value)}
+                                maxLength={500}
+                                placeholder={translateUI(language, "Chia sẻ cảm nhận của bạn về Lustio...", "Share your feedback about Lustio...")}
+                                className="min-h-24"
+                            />
+                            <Button onClick={() => void saveAppReview()} className="mt-3 w-full">
+                                {translateUI(language, "Gửi đánh giá", "Submit review")}
+                            </Button>
+                            {appSummary.comments.length > 0 && (
+                                <div className="mt-5 space-y-2 border-t-2 border-[rgb(var(--border))]/30 pt-4">
+                                    <p className="text-xs font-black uppercase text-[rgb(var(--muted-foreground))]">
+                                        {translateUI(language, "Nhận xét cộng đồng", "Community reviews")}
+                                    </p>
+                                    {appSummary.comments.slice(0, 3).map((item, index) => (
+                                        <div key={`${item.userName}-${index}`} className="rounded-xl border-2 border-[rgb(var(--border))]/40 p-3">
+                                            <div className="mb-1 flex items-center justify-between gap-2">
+                                                <span className="truncate text-sm font-black">{item.userName}</span>
+                                                <span className="flex gap-0.5 text-red-500">
+                                                    {Array.from({ length: item.rating }).map((_, heartIndex) => (
+                                                        <Heart key={heartIndex} className="h-3.5 w-3.5 fill-current" />
+                                                    ))}
+                                                </span>
+                                            </div>
+                                            <p className="line-clamp-2 text-xs font-semibold text-[rgb(var(--muted-foreground))]">{item.comment}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                 </section>
