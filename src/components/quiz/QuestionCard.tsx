@@ -9,6 +9,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { UserPresence } from "@/services/quizService";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { translateUI } from "@/i18n/aiTranslation";
+import { normalizeQuestionNumber } from "@/utils/questionShuffle";
 
 
 const EditableRichText = ({ value, onChange, placeholder, className, style }: { value: string, onChange: (val: string) => void, placeholder: string, className?: string, style?: React.CSSProperties }) => {
@@ -168,7 +169,7 @@ export function QuestionCard({
 
     // Updated question title rendering with formatting (question.text may contain HTML tags)
     const renderQuestionTitle = (text: string) => (
-      <h3 className="font-semibold text-lg mb-4 text-zinc-800 dark:text-zinc-100" dangerouslySetInnerHTML={{ __html: text }} />
+      <h3 className="font-semibold text-lg mb-4 text-zinc-800 dark:text-zinc-100" dangerouslySetInnerHTML={{ __html: normalizeQuestionNumber(text) }} />
     );
 
     const handleOptionChange = (optIndex: number, value: string) => {

@@ -29,6 +29,7 @@ import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { toast } from "sonner";
 import { useSearchParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
+import { balancedShuffleOptions, normalizeQuestionNumber } from "@/utils/questionShuffle";
 
 type DraftQuestion = Partial<Question> & {
     pendingAnswerIndex?: number;
@@ -379,8 +380,11 @@ export default function QuizBuilder() {
     };
 
     const updateQuestion = (id: string, updates: Partial<Question>) => {
+        const normalizedUpdates = updates.text !== undefined
+            ? { ...updates, text: normalizeQuestionNumber(updates.text) }
+            : updates;
         setQuestions(
-            questions.map((q) => (q.id === id ? { ...q, ...updates } : q))
+            questions.map((q) => (q.id === id ? { ...q, ...normalizedUpdates } : q))
         );
         setAnswerChecks(current => {
             if (!current[id]) return current;
@@ -1217,8 +1221,14 @@ export default function QuizBuilder() {
                 q.type === "single" || q.type === "mixed"
                     ? ensureChoiceOptions(q)
                     : q
-            );
-            setQuestions(normalizedQuestions);
+            ).map(q => ({
+                ...q,
+                text: normalizeQuestionNumber(q.text),
+            }));
+            const finalQuestions = shuffleOptions
+                ? balancedShuffleOptions(normalizedQuestions)
+                : normalizedQuestions;
+            setQuestions(finalQuestions);
             const quizData: Partial<QuizData> = {
                 title,
                 description,
@@ -1227,7 +1237,7 @@ export default function QuizBuilder() {
                 chapterName: chapterName.trim() || undefined,
                 shuffleOptions,
                 imageUrl: imageUrl.trim() || undefined,
-                questions: normalizedQuestions,
+                questions: finalQuestions,
             };
 
             if (editId) {

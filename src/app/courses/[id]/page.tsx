@@ -22,6 +22,7 @@ import { getOpenGradingConfig } from "@/services/openGradingService";
 import { gradeOpenAnswer } from "@/utils/openGrading";
 import { submitClassAssignment } from "@/services/classroomService";
 import { LustioMascot } from "@/components/character/LustioMascot";
+import { normalizeQuestionNumber, shuffleQuestionsAndOptions } from "@/utils/questionShuffle";
 
 
 import { doc, updateDoc } from "firebase/firestore";
@@ -42,27 +43,6 @@ const arraysEqual = (a: any[], b: any[]) => {
     const sortedA = [...a].sort();
     const sortedB = [...b].sort();
     return sortedA.every((val, index) => val === sortedB[index]);
-};
-
-const shuffleArray = <T,>(array: T[]): T[] => {
-    const shuffled = [...array];
-    for (let i = shuffled.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-    return shuffled;
-};
-
-const shuffleQuestionsAndOptions = (questions: any[], shouldShuffle: boolean) => {
-    if (!shouldShuffle) return questions;
-
-    const shuffled = shuffleArray(questions);
-    return shuffled.map(q => {
-        if (q.options && q.options.length > 0) {
-            return { ...q, options: shuffleArray(q.options) };
-        }
-        return q;
-    });
 };
 
 
@@ -159,7 +139,7 @@ function QuestionTaker({
                         {showResult ? (isCorrect ? <CheckCircle className="h-5 w-5" /> : <XCircle className="h-5 w-5" />) : index + 1}
                     </div>
                     <div className="flex-1 min-w-0">
-                        <h3 className="font-semibold text-lg mb-4 break-words" dangerouslySetInnerHTML={{ __html: question.text }}></h3>
+                        <h3 className="font-semibold text-lg mb-4 break-words" dangerouslySetInnerHTML={{ __html: normalizeQuestionNumber(question.text) }}></h3>
                         
                         {question.imageUrl && (
                             <div className="mb-6 rounded-2xl overflow-hidden bg-zinc-50 border border-zinc-100 dark:border-zinc-800">

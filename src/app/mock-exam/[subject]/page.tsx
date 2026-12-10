@@ -26,6 +26,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Character, Expression } from "@/components/character/Character";
 import { getOpenGradingConfig } from "@/services/openGradingService";
 import { gradeOpenAnswer } from "@/utils/openGrading";
+import { normalizeQuestionNumber, shuffleQuestionsAndOptions } from "@/utils/questionShuffle";
 
 // Helper to format time for countdown (MM:SS)
 const formatCountdown = (seconds: number) => {
@@ -80,7 +81,7 @@ function ExamQuestion({
                         <h3
                             className="font-semibold text-lg mb-4 text-zinc-800 dark:text-zinc-100 break-words"
                             style={{ fontSize: question.fontSize ? `${question.fontSize}px` : undefined, lineHeight: 1.5 }}
-                            dangerouslySetInnerHTML={{ __html: question.text }}
+                            dangerouslySetInnerHTML={{ __html: normalizeQuestionNumber(question.text) }}
                         />
 
                         {question.imageUrl && (
@@ -274,7 +275,10 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
             const j = Math.floor(Math.random() * (i + 1));
             [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
         }
-        const selectedQuestions = shuffled.slice(0, examQuestionCount);
+        const selectedQuestions = shuffleQuestionsAndOptions(
+            shuffled.slice(0, examQuestionCount),
+            activeQuizzes.some(quiz => quiz.shuffleOptions ?? true)
+        );
         setQuestions(selectedQuestions);
         const limit = getExamTimeLimit(selectedQuestions.length);
         setTimeLeft(limit);
