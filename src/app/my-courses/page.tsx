@@ -35,7 +35,7 @@ function MyCoursesContent() {
     const toggleSubject = (subject: string) => {
         setExpandedSubjects(prev => ({
             ...prev,
-            [subject]: prev[subject] === false ? true : false
+            [subject]: prev[subject] !== true
         }));
     };
 
@@ -187,12 +187,22 @@ function MyCoursesContent() {
                                 }
                                 return aVal - bVal;
                             });
-                            const isExpanded = expandedSubjects[subject] !== false;
+                            const isExpanded = expandedSubjects[subject] === true;
                             return (
                                 <div key={subject} className="space-y-6">
                                     <div 
+                                        role="button"
+                                        tabIndex={0}
+                                        aria-expanded={isExpanded}
+                                        aria-controls={`subject-quizzes-${encodeURIComponent(subject)}`}
                                         className="flex items-center justify-between group/header cursor-pointer"
                                         onClick={() => toggleSubject(subject)}
+                                        onKeyDown={(event) => {
+                                            if (event.key === "Enter" || event.key === " ") {
+                                                event.preventDefault();
+                                                toggleSubject(subject);
+                                            }
+                                        }}
                                     >
                                         <div className="flex items-center gap-4">
                                             <div className="h-10 w-1 bg-sky-600 rounded-full" />
@@ -225,6 +235,7 @@ function MyCoursesContent() {
                                     <AnimatePresence initial={false}>
                                         {isExpanded && (
                                             <motion.div
+                                                id={`subject-quizzes-${encodeURIComponent(subject)}`}
                                                 initial={{ height: 0, opacity: 0 }}
                                                 animate={{ height: "auto", opacity: 1 }}
                                                 exit={{ height: 0, opacity: 0 }}
