@@ -4,7 +4,7 @@ import { translateUI } from "@/i18n/aiTranslation";
 import { useEffect, useState, use, useRef, Suspense } from "react";
 import {
     getAllSubjectQuestions,
-    getQuizzesBySubject,
+    getAllPublicQuizzesBySubject,
     createNotification,
     getSubjectWrongQuestions,
     syncSubjectWrongQuestions
@@ -309,7 +309,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                     const qs = await getSubjectWrongQuestions(user.uid, subject);
                     setQuestions(qs.filter(Boolean));
                 } else {
-                    const subjectQuizzes = await getQuizzesBySubject(subject, undefined, 100);
+                    const subjectQuizzes = await getAllPublicQuizzesBySubject(subject);
                     const sortedQuizzes = [...subjectQuizzes].sort((a, b) => {
                         const aVal = a.chapter !== undefined && a.chapter !== null && (a.chapter as any) !== "" ? Number(a.chapter) : Infinity;
                         const bVal = b.chapter !== undefined && b.chapter !== null && (b.chapter as any) !== "" ? Number(b.chapter) : Infinity;
@@ -422,11 +422,8 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
 
         // Shuffle questions
         const shuffled = allQuestions.sort(() => Math.random() - 0.5);
-        // Take 40 questions (or less if total is less than 40)
-        const practiceQuestions = shuffled.slice(0, 40);
-
         // attach open grading config for open questions (so PracticeQuestion can access without prop drilling)
-        setQuestions(practiceQuestions.filter(Boolean).map(q => q?.type === 'open' ? ({ ...q, __openCfg: openGradingCfg }) : q));
+        setQuestions(shuffled.filter(Boolean).map(q => q?.type === 'open' ? ({ ...q, __openCfg: openGradingCfg }) : q));
         setIsStarted(true);
     };
 
@@ -725,7 +722,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                                 {translateUI(language, 'Số câu trong bài luyện tập:', 'Questions in practice set:')}
                                             </span>
                                             <span className="font-black text-sky-600 dark:text-sky-400 text-base">
-                                                {totalSelected > 40 ? '40' : totalSelected} {translateUI(language, 'câu ngẫu nhiên', 'random questions')}
+                                                {totalSelected} {translateUI(language, 'câu hỏi', 'questions')}
                                             </span>
                                         </div>
                                     </div>

@@ -545,6 +545,20 @@ export const getQuizzesBySubject = async (subject: string, excludeId?: string, l
         .filter(q => q.id !== excludeId);
 };
 
+export const getAllPublicQuizzesBySubject = async (subject: string): Promise<QuizData[]> => {
+    if (!subject) return [];
+    const q = query(
+        collection(db, "quizzes"),
+        where("subject", "==", subject),
+        where("visibility", "==", "public")
+    );
+    const querySnapshot = await getDocs(q);
+    return querySnapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data()
+    } as QuizData));
+};
+
 export const getMockExamQuestions = async (subject: string): Promise<Question[]> => {
     try {
         // Fetch more quizzes to get a diverse pool of questions

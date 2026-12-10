@@ -358,7 +358,7 @@ export const UI_TRANSLATION_CATALOG: readonly string[] = [
   "Popular quizzes",
   "Practice",
   "Practice Again",
-  "Practice All",
+  "Practice all questions",
   "Practice Completed!",
   "Practice Wrong Questions",
   "Practice attempts",

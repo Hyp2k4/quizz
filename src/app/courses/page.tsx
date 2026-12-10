@@ -274,7 +274,7 @@ function CoursesContent() {
                                                         className="bg-sky-600 hover:bg-sky-700 text-white rounded-xl shadow-sm gap-2 h-11 px-6"
                                                     >
                                                         <Zap className="h-5 w-5 text-yellow-300" />
-                                                        <span className="font-bold">{translateUI(language, 'Luyện tập tổng hợp', 'Practice All')}</span>
+                                                        <span className="font-bold">{translateUI(language, 'Luyện tập tất cả', 'Practice all questions')}</span>
                                                     </Button>
                                                     <Button
                                                         variant="outline"

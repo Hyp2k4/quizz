@@ -1,8 +1,8 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useSyncExternalStore } from "react";
+import React, { createContext, useContext, useSyncExternalStore } from "react";
 import { translations, type Language } from "@/i18n/translations";
-import { enableAIUITranslations, subscribeToAIUITranslations, translateDictionary } from "@/i18n/aiTranslation";
+import { translateDictionary } from "@/i18n/aiTranslation";
 
 type TranslationType = typeof translations.en;
 
@@ -39,17 +39,6 @@ function subscribeToLanguage(listener: () => void) {
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const language = useSyncExternalStore(subscribeToLanguage, getStoredLanguage, getServerLanguage);
-  const [, setTranslationVersion] = useState(0);
-
-  useEffect(() => {
-    return subscribeToAIUITranslations(() => {
-      setTranslationVersion(version => version + 1);
-    });
-  }, []);
-
-  useEffect(() => {
-    enableAIUITranslations();
-  }, []);
 
   const handleSetLanguage = (lang: Language) => {
     localStorage.setItem("app-language", lang);
