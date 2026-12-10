@@ -545,23 +545,16 @@ export const getQuizzesBySubject = async (subject: string, excludeId?: string, l
         .filter(q => q.id !== excludeId);
 };
 
-export const getAllPublicQuizzesBySubject = async (subject: string): Promise<QuizData[]> => {
-    if (!subject) return [];
-    const q = query(
-        collection(db, "quizzes"),
-        where("subject", "==", subject),
-        where("visibility", "==", "public")
-    );
-    const querySnapshot = await getDocs(q);
-    return querySnapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data()
-    } as QuizData));
+export const getVisibleQuizzesBySubject = async (subject: string): Promise<QuizData[]> => {
+    const normalizedSubject = subject.trim();
+    if (!normalizedSubject) return [];
+    const quizzes = await getQuizzes();
+    return quizzes.filter(quiz => quiz.subject?.trim() === normalizedSubject);
 };
 
 export const getMockExamQuestions = async (subject: string): Promise<Question[]> => {
     try {
-        const quizzes = await getAllPublicQuizzesBySubject(subject);
+        const quizzes = await getVisibleQuizzesBySubject(subject);
         
         let allQuestions: Question[] = [];
         quizzes.forEach(quiz => {
@@ -580,7 +573,7 @@ export const getMockExamQuestions = async (subject: string): Promise<Question[]>
 
 export const getAllSubjectQuestions = async (subject: string): Promise<Question[]> => {
     try {
-        const quizzes = await getAllPublicQuizzesBySubject(subject);
+        const quizzes = await getVisibleQuizzesBySubject(subject);
         
         let allQuestions: Question[] = [];
         quizzes.forEach(quiz => {

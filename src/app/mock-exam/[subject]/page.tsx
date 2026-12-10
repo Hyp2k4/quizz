@@ -6,7 +6,7 @@ import {
     saveMockExamResult,
     getMockExamLeaderboard,
     createNotification,
-    getAllPublicQuizzesBySubject
+    getVisibleQuizzesBySubject
 } from "@/services/quizService";
 import { Navbar } from "@/components/layout/Navbar";
 import { AnswerRevealModeSelector, type AnswerRevealMode } from "@/components/quiz/AnswerRevealModeSelector";
@@ -273,7 +273,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
             setLoading(true);
             try {
                 getOpenGradingConfig().then(setOpenGradingCfg).catch(() => {});
-                const subjectQuizzes = await getAllPublicQuizzesBySubject(subject);
+                const subjectQuizzes = await getVisibleQuizzesBySubject(subject);
                 const sortedQuizzes = [...subjectQuizzes].sort((a, b) => {
                     const aVal = a.chapter !== undefined && a.chapter !== null && (a.chapter as any) !== "" ? Number(a.chapter) : Infinity;
                     const bVal = b.chapter !== undefined && b.chapter !== null && (b.chapter as any) !== "" ? Number(b.chapter) : Infinity;

@@ -4,7 +4,7 @@ import { translateUI } from "@/i18n/aiTranslation";
 import { useEffect, useState, use, useRef, Suspense } from "react";
 import {
     getAllSubjectQuestions,
-    getAllPublicQuizzesBySubject,
+    getVisibleQuizzesBySubject,
     createNotification,
     getSubjectWrongQuestions,
     syncSubjectWrongQuestions
@@ -309,7 +309,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                     const qs = await getSubjectWrongQuestions(user.uid, subject);
                     setQuestions(qs.filter(Boolean));
                 } else {
-                    const subjectQuizzes = await getAllPublicQuizzesBySubject(subject);
+                    const subjectQuizzes = await getVisibleQuizzesBySubject(subject);
                     const sortedQuizzes = [...subjectQuizzes].sort((a, b) => {
                         const aVal = a.chapter !== undefined && a.chapter !== null && (a.chapter as any) !== "" ? Number(a.chapter) : Infinity;
                         const bVal = b.chapter !== undefined && b.chapter !== null && (b.chapter as any) !== "" ? Number(b.chapter) : Infinity;
