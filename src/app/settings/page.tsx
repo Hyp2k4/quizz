@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { LustioMascot } from "@/components/character/LustioMascot";
 import { translateUI } from "@/i18n/aiTranslation";
 import { toast } from "sonner";
-import { Check, Palette, UserCircle } from "lucide-react";
+import { Check, Palette, Type, UserCircle } from "lucide-react";
 
 const themes = [
     { id: "lustio", name: "Lustio Arcade", color: "bg-sky-500" },
@@ -20,11 +20,20 @@ const themes = [
     { id: "ocean", name: "Ocean Pixel", color: "bg-cyan-600" },
 ] as const;
 
+const fonts = [
+    { id: "geist", name: "Geist", sample: "Lustio" },
+    { id: "times", name: "Times New Roman", sample: "Times New Roman" },
+    { id: "mono", name: "Monospace", sample: "Courier New" },
+    { id: "arial", name: "Arial", sample: "Arial" },
+    { id: "georgia", name: "Georgia", sample: "Georgia" },
+] as const;
+
 export default function SettingsPage() {
     const { user, userData, loading, refreshUserData, login } = useAuth();
     const { language } = useLanguage();
     const [displayName, setDisplayName] = useState("");
     const [themeTemplate, setThemeTemplate] = useState<"lustio" | "anonymous" | "ocean">("lustio");
+    const [fontFamily, setFontFamily] = useState<"geist" | "times" | "mono" | "arial" | "georgia">("geist");
     const [mascotStyle, setMascotStyle] = useState<"lustio" | "anonymous">("lustio");
     const [costume, setCostume] = useState<"crown" | "scarf" | "wizard" | "ninja" | null>(null);
     const [saving, setSaving] = useState(false);
@@ -33,6 +42,7 @@ export default function SettingsPage() {
         if (userData) {
             setDisplayName(userData.displayName || "");
             setThemeTemplate(userData.themeTemplate || "lustio");
+            setFontFamily(userData.fontFamily || "geist");
             setMascotStyle(userData.mascotStyle || "lustio");
             setCostume(userData.equippedMascotCostume || null);
         }
@@ -40,7 +50,9 @@ export default function SettingsPage() {
 
     useEffect(() => {
         document.documentElement.dataset.themeTemplate = themeTemplate;
-    }, [themeTemplate]);
+        document.documentElement.dataset.fontFamily = fontFamily;
+        localStorage.setItem("fontFamily", fontFamily);
+    }, [themeTemplate, fontFamily]);
 
     const saveProfile = async () => {
         if (!user) return;
@@ -54,6 +66,7 @@ export default function SettingsPage() {
             await updateDoc(doc(db, "users", user.uid), {
                 displayName: name.slice(0, 40),
                 themeTemplate,
+                fontFamily,
                 mascotStyle,
                 equippedMascotCostume: costume,
             });
@@ -121,6 +134,32 @@ export default function SettingsPage() {
                                                 <div className={`mb-3 h-10 rounded-lg ${theme.color}`} />
                                                 <span className="font-black">{theme.name}</span>
                                                 {themeTemplate === theme.id && <Check className="absolute right-3 top-3 h-5 w-5 text-sky-600" />}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </section>
+
+                                <section>
+                                    <div className="mb-4 flex items-center gap-2">
+                                        <Type className="h-5 w-5 text-emerald-600" />
+                                        <h2 className="font-black">{translate("Font chữ", "Font")}</h2>
+                                    </div>
+                                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                        {fonts.map(font => (
+                                            <button
+                                                key={font.id}
+                                                type="button"
+                                                onClick={() => setFontFamily(font.id)}
+                                                className={`relative rounded-2xl border-3 p-4 text-left ${fontFamily === font.id ? "border-sky-600 bg-sky-50 dark:bg-sky-950/30" : "border-[rgb(var(--border))]/50"}`}
+                                            >
+                                                <span
+                                                    className="mb-2 block text-xl"
+                                                    style={{ fontFamily: font.id === "geist" ? "var(--font-geist-sans)" : font.id === "times" ? "'Times New Roman', serif" : font.id === "mono" ? "'Courier New', monospace" : font.id === "arial" ? "Arial, sans-serif" : "Georgia, serif" }}
+                                                >
+                                                    {font.sample}
+                                                </span>
+                                                <span className="text-xs font-bold text-[rgb(var(--muted-foreground))]">{font.name}</span>
+                                                {fontFamily === font.id && <Check className="absolute right-3 top-3 h-5 w-5 text-sky-600" />}
                                             </button>
                                         ))}
                                     </div>

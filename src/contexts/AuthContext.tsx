@@ -22,6 +22,7 @@ export interface UserData {
     equippedCostumeUrl?: string;
     equippedCostumeItem?: any;
     themeTemplate?: 'lustio' | 'anonymous' | 'ocean';
+    fontFamily?: 'geist' | 'times' | 'mono' | 'arial' | 'georgia';
     mascotStyle?: 'lustio' | 'anonymous';
     equippedMascotCostume?: 'crown' | 'scarf' | 'wizard' | 'ninja' | null;
     inventory?: Record<string, number>; // For power-ups
@@ -49,6 +50,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [isAdmin, setIsAdmin] = useState(false);
     const [loading, setLoading] = useState(true);
     const [guestName, setGuestNameState] = useState<string | null>(null);
+
+    useEffect(() => {
+        const storedFont = localStorage.getItem("fontFamily");
+        if (storedFont) {
+            document.documentElement.dataset.fontFamily = storedFont;
+        }
+    }, []);
+
+    useEffect(() => {
+        if (userData?.fontFamily) {
+            document.documentElement.dataset.fontFamily = userData.fontFamily;
+            localStorage.setItem("fontFamily", userData.fontFamily);
+        }
+    }, [userData?.fontFamily]);
 
     useEffect(() => {
         // Check local storage for guest name

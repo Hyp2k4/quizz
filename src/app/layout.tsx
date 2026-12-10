@@ -53,6 +53,8 @@ export default function RootLayout({
               } else {
                 document.documentElement.classList.remove('dark');
               }
+              var font = localStorage.getItem('fontFamily');
+              if (font) document.documentElement.dataset.fontFamily = font;
             } catch (e) {}
           })();
         `}} />
