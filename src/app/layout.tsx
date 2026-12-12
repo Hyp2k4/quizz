@@ -18,8 +18,13 @@ export const metadata: Metadata = {
   description: "Học tập, luyện quiz, thi thử và theo dõi tiến độ cùng linh vật Lustio.",
   manifest: "/manifest.json",
   icons: {
-    icon: "/lustio-logo.svg",
-    apple: "/lustio-logo.svg",
+    icon: [
+      { url: "/lustio-logo-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/lustio-logo-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/lustio-logo-180.png", sizes: "180x180", type: "image/png" },
+    ],
   },
   appleWebApp: {
     capable: true,

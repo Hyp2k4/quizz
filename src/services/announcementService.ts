@@ -21,6 +21,8 @@ export interface AdminAnnouncement {
     link?: string;
     imageUrl?: string;
     active: boolean;
+    audience?: "all" | "selected";
+    targetUserIds?: string[];
     startAt: Timestamp | null;
     endAt: Timestamp | null;
     createdAt: Timestamp | null;
@@ -55,7 +57,8 @@ export const getAdminAnnouncements = async (): Promise<AdminAnnouncement[]> => {
 
 export const subscribeToActiveAnnouncements = (
     callback: (announcements: AdminAnnouncement[]) => void,
-    onError: (error: Error) => void
+    onError: (error: Error) => void,
+    recipientUid?: string
 ) => {
     const q = query(collection(db, "admin_announcements"), where("active", "==", true));
     return onSnapshot(q, snapshot => {
@@ -65,7 +68,12 @@ export const subscribeToActiveAnnouncements = (
             .filter(item => {
                 const start = timestampToMillis(item.startAt, 0);
                 const end = timestampToMillis(item.endAt, Number.MAX_SAFE_INTEGER);
-                return (!start || now >= start) && (!end || now <= end);
+                const withinSchedule = (!start || now >= start) && (!end || now <= end);
+                if (!withinSchedule) return false;
+                if (item.audience === "selected") {
+                    return !!recipientUid && (item.targetUserIds || []).includes(recipientUid);
+                }
+                return true;
             })
             .sort((a, b) => {
                 const aTime = timestampToMillis(a.createdAt, 0);

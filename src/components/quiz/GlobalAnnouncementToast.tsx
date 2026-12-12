@@ -4,8 +4,10 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { ExternalLink, Megaphone, X } from "lucide-react";
 import { AdminAnnouncement, subscribeToActiveAnnouncements } from "@/services/announcementService";
+import { useAuth } from "@/contexts/AuthContext";
 
 export function GlobalAnnouncementToast() {
+    const { user } = useAuth();
     const knownIds = useRef<Set<string>>(new Set());
 
     useEffect(() => {
@@ -68,8 +70,8 @@ export function GlobalAnnouncementToast() {
                     </div>
                 ), { duration: Infinity, position: "top-right" });
             });
-        }, error => console.error("Error subscribing to announcement toasts:", error));
-    }, []);
+        }, error => console.error("Error subscribing to announcement toasts:", error), user?.uid);
+    }, [user?.uid]);
 
     return null;
 }

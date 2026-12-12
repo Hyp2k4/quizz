@@ -42,8 +42,8 @@ export function NotificationInbox() {
         }
         return subscribeToActiveAnnouncements(items => setAnnouncements(items), error => {
             console.error("Error subscribing to admin announcements:", error);
-        });
-    }, []);
+        }, user?.uid);
+    }, [user?.uid]);
 
     useEffect(() => {
         if (!user) {

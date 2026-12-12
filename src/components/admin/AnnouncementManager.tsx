@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { Timestamp } from "firebase/firestore";
 import type { Timestamp as FirestoreTimestamp } from "firebase/firestore";
-import { BellRing, Edit3, FolderOpen, Plus, Trash2, X } from "lucide-react";
+import { BellRing, Edit3, FolderOpen, Plus, Search, Trash2, UserCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import { translateUI } from "@/i18n/aiTranslation";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
+import { getAllUsers, UserProfile } from "@/services/adminService";
 import {
     AdminAnnouncement,
     AnnouncementMeme,
@@ -79,6 +80,10 @@ export function AnnouncementManager() {
     const [link, setLink] = useState("");
     const [imageUrl, setImageUrl] = useState("");
     const [active, setActive] = useState(true);
+    const [audience, setAudience] = useState<"all" | "selected">("all");
+    const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
+    const [users, setUsers] = useState<UserProfile[]>([]);
+    const [userSearch, setUserSearch] = useState("");
     const [startAt, setStartAt] = useState("");
     const [endAt, setEndAt] = useState("");
     const [memes, setMemes] = useState<AnnouncementMeme[]>([]);
@@ -88,12 +93,14 @@ export function AnnouncementManager() {
     const load = async () => {
         setLoading(true);
         try {
-            const [announcements, memeLibrary] = await Promise.all([
+            const [announcements, memeLibrary, allUsers] = await Promise.all([
                 getAdminAnnouncements(),
-                getAnnouncementMemes()
+                getAnnouncementMemes(),
+                getAllUsers()
             ]);
             setItems(announcements);
             setMemes(memeLibrary);
+            setUsers(allUsers);
         } catch (error) {
             console.error(error);
             toast.error(translateUI(language, "Không tải được danh sách thông báo", "Failed to load announcements"));
@@ -111,6 +118,9 @@ export function AnnouncementManager() {
         setLink("");
         setImageUrl("");
         setActive(true);
+        setAudience("all");
+        setSelectedUserIds(new Set());
+        setUserSearch("");
         setStartAt("");
         setEndAt("");
     };
@@ -122,6 +132,9 @@ export function AnnouncementManager() {
         setLink(item.link || "");
         setImageUrl(item.imageUrl || "");
         setActive(item.active);
+        setAudience(item.audience || "all");
+        setSelectedUserIds(new Set(item.targetUserIds || []));
+        setUserSearch("");
         setStartAt(toDatetimeLocal(item.startAt));
         setEndAt(toDatetimeLocal(item.endAt));
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -170,6 +183,10 @@ export function AnnouncementManager() {
             toast.error(translateUI(language, "Thời gian kết thúc phải sau thời gian bắt đầu", "End time must be after start time"));
             return;
         }
+        if (audience === "selected" && selectedUserIds.size === 0) {
+            toast.error(translateUI(language, "Chọn ít nhất một tài khoản", "Select at least one account"));
+            return;
+        }
 
         setSaving(true);
         try {
@@ -179,6 +196,8 @@ export function AnnouncementManager() {
                 link: link.trim(),
                 imageUrl: imageUrl.trim(),
                 active,
+                audience,
+                targetUserIds: audience === "selected" ? Array.from(selectedUserIds) : [],
                 startAt: startAt ? Timestamp.fromDate(new Date(startAt)) : null,
                 endAt: endAt ? Timestamp.fromDate(new Date(endAt)) : null,
                 createdBy: user?.uid || ""
@@ -241,6 +260,75 @@ export function AnnouncementManager() {
                     <div className="space-y-2">
                         <label className="text-xs font-black uppercase tracking-widest text-zinc-400">{translateUI(language, "Ảnh meme (URL tuỳ chọn)", "Meme image URL (optional)")}</label>
                         <input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://example.com/meme.png" className="w-full px-4 py-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800 border border-[rgb(var(--border))] outline-none focus:ring-2 ring-sky-500/20" />
+                    </div>
+                    <div className="space-y-3">
+                        <label className="text-xs font-black uppercase tracking-widest text-zinc-400">{translateUI(language, "Người nhận", "Recipients")}</label>
+                        <div className="grid grid-cols-2 gap-2">
+                            <button
+                                type="button"
+                                onClick={() => setAudience("all")}
+                                className={`rounded-2xl border px-3 py-3 text-sm font-black transition ${audience === "all" ? "border-sky-500 bg-sky-50 text-sky-700 dark:bg-sky-950/30 dark:text-sky-300" : "border-[rgb(var(--border))] text-zinc-500"}`}
+                            >
+                                {translateUI(language, "Tất cả tài khoản", "All accounts")}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => setAudience("selected")}
+                                className={`rounded-2xl border px-3 py-3 text-sm font-black transition ${audience === "selected" ? "border-sky-500 bg-sky-50 text-sky-700 dark:bg-sky-950/30 dark:text-sky-300" : "border-[rgb(var(--border))] text-zinc-500"}`}
+                            >
+                                {translateUI(language, "Tài khoản được chọn", "Selected accounts")}
+                            </button>
+                        </div>
+                        {audience === "selected" && (
+                            <div className="overflow-hidden rounded-2xl border border-[rgb(var(--border))] bg-zinc-50 dark:bg-zinc-800/60">
+                                <div className="relative border-b border-[rgb(var(--border))] p-2">
+                                    <Search className="absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+                                    <input
+                                        value={userSearch}
+                                        onChange={e => setUserSearch(e.target.value)}
+                                        placeholder={translateUI(language, "Tìm tên hoặc email...", "Search name or email...")}
+                                        className="h-10 w-full rounded-xl bg-white pl-10 pr-3 text-sm outline-none dark:bg-zinc-900"
+                                    />
+                                </div>
+                                <div className="max-h-56 overflow-y-auto p-2">
+                                    {users
+                                        .filter(item => {
+                                            const query = userSearch.trim().toLowerCase();
+                                            return !query || item.displayName?.toLowerCase().includes(query) || item.email?.toLowerCase().includes(query);
+                                        })
+                                        .map(item => (
+                                            <label key={item.uid} className="flex cursor-pointer items-center gap-3 rounded-xl px-2 py-2 hover:bg-white dark:hover:bg-zinc-900">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedUserIds.has(item.uid)}
+                                                    onChange={e => setSelectedUserIds(previous => {
+                                                        const next = new Set(previous);
+                                                        if (e.target.checked) next.add(item.uid);
+                                                        else next.delete(item.uid);
+                                                        return next;
+                                                    })}
+                                                    className="h-4 w-4"
+                                                />
+                                                {item.photoURL ? (
+                                                    <img src={item.photoURL} alt="" className="h-8 w-8 rounded-full object-cover" />
+                                                ) : (
+                                                    <UserCircle className="h-8 w-8 text-zinc-400" />
+                                                )}
+                                                <span className="min-w-0">
+                                                    <span className="block truncate text-sm font-bold">{item.displayName || translateUI(language, "Người dùng", "User")}</span>
+                                                    <span className="block truncate text-[11px] text-zinc-400">{item.email}</span>
+                                                </span>
+                                            </label>
+                                        ))}
+                                    {users.length === 0 && (
+                                        <p className="p-4 text-center text-xs text-zinc-400">{translateUI(language, "Không có tài khoản", "No accounts")}</p>
+                                    )}
+                                </div>
+                                <div className="border-t border-[rgb(var(--border))] px-3 py-2 text-xs font-bold text-zinc-500">
+                                    {translateUI(language, `Đã chọn ${selectedUserIds.size} tài khoản`, `Selected ${selectedUserIds.size} accounts`)}
+                                </div>
+                            </div>
+                        )}
                     </div>
                     <div className="space-y-3">
                         <div className="flex items-center justify-between">
@@ -316,6 +404,11 @@ export function AnnouncementManager() {
                                         </div>
                                         <p className="text-sm text-[rgb(var(--muted-foreground))] line-clamp-2 mt-1">{item.message}</p>
                                         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] font-bold text-zinc-400">
+                                            <span>
+                                                {item.audience === "selected"
+                                                    ? translateUI(language, `Gửi cho ${item.targetUserIds?.length || 0} tài khoản`, `Sent to ${item.targetUserIds?.length || 0} accounts`)
+                                                    : translateUI(language, "Gửi cho tất cả tài khoản", "Sent to all accounts")}
+                                            </span>
                                             <span>
                                                 {translateUI(language, "Bắt đầu:", "Starts:")} {formatAnnouncementTime(item.startAt) || translateUI(language, "Ngay lập tức", "Immediately")}
                                             </span>

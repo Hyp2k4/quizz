@@ -26,7 +26,10 @@ export interface UserProfile {
 export const getAllUsers = async (): Promise<UserProfile[]> => {
     const q = query(collection(db, "users"), orderBy("createdAt", "desc"));
     const snapshot = await getDocs(q);
-    return snapshot.docs.map(doc => doc.data() as UserProfile);
+    return snapshot.docs.map(item => ({
+        uid: item.id,
+        ...(item.data() as Omit<UserProfile, "uid">)
+    }));
 };
 
 export const getAllQuizzesAdmin = async (): Promise<QuizData[]> => {
