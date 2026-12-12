@@ -9,6 +9,7 @@ import { SupportChatWidget } from "@/components/chat/SupportChatWidget";
 import { MusicChatWidget } from "@/components/chat/MusicChatWidget";
 import { AIChatWidget } from "@/components/chat/AIChatWidget";
 import { MaintenanceGate } from "@/components/layout/MaintenanceGate";
+import { SessionTimeoutGate } from "@/components/layout/SessionTimeoutGate";
 import { GlobalAnnouncementToast } from "@/components/quiz/GlobalAnnouncementToast";
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -16,6 +17,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <AuthProvider>
       <LanguageProvider>
         <MaintenanceGate>
+          <SessionTimeoutGate />
           <GlobalAnnouncementToast />
           <ClassroomPresenceTracker />
           <PageTransition>

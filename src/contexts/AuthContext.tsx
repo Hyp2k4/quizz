@@ -40,9 +40,13 @@ interface AuthContextType {
     login: () => Promise<void>;
     logout: () => Promise<void>;
     refreshUserData: () => Promise<void>;
+    sessionExpired: boolean;
+    clearSessionExpired: () => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+const SESSION_DURATION_MS = 12 * 60 * 60 * 1000;
+const SESSION_STARTED_KEY = "lustio_session_started";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<User | null>(null);
@@ -50,6 +54,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [isAdmin, setIsAdmin] = useState(false);
     const [loading, setLoading] = useState(true);
     const [guestName, setGuestNameState] = useState<string | null>(null);
+    const [sessionExpired, setSessionExpired] = useState(false);
 
     useEffect(() => {
         const storedFont = localStorage.getItem("fontFamily");
@@ -66,11 +71,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, [userData?.fontFamily]);
 
     useEffect(() => {
+        if (!user) return;
+        const checkSession = async () => {
+            const started = Number(localStorage.getItem(SESSION_STARTED_KEY));
+            if (started && Date.now() - started >= SESSION_DURATION_MS) {
+                localStorage.removeItem(SESSION_STARTED_KEY);
+                setSessionExpired(true);
+                setUser(null);
+                setUserData(null);
+                setIsAdmin(false);
+                await signOut(auth);
+            }
+        };
+        const interval = window.setInterval(checkSession, 60 * 1000);
+        return () => window.clearInterval(interval);
+    }, [user]);
+
+    useEffect(() => {
         // Check local storage for guest name
         const storedGuest = localStorage.getItem("guestName");
         if (storedGuest) setGuestNameState(storedGuest);
 
         const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+            if (currentUser) {
+                const storedStarted = Number(localStorage.getItem(SESSION_STARTED_KEY));
+                const startedAt = storedStarted || Date.now();
+                if (!storedStarted) {
+                    localStorage.setItem(SESSION_STARTED_KEY, String(startedAt));
+                } else if (Date.now() - startedAt >= SESSION_DURATION_MS) {
+                    localStorage.removeItem(SESSION_STARTED_KEY);
+                    setSessionExpired(true);
+                    setUser(null);
+                    setUserData(null);
+                    setIsAdmin(false);
+                    await signOut(auth);
+                    setLoading(false);
+                    return;
+                }
+            }
             setUser(currentUser);
             
             if (currentUser) {
@@ -128,6 +166,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const login = async () => {
         try {
             await signInWithPopup(auth, googleProvider);
+            localStorage.setItem(SESSION_STARTED_KEY, String(Date.now()));
+            setSessionExpired(false);
         } catch (error) {
             console.error("Login failed", error);
         }
@@ -136,11 +176,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const logout = async () => {
         try {
             await signOut(auth);
+            localStorage.removeItem(SESSION_STARTED_KEY);
             setIsAdmin(false);
         } catch (error) {
             console.error("Logout failed", error);
         }
     };
+
+    const clearSessionExpired = () => setSessionExpired(false);
 
     const refreshUserData = async () => {
         if (!user) return;
@@ -158,7 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     return (
-        <AuthContext.Provider value={{ user, userData, loading, isAdmin, guestName, setGuestName, login, logout, refreshUserData }}>
+        <AuthContext.Provider value={{ user, userData, loading, isAdmin, guestName, setGuestName, login, logout, refreshUserData, sessionExpired, clearSessionExpired }}>
             {children}
         </AuthContext.Provider>
     );
