@@ -14,6 +14,8 @@ interface FirebaseLookupResponse {
 interface FirestoreSessionResponse {
     fields?: {
         status?: { stringValue?: string };
+        roomType?: { stringValue?: string };
+        expiresAt?: { timestampValue?: string };
     };
 }
 
@@ -87,6 +89,15 @@ export async function POST(request: Request) {
 
         const session = await sessionResponse.json() as FirestoreSessionResponse;
         if (session.fields?.status?.stringValue !== "active") {
+            return NextResponse.json({ error: "ROOM_ENDED" }, { status: 409 });
+        }
+        if (session.fields?.roomType?.stringValue !== "voice") {
+            return NextResponse.json({ error: "ROOM_TYPE_INVALID" }, { status: 409 });
+        }
+        const expiresAt = session.fields?.expiresAt?.timestampValue
+            ? Date.parse(session.fields.expiresAt.timestampValue)
+            : Number.NaN;
+        if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) {
             return NextResponse.json({ error: "ROOM_ENDED" }, { status: 409 });
         }
 

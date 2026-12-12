@@ -47,12 +47,14 @@ export function StudyVoiceChat({
     sessionId,
     userId,
     userName,
-    language
+    language,
+    expiresAt
 }: {
     sessionId: string;
     userId: string;
     userName: string;
     language: string;
+    expiresAt?: Date | null;
 }) {
     const [participants, setParticipants] = useState<VoiceAttendee[]>([]);
     const [muted, setMuted] = useState(false);
@@ -75,6 +77,25 @@ export function StudyVoiceChat({
             if (room) void room.disconnect();
         };
     }, [sessionId, userId]);
+
+    useEffect(() => {
+        if (!expiresAt) return;
+        const disconnectAtExpiry = () => {
+            if (expiresAt.getTime() > Date.now()) return;
+            const room = roomRef.current;
+            roomRef.current = null;
+            if (room) void room.disconnect();
+            if (mountedRef.current) {
+                setConnected(false);
+                setMuted(false);
+                setParticipants([]);
+                setError(isVietnamese ? "Phòng voice đã hết thời gian 30 phút." : "The voice room expired after 30 minutes.");
+            }
+        };
+        disconnectAtExpiry();
+        const timer = window.setInterval(disconnectAtExpiry, 10_000);
+        return () => window.clearInterval(timer);
+    }, [expiresAt, isVietnamese]);
 
     const joinVoice = async () => {
         setBusy(true);

@@ -99,6 +99,7 @@ export interface StudySession {
     currentAnswer?: string | string[] | null;
     createdAt?: Timestamp;
     updatedAt?: Timestamp;
+    expiresAt?: Timestamp;
 }
 
 export interface StudyParticipant {
@@ -312,6 +313,7 @@ export async function createVoiceStudyRoom(
     ownerName: string
 ): Promise<StudySession> {
     const sessionRef = doc(collection(db, "classroom_study_sessions"));
+    const expiresAt = Timestamp.fromMillis(Date.now() + 30 * 60 * 1000);
     const session: Omit<StudySession, "id"> = {
         classId: classroom.id,
         ownerId: classroom.ownerId,
@@ -326,7 +328,8 @@ export async function createVoiceStudyRoom(
         answerRevealed: false,
         answererUserId: null,
         answererName: null,
-        currentAnswer: null
+        currentAnswer: null,
+        expiresAt
     };
     await setDoc(sessionRef, { ...session, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
     return { id: sessionRef.id, ...session };
@@ -446,6 +449,11 @@ export async function sendStudyMessage(
         text: normalizedText,
         createdAt: serverTimestamp()
     });
+}
+
+export function isVoiceSessionExpired(session: StudySession, now = Date.now()): boolean {
+    if (session.roomType !== "voice" || session.status !== "active") return false;
+    return !!session.expiresAt && session.expiresAt.toMillis() <= now;
 }
 
 export async function createClassAssignment(

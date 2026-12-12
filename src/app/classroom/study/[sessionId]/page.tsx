@@ -22,7 +22,8 @@ import {
     subscribeToStudyMessages,
     subscribeToStudySession,
     updateStudyParticipantPresence,
-    updateStudySession
+    updateStudySession,
+    isVoiceSessionExpired
 } from "@/services/classroomService";
 import { toast } from "sonner";
 
@@ -84,6 +85,17 @@ export default function StudySessionPage({ params }: { params: Promise<{ session
             setLoading(false);
         });
     }, [authLoading, isVietnamese, sessionId, user]);
+
+    useEffect(() => {
+        if (!session || !isOwner || !isVoiceSessionExpired(session)) return;
+        void updateStudySession(session.id, {
+            currentQuestionIndex: 0,
+            answerRevealed: false,
+            status: "ended"
+        }).catch(error => {
+            console.error("Could not expire voice study room:", error);
+        });
+    }, [isOwner, session]);
 
     useEffect(() => {
         if (!activeQuizId) return;
@@ -333,7 +345,7 @@ export default function StudySessionPage({ params }: { params: Promise<{ session
                                     <div className="flex items-center gap-2 rounded-xl bg-[rgb(var(--secondary))] px-4 py-3">
                                         <Users className="h-5 w-5 text-sky-600" />
                                         <span className="font-semibold">
-                                            {session.status === "active"
+                                            {session.status === "active" && !isVoiceSessionExpired(session)
                                                 ? (isVietnamese ? "Đang học" : "In progress")
                                                 : (isVietnamese ? "Đã kết thúc" : "Ended")}
                                         </span>
@@ -357,19 +369,20 @@ export default function StudySessionPage({ params }: { params: Promise<{ session
                                                         {isVietnamese ? "Bật mic khi bạn sẵn sàng trò chuyện. Phòng này không có bài trắc nghiệm." : "Turn on your mic when you're ready. This room has no quiz."}
                                                     </p>
                                                 </div>
-                                                {session.status === "active" ? (
+                                                {session.status === "active" && !isVoiceSessionExpired(session) ? (
                                                     <StudyVoiceChat
                                                         sessionId={sessionId}
                                                         userId={user.uid}
                                                         userName={user.displayName || user.email || (isVietnamese ? "Học viên" : "Student")}
                                                         language={language}
+                                                        expiresAt={session.expiresAt?.toDate() || null}
                                                     />
                                                 ) : (
                                                     <p className="text-sm font-semibold text-[rgb(var(--muted-foreground))]">
                                                         {isVietnamese ? "Chủ phòng đã kết thúc voice chat." : "The host ended this voice room."}
                                                     </p>
                                                 )}
-                                                {isOwner && session.status === "active" && (
+                                                {isOwner && session.status === "active" && !isVoiceSessionExpired(session) && (
                                                     <div className="flex justify-end border-t border-[rgb(var(--border))] pt-4">
                                                         <Button variant="outline" disabled={busy} onClick={() => void updateProgress({
                                                             currentQuestionIndex: 0,

@@ -27,6 +27,7 @@ import {
     getAssignmentSubmissions,
     getClassAssignments,
     getClassStudySessions,
+    updateStudySession,
     getMyClassrooms,
     joinClassroom,
     leaveClassroom,
@@ -34,7 +35,8 @@ import {
     subscribeToClassroomMembership,
     subscribeToClassroomMembers,
     subscribeToClassroomPresence,
-    subscribeToClassStudySessions
+    subscribeToClassStudySessions,
+    isVoiceSessionExpired
 } from "@/services/classroomService";
 import { toast } from "sonner";
 
@@ -75,7 +77,23 @@ export default function ClassroomPage() {
         });
         return Array.from(counts.entries());
     }, [activePresence]);
-    const activeStudyRooms = useMemo(() => studySessions.filter(session => session.status === "active"), [studySessions]);
+    const activeStudyRooms = useMemo(
+        () => studySessions.filter(session => session.status === "active" && !isVoiceSessionExpired(session)),
+        [studySessions]
+    );
+
+    useEffect(() => {
+        if (!isOwner) return;
+        const expiredRooms = studySessions.filter(session => isVoiceSessionExpired(session));
+        if (expiredRooms.length === 0) return;
+        void Promise.all(expiredRooms.map(session => updateStudySession(session.id, {
+            currentQuestionIndex: 0,
+            answerRevealed: false,
+            status: "ended"
+        }))).catch(error => {
+            console.error("Could not expire voice rooms:", error);
+        });
+    }, [isOwner, studySessions]);
 
     const reloadClassrooms = useCallback(async () => {
         if (!user) return [];
@@ -516,7 +534,7 @@ export default function ClassroomPage() {
                                                 <div>
                                                     <h3 className="text-lg font-bold">{translateUI(language, "Phòng voice chat cùng nhau", "Group voice room")}</h3>
                                                     <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
-                                                        {translateUI(language, "Phòng trò chuyện bằng giọng nói riêng, không gắn với bài trắc nghiệm.", "A dedicated voice room, separate from any quiz.")}
+                                                        {translateUI(language, "Phòng tự kết thúc sau 30 phút kể từ lúc mở và được lưu trong lịch sử phòng.", "The room automatically ends 30 minutes after opening and is kept in room history.")}
                                                     </p>
                                                 </div>
                                                 <Button onClick={() => void handleStartVoiceRoom()} disabled={busy} className="gap-2">
@@ -544,14 +562,14 @@ export default function ClassroomPage() {
                                                                         ? (translateUI(language, "Voice chat", "Voice chat"))
                                                                         : (translateUI(language, "Trắc nghiệm", "Quiz"))}
                                                                     {" · "}
-                                                                    {session.status === "active"
+                                                                    {session.status === "active" && !isVoiceSessionExpired(session)
                                                                         ? (translateUI(language, "Đang mở · Chủ phòng: {__AI_UI_0__}", "Open · Host: {__AI_UI_0__}", [(session.ownerName)], [(session.ownerName)]))
                                                                         : (translateUI(language, "Đã kết thúc · Chủ phòng: {__AI_UI_0__}", "Ended · Host: {__AI_UI_0__}", [(session.ownerName)], [(session.ownerName)]))}
                                                                 </p>
                                                             </div>
                                                             <Link href={`/classroom/study/${session.id}`}>
                                                                 <Button variant="outline" className="gap-2">
-                                                                    {session.status === "active"
+                                                                    {session.status === "active" && !isVoiceSessionExpired(session)
                                                                         ? (session.roomType === "voice"
                                                                             ? (translateUI(language, "Vào phòng voice", "Join voice room"))
                                                                             : (translateUI(language, "Vào phòng trắc nghiệm", "Join quiz room")))

@@ -329,6 +329,7 @@ service cloud.firestore {
             request.resource.data.roomType == 'voice'
             && request.resource.data.quizId == null
             && request.resource.data.quizTitle == null
+            && request.resource.data.expiresAt is timestamp
           )
         )
         && request.resource.data.status == 'active'
