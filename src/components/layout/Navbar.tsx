@@ -163,7 +163,7 @@ export function Navbar() {
                             </Button>
 
 
-                            {user && <NotificationInbox />}
+                            <NotificationInbox />
                         </div>
 
                         {/* User Auth Desktop & Mobile Trigger */}
@@ -266,12 +266,10 @@ export function Navbar() {
                                 {isMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
                             </button>
 
-                            {/* Notification for mobile only when logged in */}
-                            {user && (
-                                <div className="lg:hidden">
-                                    <NotificationInbox />
-                                </div>
-                            )}
+                            {/* Notification for mobile */}
+                            <div className="lg:hidden">
+                                <NotificationInbox />
+                            </div>
                         </div>
                     </div>
                 </div>

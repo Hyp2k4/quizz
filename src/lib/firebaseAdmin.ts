@@ -2,6 +2,7 @@ import "server-only";
 import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+import { getStorage } from "firebase-admin/storage";
 import { firebaseProjectId } from "@/lib/firebaseConfig";
 
 export class FirebaseAdminConfigError extends Error {
@@ -43,5 +44,6 @@ export function getFirebaseAdmin() {
     return {
         auth: getAuth(app),
         db: getFirestore(app),
+        storage: getStorage(app),
     };
 }

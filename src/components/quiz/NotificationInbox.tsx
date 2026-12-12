@@ -4,17 +4,46 @@ import { useState, useEffect } from "react";
 import { getNotifications, markNotificationAsRead, Notification, subscribeToNotifications } from "@/services/quizService";
 import { useAuth } from "@/contexts/AuthContext";
 import { Bell, CheckCircle2, MessageSquare, AlertTriangle, ExternalLink, Inbox, X, Clock, Flag } from "lucide-react";
+import { Megaphone } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
+import { AdminAnnouncement, subscribeToActiveAnnouncements } from "@/services/announcementService";
+
+type InboxItem = {
+    id: string;
+    type: string;
+    title: string;
+    message: string;
+    link?: string;
+    imageUrl?: string;
+    read: boolean;
+    createdAt: unknown;
+    source: 'global' | 'personal';
+};
 
 export function NotificationInbox() {
     const { user } = useAuth();
     const [notifications, setNotifications] = useState<Notification[]>([]);
+    const [announcements, setAnnouncements] = useState<AdminAnnouncement[]>([]);
+    const [readAnnouncementIds, setReadAnnouncementIds] = useState<Set<string>>(new Set());
     const [isOpen, setIsOpen] = useState(false);
     const [loading, setLoading] = useState(false);
 
-    const unreadCount = notifications.filter(n => !n.read).length;
+    const unreadGlobalCount = announcements.filter(item => item.id && !readAnnouncementIds.has(item.id)).length;
+    const unreadCount = unreadGlobalCount + notifications.filter(n => !n.read).length;
+
+    useEffect(() => {
+        try {
+            const stored = JSON.parse(localStorage.getItem("lustio_read_announcements") || "[]");
+            setReadAnnouncementIds(new Set(Array.isArray(stored) ? stored : []));
+        } catch {
+            setReadAnnouncementIds(new Set());
+        }
+        return subscribeToActiveAnnouncements(items => setAnnouncements(items), error => {
+            console.error("Error subscribing to admin announcements:", error);
+        });
+    }, []);
 
     useEffect(() => {
         if (!user) {
@@ -45,7 +74,7 @@ export function NotificationInbox() {
         }
     };
 
-    const handleMarkAsRead = async (id: string) => {
+    const handleMarkPersonalAsRead = async (id: string) => {
         try {
             await markNotificationAsRead(id);
             setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
@@ -54,21 +83,58 @@ export function NotificationInbox() {
         }
     };
 
+    const handleMarkAnnouncementAsRead = (id: string) => {
+        setReadAnnouncementIds(prev => {
+            const next = new Set(prev);
+            next.add(id);
+            localStorage.setItem("lustio_read_announcements", JSON.stringify([...next]));
+            return next;
+        });
+    };
+
     const getIcon = (type: string) => {
         switch (type) {
             case 'quiz_complete': return <CheckCircle2 className="h-4 w-4 text-green-500" />;
             case 'comment': return <MessageSquare className="h-4 w-4 text-blue-500" />;
             case 'missing_answer': return <AlertTriangle className="h-4 w-4 text-amber-500" />;
             case 'report': return <Flag className="h-4 w-4 text-red-500" />;
+            case 'admin_announcement': return <Megaphone className="h-4 w-4 text-violet-500" />;
             default: return <Bell className="h-4 w-4 text-sky-500" />;
         }
     };
 
-    const formatDate = (date: any) => {
+    const formatDate = (date: unknown) => {
         if (!date) return "";
-        const d = date.toDate ? date.toDate() : new Date(date);
+        const timestamp = date as { toDate?: () => Date };
+        const d = timestamp.toDate ? timestamp.toDate() : new Date(date as string | number | Date);
         return d.toLocaleDateString("vi-VN", { hour: '2-digit', minute: '2-digit' });
     };
+
+    const inboxItems: InboxItem[] = [
+        ...announcements
+            .filter(item => item.id)
+            .map(item => ({
+                id: item.id!,
+                type: 'admin_announcement',
+                title: item.title,
+                message: item.message,
+                link: item.link,
+                imageUrl: item.imageUrl,
+                read: readAnnouncementIds.has(item.id!),
+                createdAt: item.createdAt,
+                source: 'global' as const
+            })),
+        ...notifications.map(item => ({
+            id: item.id!,
+            type: item.type,
+            title: item.title,
+            message: item.message,
+            link: item.link,
+            read: item.read,
+            createdAt: item.createdAt,
+            source: 'personal' as const
+        }))
+    ];
 
     return (
         <div className="relative">
@@ -114,28 +180,36 @@ export function NotificationInbox() {
 
                             {/* List */}
                             <div className="max-h-[70vh] overflow-y-auto">
-                                {loading && notifications.length === 0 ? (
+                                {loading && inboxItems.length === 0 ? (
                                     <div className="p-8 text-center text-zinc-400 text-sm">Đang tải bản tin...</div>
-                                ) : notifications.length === 0 ? (
+                                ) : inboxItems.length === 0 ? (
                                     <div className="p-8 text-center text-zinc-400">
                                         <Bell className="h-8 w-8 mx-auto mb-2 opacity-20" />
                                         <p className="text-sm">Bạn chưa có thông báo nào mới.</p>
                                     </div>
                                 ) : (
                                     <div className="divide-y dark:divide-zinc-800">
-                                        {notifications.map((notif) => (
+                                        {inboxItems.map((notif) => (
                                             <div 
                                                 key={notif.id} 
-                                                onMouseEnter={() => !notif.read && handleMarkAsRead(notif.id!)}
+                                                onMouseEnter={() => {
+                                                    if (notif.read) return;
+                                                    if (notif.source === 'global') handleMarkAnnouncementAsRead(notif.id);
+                                                    else handleMarkPersonalAsRead(notif.id);
+                                                }}
                                                 className={`p-4 transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-800/50 relative group ${!notif.read ? 'bg-sky-50/20 dark:bg-sky-900/5' : ''}`}
                                             >
                                                 {!notif.read && (
                                                     <span className="absolute top-4 right-4 h-2 w-2 rounded-full bg-sky-500" />
                                                 )}
                                                 <div className="flex gap-3">
-                                                    <div className="h-8 w-8 rounded-full bg-white dark:bg-zinc-800 border dark:border-zinc-700 flex items-center justify-center shrink-0 shadow-sm">
-                                                        {getIcon(notif.type)}
-                                                    </div>
+                                                    {notif.source === 'global' && notif.imageUrl ? (
+                                                        <img src={notif.imageUrl} alt="" className="h-10 w-10 rounded-xl object-cover border border-[rgb(var(--border))] shrink-0" />
+                                                    ) : (
+                                                        <div className="h-8 w-8 rounded-full bg-white dark:bg-zinc-800 border dark:border-zinc-700 flex items-center justify-center shrink-0 shadow-sm">
+                                                            {getIcon(notif.type)}
+                                                        </div>
+                                                    )}
                                                     <div className="flex-1 min-w-0">
                                                         <p className={`text-sm font-bold truncate ${!notif.read ? 'text-sky-600' : ''}`}>{notif.title}</p>
                                                         <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2">{notif.message}</p>
@@ -144,11 +218,13 @@ export function NotificationInbox() {
                                                                 <Clock className="h-3 w-3" />
                                                                 {formatDate(notif.createdAt)}
                                                             </span>
-                                                            <Link href={notif.link} onClick={() => setIsOpen(false)}>
-                                                                <Button variant="ghost" size="sm" className="h-7 text-[10px] gap-1 px-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
-                                                                    {notif.type === 'report' ? (user?.uid ? 'Xem báo cáo' : 'View Report') : 'Xem chi tiết'} <ExternalLink className="h-3 w-3" />
-                                                                </Button>
-                                                            </Link>
+                                                            {notif.link ? (
+                                                                <Link href={notif.link} onClick={() => setIsOpen(false)}>
+                                                                    <Button variant="ghost" size="sm" className="h-7 text-[10px] gap-1 px-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity">
+                                                                        {notif.type === 'report' ? (user?.uid ? 'Xem báo cáo' : 'View Report') : 'Xem chi tiết'} <ExternalLink className="h-3 w-3" />
+                                                                    </Button>
+                                                                </Link>
+                                                            ) : null}
                                                         </div>
                                                     </div>
                                                 </div>
@@ -159,7 +235,7 @@ export function NotificationInbox() {
                             </div>
 
                             {/* Footer */}
-                            {notifications.length > 0 && (
+                            {inboxItems.length > 0 && (
                                 <div className="p-3 border-t dark:border-zinc-800 text-center">
                                     <button 
                                         onClick={loadNotifications}

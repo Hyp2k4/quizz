@@ -435,6 +435,17 @@ service cloud.firestore {
       allow read, update: if request.auth != null && request.auth.uid == resource.data.userId;
       allow create: if true;
     }
+
+    // System-wide announcements managed by admins
+    match /admin_announcements/{announcementId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /announcement_memes/{memeId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
     
     // Invitations
     match /quiz_invitations/{invId} {

@@ -9,12 +9,14 @@ import { SupportChatWidget } from "@/components/chat/SupportChatWidget";
 import { MusicChatWidget } from "@/components/chat/MusicChatWidget";
 import { AIChatWidget } from "@/components/chat/AIChatWidget";
 import { MaintenanceGate } from "@/components/layout/MaintenanceGate";
+import { GlobalAnnouncementToast } from "@/components/quiz/GlobalAnnouncementToast";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <AuthProvider>
       <LanguageProvider>
         <MaintenanceGate>
+          <GlobalAnnouncementToast />
           <ClassroomPresenceTracker />
           <PageTransition>
               {children}

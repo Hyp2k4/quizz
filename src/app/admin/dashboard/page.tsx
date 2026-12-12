@@ -7,6 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { MaintenanceModeControl } from "@/components/admin/MaintenanceModeControl";
+import { AnnouncementManager } from "@/components/admin/AnnouncementManager";
 import {
     getAllUsers,
     getAllQuizzesAdmin,
@@ -47,7 +48,7 @@ export default function AdminDashboardPage() {
     const { t, language } = useLanguage();
     const router = useRouter();
 
-    const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'quizzes' | 'grading'>('stats');
+    const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'quizzes' | 'grading' | 'announcements'>('stats');
     const [stats, setStats] = useState<any>(null);
     const [users, setUsers] = useState<UserProfile[]>([]);
     const [quizzes, setQuizzes] = useState<QuizData[]>([]);
@@ -185,6 +186,12 @@ export default function AdminDashboardPage() {
                             {translateUI(language, 'Chấm tự luận', 'Open grading')}
                         </button>
                         <button
+                            onClick={() => setActiveTab('announcements')}
+                            className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'announcements' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
+                        >
+                            {translateUI(language, 'Thông báo', 'Announcements')}
+                        </button>
+                        <button
                             onClick={() => router.push('/admin/chat')}
                             className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800`}
                         >
@@ -196,6 +203,10 @@ export default function AdminDashboardPage() {
                 <MaintenanceModeControl />
 
                 {/* Content */}
+                {activeTab === 'announcements' && (
+                    <AnnouncementManager />
+                )}
+
                 {activeTab === 'stats' && stats && (
                     <>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
