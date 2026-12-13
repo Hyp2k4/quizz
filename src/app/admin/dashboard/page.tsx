@@ -7,8 +7,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { MaintenanceModeControl } from "@/components/admin/MaintenanceModeControl";
-import { AIChatModeControl } from "@/components/admin/AIChatModeControl";
-import { AIChatUserControl } from "@/components/admin/AIChatUserControl";
+import { AIChatManager } from "@/components/admin/AIChatManager";
 import { AnnouncementManager } from "@/components/admin/AnnouncementManager";
 import { MonkoinPromoCodeManager } from "@/components/admin/MonkoinPromoCodeManager";
 import {
@@ -47,6 +46,7 @@ import {
     Medal,
     Star,
     Coins,
+    Bot,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -55,7 +55,7 @@ export default function AdminDashboardPage() {
     const { t, language } = useLanguage();
     const router = useRouter();
 
-    const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'quizzes' | 'reviews' | 'monkoins' | 'announcements'>('stats');
+    const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'quizzes' | 'reviews' | 'monkoins' | 'announcements' | 'ai'>('stats');
     const [stats, setStats] = useState<any>(null);
     const [users, setUsers] = useState<UserProfile[]>([]);
     const [quizzes, setQuizzes] = useState<QuizData[]>([]);
@@ -96,8 +96,7 @@ export default function AdminDashboardPage() {
         }
     };
 
-    const handleRoleUpdate = async (uid: string, currentRole: string) => {
-        const newRole = currentRole === 'admin' ? 'user' : 'admin';
+    const handleRoleUpdate = async (uid: string, newRole: 'user' | 'vip' | 'svip' | 'admin') => {
         try {
             await updateUserRole(uid, newRole);
             toast.success(`User role updated to ${newRole}`);
@@ -220,6 +219,13 @@ export default function AdminDashboardPage() {
                             Monkoins
                         </button>
                         <button
+                            onClick={() => setActiveTab('ai')}
+                            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'ai' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
+                        >
+                            <Bot className="h-4 w-4" />
+                            {translateUI(language, 'Quản lý AI', 'AI Management')}
+                        </button>
+                        <button
                             onClick={() => setActiveTab('announcements')}
                             className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'announcements' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
                         >
@@ -235,9 +241,11 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <MaintenanceModeControl />
-                <AIChatModeControl />
 
                 {/* Content */}
+                {activeTab === 'ai' && (
+                    <AIChatManager users={users} />
+                )}
                 {activeTab === 'announcements' && (
                     <AnnouncementManager />
                 )}
@@ -589,23 +597,32 @@ export default function AdminDashboardPage() {
                                                         </div>
                                                     </td>
                                                     <td className="px-8 py-5">
-                                                        <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${u.role === 'admin' ? 'bg-red-100 text-red-600 border border-red-200' : 'bg-zinc-100 text-zinc-600 border border-zinc-200'}`}>
-                                                            {u.role}
-                                                        </span>
+                                                        <select
+                                                            value={u.role}
+                                                            onChange={event => void handleRoleUpdate(
+                                                                u.uid,
+                                                                event.target.value as 'user' | 'vip' | 'svip' | 'admin'
+                                                            )}
+                                                            className={`rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wider outline-none ${
+                                                                u.role === 'admin'
+                                                                    ? 'border-red-200 bg-red-100 text-red-600'
+                                                                    : u.role === 'svip'
+                                                                        ? 'border-violet-200 bg-violet-100 text-violet-700'
+                                                                        : u.role === 'vip'
+                                                                            ? 'border-amber-200 bg-amber-100 text-amber-700'
+                                                                            : 'border-zinc-200 bg-zinc-100 text-zinc-600'
+                                                            }`}
+                                                        >
+                                                            <option value="user">User</option>
+                                                            <option value="vip">VIP</option>
+                                                            <option value="svip">SVIP</option>
+                                                            <option value="admin">Admin</option>
+                                                        </select>
                                                     </td>
                                                     <td className="px-8 py-5 text-sm text-[rgb(var(--muted-foreground))] font-medium">
                                                         {u.createdAt?.toDate ? u.createdAt.toDate().toLocaleDateString() : 'N/A'}
                                                     </td>
                                                     <td className="px-8 py-5 text-right space-x-2">
-                                                        <AIChatUserControl uid={u.uid} />
-                                                        <Button
-                                                            size="sm"
-                                                            variant="ghost"
-                                                            onClick={() => handleRoleUpdate(u.uid, u.role)}
-                                                            className={`rounded-xl px-4 ${u.role === 'admin' ? 'text-amber-600 hover:bg-amber-50' : 'text-sky-600 hover:bg-sky-50'}`}
-                                                        >
-                                                            {u.role === 'admin' ? t.admin.removeAdmin : t.admin.makeAdmin}
-                                                        </Button>
                                                         <Button
                                                             size="icon"
                                                             variant="ghost"

@@ -22,6 +22,8 @@ interface ChatQuota {
     costPerQuestion: number;
     chargedCoins?: number;
     enabled: boolean;
+    unlimited: boolean;
+    accessType?: "limited" | "unlimited" | "vip" | "disabled";
 }
 
 interface ChatResponse {
@@ -85,6 +87,17 @@ export function AIChatWidget() {
                 });
                 const result = await readApiJson<ChatQuota & { error?: string }>(response, language);
                 if (!response.ok) {
+                    if (result.error === "AI_CHAT_VIP_RESTRICTED") {
+                        setError(translateUI(language, "Tài khoản VIP chỉ dùng chatbot nghe nhạc.", "VIP accounts can only use the music chatbot."));
+                        return;
+                    }
+                    if (result.error === "AI_CHAT_VIP_RESTRICTED") {
+                        if (!cancelled) {
+                            setQuotaState(null);
+                            setError(translateUI(language, "Tài khoản VIP chỉ dùng chatbot nghe nhạc.", "VIP accounts can only use the music chatbot."));
+                        }
+                        return;
+                    }
                     if (result.error === "AI_CHAT_DISABLED") {
                         if (!cancelled) {
                             setQuotaState(null);
@@ -240,8 +253,12 @@ export function AIChatWidget() {
                         {user && (
                             <div className="border-b border-zinc-200 bg-violet-50 px-4 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-violet-950/30 dark:text-zinc-300">
                                 {quota
-                                    ? quota.enabled === false
-                                        ? translateUI(language, "Chức năng AI đang tạm vô hiệu hoá.", "AI chat is currently disabled.")
+                                    ? quota.accessType === "vip"
+                                        ? translateUI(language, "Tài khoản VIP chỉ dùng chatbot nghe nhạc.", "VIP accounts can only use the music chatbot.")
+                                        : quota.accessType === "disabled"
+                                            ? translateUI(language, "Chức năng AI đang tạm vô hiệu hoá.", "AI chat is currently disabled.")
+                                            : quota.accessType === "unlimited" || quota.unlimited
+                                            ? translateUI(language, "SVIP/Admin: Sử dụng AI không giới hạn.", "SVIP/Admin: Unlimited AI access.")
                                         : `${translateUI(language, "Lượt miễn phí tháng này", "Free this month")}: ${quota.freeRemaining}/${quota.freeMonthlyLimit} · ${quota.snowyCoins} Monkoins · ${quota.costPerQuestion} Monkoins/${translateUI(language, "câu thêm", "extra question")}`
                                     : (translateUI(language, "Đang tải hạn mức...", "Loading quota..."))}
                             </div>

@@ -15,7 +15,7 @@ export interface UserProfile {
     email: string;
     displayName: string;
     photoURL: string;
-    role: 'user' | 'admin';
+    role: 'user' | 'vip' | 'svip' | 'admin';
     createdAt: any;
     lastLogin: any;
 }
@@ -34,7 +34,7 @@ export const getAllQuizzesAdmin = async (): Promise<QuizData[]> => {
     return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as QuizData));
 };
 
-export const updateUserRole = async (uid: string, role: 'user' | 'admin') => {
+export const updateUserRole = async (uid: string, role: 'user' | 'vip' | 'svip' | 'admin') => {
     const userRef = doc(db, "users", uid);
     await updateDoc(userRef, { role });
 };

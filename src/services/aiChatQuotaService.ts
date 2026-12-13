@@ -11,6 +11,8 @@ export interface AIChatQuota {
     snowyCoins: number;
     costPerQuestion: number;
     enabled: boolean;
+    unlimited: boolean;
+    accessType: "limited" | "unlimited" | "vip" | "disabled";
 }
 
 export interface AIChatSettings {
@@ -186,19 +188,46 @@ export async function getAIChatQuota(
     userId: string
 ): Promise<AIChatQuota> {
     const month = getCurrentQuotaMonth();
-    const [settings, userSettings, wallet, quota] = await Promise.all([
+    const [settings, userSettings, wallet, quota, profile] = await Promise.all([
         getAIChatSettings(mongoDb),
         getAIChatUserSettings(mongoDb, userId),
         getOrCreateMonkoinWallet(mongoDb, userId),
         mongoDb.collection<AIChatMongoQuota>("ai_chat_quotas").findOne({
             _id: mongoQuotaId(userId, month),
         }),
+        mongoDb.collection<{ _id: string; role?: string }>("users").findOne({ _id: userId }),
     ]);
+    const role = String(profile?.role || "user");
+    if (role === "vip") {
+        return {
+            enabled: false,
+            unlimited: false,
+            accessType: "vip",
+            freeRemaining: 0,
+            freeMonthlyLimit: 0,
+            snowyCoins: wallet.balance,
+            costPerQuestion: AI_CHAT_COST_PER_QUESTION,
+        };
+    }
+    const unlimited = role === "svip" || role === "admin";
+    if (unlimited) {
+        return {
+            enabled: true,
+            unlimited: true,
+            accessType: "unlimited",
+            freeRemaining: 0,
+            freeMonthlyLimit: 0,
+            snowyCoins: wallet.balance,
+            costPerQuestion: AI_CHAT_COST_PER_QUESTION,
+        };
+    }
     const enabled = settings.enabled && userSettings.enabled;
     const freeMonthlyLimit = userSettings.freeMonthlyLimit ?? settings.freeMonthlyLimit;
     const freeUsed = getInteger(quota?.freeUsed);
     return {
         enabled,
+        unlimited: false,
+        accessType: enabled ? "limited" : "disabled",
         freeRemaining: Math.max(0, freeMonthlyLimit - freeUsed),
         freeMonthlyLimit,
         snowyCoins: wallet.balance,
@@ -213,11 +242,29 @@ export async function reserveAIChatQuestion(
 ): Promise<AIChatReservation> {
     const month = getCurrentQuotaMonth();
     const reservationId = crypto.randomUUID();
-    const [settings, userSettings, wallet] = await Promise.all([
+    const [settings, userSettings, wallet, profile] = await Promise.all([
         getAIChatSettings(mongoDb),
         getAIChatUserSettings(mongoDb, userId),
         getOrCreateMonkoinWallet(mongoDb, userId),
+        mongoDb.collection<{ _id: string; role?: string }>("users").findOne({ _id: userId }),
     ]);
+    const role = String(profile?.role || "user");
+    if (role === "vip") throw new Error("AI_CHAT_VIP_RESTRICTED");
+    if (role === "svip" || role === "admin") {
+        return {
+            userId,
+            month,
+            chargeType: "free",
+            reservationId,
+            enabled: true,
+            unlimited: true,
+            accessType: "unlimited",
+            freeRemaining: 0,
+            freeMonthlyLimit: 0,
+            snowyCoins: wallet.balance,
+            costPerQuestion: AI_CHAT_COST_PER_QUESTION,
+        };
+    }
     if (!settings.enabled || !userSettings.enabled) throw new Error("AI_CHAT_DISABLED");
     const freeMonthlyLimit = userSettings.freeMonthlyLimit ?? settings.freeMonthlyLimit;
     const quotas = mongoDb.collection<AIChatMongoQuota>("ai_chat_quotas");
@@ -244,6 +291,8 @@ export async function reserveAIChatQuestion(
                     chargeType: "free",
                     reservationId,
                     enabled: true,
+                    unlimited: false,
+                    accessType: "limited",
                     freeRemaining: Math.max(0, freeMonthlyLimit - freeUsed - 1),
                     freeMonthlyLimit,
                     snowyCoins: latestWallet.balance,
@@ -279,6 +328,8 @@ export async function reserveAIChatQuestion(
             chargeType: "coins",
             reservationId,
             enabled: true,
+            unlimited: false,
+            accessType: "limited",
             freeRemaining: 0,
             freeMonthlyLimit,
             snowyCoins: balance.balance,

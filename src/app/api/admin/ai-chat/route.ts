@@ -53,7 +53,12 @@ export async function PUT(request: NextRequest) {
     const admin = await requireAdmin(request);
     if (!admin) return NextResponse.json({ error: "ADMIN_REQUIRED" }, { status: 403 });
 
-    let body: { enabled?: unknown; freeMonthlyLimit?: unknown; uid?: unknown };
+    let body: {
+        enabled?: unknown;
+        freeMonthlyLimit?: unknown;
+        uid?: unknown;
+        uids?: unknown;
+    };
     try {
         body = await request.json();
     } catch {
@@ -77,8 +82,33 @@ export async function PUT(request: NextRequest) {
 
     try {
         const mongoDb = await getMongoDb();
+        if (Array.isArray(body.uids)) {
+            const uids = [...new Set(body.uids.filter((uid): uid is string => typeof uid === "string" && uid.trim().length > 0))];
+            if (uids.length === 0) {
+                return NextResponse.json({ error: "INVALID_AI_CHAT_SETTINGS" }, { status: 400 });
+            }
+            for (const uid of uids) {
+                const profile = await mongoDb.collection<{ _id: string; role?: string }>("users")
+                    .findOne({ _id: uid.trim() });
+                const firestoreProfile = await getFirebaseAdmin().db.collection("users").doc(uid.trim()).get();
+                const role = firestoreProfile.data()?.role || profile?.role || "user";
+                if (role === "vip" || role === "svip" || role === "admin") continue;
+                await setAIChatUserSettings(mongoDb, uid.trim(), {
+                    enabled: body.enabled as boolean,
+                    freeMonthlyLimit: body.freeMonthlyLimit as number,
+                });
+            }
+            return NextResponse.json({ updated: uids.length });
+        }
         if (typeof body.uid === "string" && body.uid.trim()) {
-            const settings = await setAIChatUserSettings(mongoDb, body.uid.trim(), {
+            const uid = body.uid.trim();
+            const profile = await mongoDb.collection<{ _id: string; role?: string }>("users").findOne({ _id: uid });
+            const firestoreProfile = await getFirebaseAdmin().db.collection("users").doc(uid).get();
+            const role = firestoreProfile.data()?.role || profile?.role || "user";
+            if (role === "vip" || role === "svip" || role === "admin") {
+                return NextResponse.json({ error: "AI_CHAT_ROLE_PROTECTED" }, { status: 403 });
+            }
+            const settings = await setAIChatUserSettings(mongoDb, uid, {
                 enabled: body.enabled,
                 freeMonthlyLimit: body.freeMonthlyLimit as number | null,
             });
