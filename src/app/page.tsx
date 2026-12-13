@@ -1,10 +1,21 @@
 "use client";
 import { translateUI } from "@/i18n/aiTranslation";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, BookOpen, GraduationCap, Sparkles, Trophy, UploadCloud } from "lucide-react";
+import {
+    ArrowRight,
+    BookOpen,
+    GraduationCap,
+    PauseCircle,
+    PlayCircle,
+    Quote,
+    Sparkles,
+    Star,
+    Trophy,
+    UploadCloud,
+} from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -12,6 +23,312 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { getQuizzes, QuizData } from "@/services/quizService";
 import { LustioMascot } from "@/components/character/LustioMascot";
+
+interface ReviewItem {
+    id: string;
+    name: string;
+    roleVi: string;
+    roleEn: string;
+    rating: number;
+    commentVi: string;
+    commentEn: string;
+    avatarClass: string;
+    glowClass: string;
+}
+
+const REVIEWS: ReviewItem[] = [
+    {
+        id: "rev-1",
+        name: "Minh Anh",
+        roleVi: "Sinh viên năm 2",
+        roleEn: "Sophomore",
+        rating: 5,
+        commentVi: "Làm bộ câu hỏi ôn tập nhanh trước kiểm tra rất tiện, giao diện sáng sủa dễ nhìn.",
+        commentEn: "Super handy for quick exam review, and the interface feels clean and welcoming.",
+        avatarClass: "bg-sky-100 text-sky-700 dark:bg-sky-900/60 dark:text-sky-200",
+        glowClass: "from-sky-400/15 via-transparent to-transparent",
+    },
+    {
+        id: "rev-2",
+        name: "Quang Huy",
+        roleVi: "Người tạo quiz cộng đồng",
+        roleEn: "Quiz creator",
+        rating: 5,
+        commentVi: "Tạo đề nhanh, chia sẻ cho bạn bè luyện tập mượt mà mà không bị rối mắt.",
+        commentEn: "Fast quiz creation and smooth sharing with friends without clutter.",
+        avatarClass: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200",
+        glowClass: "from-indigo-400/15 via-transparent to-transparent",
+    },
+    {
+        id: "rev-3",
+        name: "Thu Hà",
+        roleVi: "Người học tự do",
+        roleEn: "Self-learner",
+        rating: 5,
+        commentVi: "Vào làm thử vài câu không cần đăng ký trước, theo dõi điểm và tiến độ khá rõ ràng.",
+        commentEn: "Easy to jump in without signing up first, with clear progress tracking.",
+        avatarClass: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/60 dark:text-cyan-200",
+        glowClass: "from-cyan-400/15 via-transparent to-transparent",
+    },
+    {
+        id: "rev-4",
+        name: "Đức Mạnh",
+        roleVi: "Thành viên nhóm học",
+        roleEn: "Study group member",
+        rating: 4.9,
+        commentVi: "Cả nhóm dùng chung bộ quiz để đổi ca luyện tập mỗi tối, ôn bài đều tay hơn hẳn.",
+        commentEn: "Our study group uses shared quizzes every evening and stays much more consistent.",
+        avatarClass: "bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-200",
+        glowClass: "from-blue-400/15 via-transparent to-transparent",
+    },
+    {
+        id: "rev-5",
+        name: "Khánh Linh",
+        roleVi: "Sinh viên ngành Du lịch",
+        roleEn: "Tourism student",
+        rating: 5,
+        commentVi: "Dùng để luyện kiến thức nền tảng và thuật ngữ rất hiệu quả, màu sắc dịu mắt.",
+        commentEn: "Great for drilling foundational knowledge and terms with calm, readable colors.",
+        avatarClass: "bg-teal-100 text-teal-700 dark:bg-teal-900/60 dark:text-teal-200",
+        glowClass: "from-teal-400/15 via-transparent to-transparent",
+    },
+];
+
+function RatingStars({ rating }: { rating: number }) {
+    const fullStars = Math.round(rating);
+    return (
+        <div className="flex items-center gap-1" aria-label={`${rating} out of 5 stars`}>
+            {[1, 2, 3, 4, 5].map(star => (
+                <Star
+                    key={star}
+                    className={`h-3.5 w-3.5 ${star <= fullStars
+                        ? "fill-amber-400 text-amber-400"
+                        : "text-[rgb(var(--muted-foreground))]/35"
+                        }`}
+                />
+            ))}
+            <span className="ml-1 text-xs font-bold text-[rgb(var(--foreground))]">
+                {rating.toFixed(1)}
+            </span>
+        </div>
+    );
+}
+
+function SmoothReviewStream({ language }: { language: ReturnType<typeof useLanguage>["language"] }) {
+    const unitRef = useRef<HTMLDivElement | null>(null);
+    const moverRef = useRef<HTMLDivElement | null>(null);
+
+    const offsetRef = useRef(0);
+    const unitWidthRef = useRef(0);
+    const lastTsRef = useRef<number | null>(null);
+    const draggingRef = useRef(false);
+    const lastXRef = useRef(0);
+    const hoveredRef = useRef(false);
+
+    const [isHolding, setIsHolding] = useState(false);
+    const [isHovered, setIsHovered] = useState(false);
+
+    const SPEED_PX_PER_SEC = 36;
+
+    const renderCards = (prefix: string) =>
+        REVIEWS.map((item, idx) => (
+            <article
+                key={`${prefix}-${item.id}-${idx}`}
+                className="relative flex w-80 shrink-0 flex-col justify-between overflow-hidden rounded-2xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] p-5 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-sky-400/50 hover:shadow-md sm:w-[22.5rem] sm:p-6"
+            >
+                <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${item.glowClass}`} />
+
+                <div className="relative z-10">
+                    <div className="flex items-center justify-between gap-2">
+                        <RatingStars rating={item.rating} />
+                        <Quote className="h-4 w-4 text-[rgb(var(--muted-foreground))]/40" />
+                    </div>
+
+                    <p className="mt-4 text-sm leading-relaxed text-[rgb(var(--foreground))]/90 sm:text-[15px]">
+                        “{translateUI(language, item.commentVi, item.commentEn)}”
+                    </p>
+                </div>
+
+                <div className="relative z-10 mt-6 flex items-center gap-3 border-t border-[rgb(var(--border))]/80 pt-4">
+                    <div
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-black tracking-wide ${item.avatarClass}`}
+                    >
+                        {item.name
+                            .split(" ")
+                            .slice(-2)
+                            .map(part => part[0])
+                            .join("")
+                            .toUpperCase()}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-bold text-[rgb(var(--foreground))]">
+                            {item.name}
+                        </p>
+                        <p className="truncate text-xs text-[rgb(var(--muted-foreground))]">
+                            {translateUI(language, item.roleVi, item.roleEn)}
+                        </p>
+                    </div>
+                </div>
+            </article>
+        ));
+
+    const normalize = useCallback((value: number) => {
+        const w = unitWidthRef.current;
+        if (!w) return value;
+        let mod = value % w;
+        if (mod < 0) mod += w;
+        return mod;
+    }, []);
+
+    const paint = useCallback((val: number) => {
+        if (!moverRef.current) return;
+        moverRef.current.style.transform = `translate3d(-${val}px, 0, 0)`;
+    }, []);
+
+    useEffect(() => {
+        const measure = () => {
+            if (!unitRef.current) return;
+            // Include the gap between unit 1 and unit 2 so the loop seam is exact
+            const styles = window.getComputedStyle(moverRef.current!);
+            const gap = parseFloat(styles.columnGap || styles.gap || "20") || 20;
+            unitWidthRef.current = unitRef.current.getBoundingClientRect().width + gap;
+            offsetRef.current = normalize(offsetRef.current);
+            paint(offsetRef.current);
+        };
+
+        measure();
+        const ro = new ResizeObserver(measure);
+        if (unitRef.current) ro.observe(unitRef.current);
+        window.addEventListener("resize", measure);
+
+        return () => {
+            ro.disconnect();
+            window.removeEventListener("resize", measure);
+        };
+    }, [normalize, paint]);
+
+    useEffect(() => {
+        let rafId = 0;
+
+        const step = (ts: number) => {
+            if (lastTsRef.current !== null) {
+                const dt = Math.min((ts - lastTsRef.current) / 1000, 0.1);
+                if (!draggingRef.current && !hoveredRef.current) {
+                    offsetRef.current = normalize(offsetRef.current + SPEED_PX_PER_SEC * dt);
+                    paint(offsetRef.current);
+                }
+            }
+            lastTsRef.current = ts;
+            rafId = window.requestAnimationFrame(step);
+        };
+
+        rafId = window.requestAnimationFrame(step);
+        return () => {
+            window.cancelAnimationFrame(rafId);
+            lastTsRef.current = null;
+        };
+    }, [normalize, paint]);
+
+    const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+        draggingRef.current = true;
+        lastXRef.current = e.clientX;
+        lastTsRef.current = performance.now();
+        setIsHolding(true);
+        e.currentTarget.setPointerCapture(e.pointerId);
+    };
+
+    const onPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+        if (!draggingRef.current) return;
+        const dx = e.clientX - lastXRef.current;
+        lastXRef.current = e.clientX;
+        offsetRef.current = normalize(offsetRef.current - dx);
+        paint(offsetRef.current);
+    };
+
+    const onPointerRelease = (e: PointerEvent<HTMLDivElement>) => {
+        if (!draggingRef.current) return;
+        draggingRef.current = false;
+        lastTsRef.current = performance.now();
+        setIsHolding(false);
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+    };
+
+    const isPaused = isHolding || isHovered;
+
+    return (
+        <section
+            aria-label={translateUI(language, "Đánh giá từ người học", "Learner reviews")}
+            className="px-4 pb-16 sm:px-6"
+        >
+            <div className="mx-auto max-w-7xl rounded-[1.85rem] border border-[rgb(var(--border))] bg-gradient-to-b from-[rgb(var(--card))] to-[rgb(var(--card))]/75 p-5 shadow-[0_14px_40px_rgba(15,23,42,0.05)] backdrop-blur sm:p-8">
+                <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                    <div>
+                        <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/20 bg-sky-500/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-sky-700 dark:text-sky-300">
+                            <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                            <span>4.9 / 5</span>
+                            <span>•</span>
+                            <span>{translateUI(language, "Đánh giá cộng đồng", "Community ratings")}</span>
+                        </div>
+                        <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
+                            {translateUI(language, "Cảm nhận từ người học & tạo quiz", "Loved by learners and quiz creators")}
+                        </h2>
+                    </div>
+
+                    <div className="inline-flex w-fit items-center gap-2 rounded-full border border-[rgb(var(--border))] bg-[rgb(var(--background))]/90 px-3.5 py-1.5 text-xs font-medium text-[rgb(var(--muted-foreground))]">
+                        {isPaused ? (
+                            <>
+                                <PauseCircle className="h-4 w-4 text-amber-500" />
+                                <span>
+                                    {isHolding
+                                        ? translateUI(language, "Đang giữ để đọc — thả ra để trôi tiếp", "Holding to read — release to resume")
+                                        : translateUI(language, "Tạm dừng khi di chuột", "Paused on hover")}
+                                </span>
+                            </>
+                        ) : (
+                            <>
+                                <PlayCircle className="h-4 w-4 text-sky-500" />
+                                <span>
+                                    {translateUI(language, "Nhấn giữ hoặc kéo để đọc kỹ", "Hold or drag to read")}
+                                </span>
+                            </>
+                        )}
+                    </div>
+                </div>
+
+                <div
+                    className="relative overflow-hidden select-none touch-pan-y [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]"
+                    onMouseEnter={() => {
+                        hoveredRef.current = true;
+                        setIsHovered(true);
+                    }}
+                    onMouseLeave={() => {
+                        hoveredRef.current = false;
+                        setIsHovered(false);
+                    }}
+                >
+                    <div
+                        ref={moverRef}
+                        onPointerDown={onPointerDown}
+                        onPointerMove={onPointerMove}
+                        onPointerUp={onPointerRelease}
+                        onPointerCancel={onPointerRelease}
+                        className={`flex w-max gap-5 py-2 ${isHolding ? "cursor-grabbing" : "cursor-grab"}`}
+                    >
+                        <div ref={unitRef} className="flex shrink-0 gap-5">
+                            {renderCards("set-a")}
+                        </div>
+                        <div className="flex shrink-0 gap-5" aria-hidden="true">
+                            {renderCards("set-b")}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}
+
 
 export default function LandingPage() {
     const { language } = useLanguage();
@@ -128,6 +445,8 @@ export default function LandingPage() {
                         </Link>
                     </div>
                 </section>
+
+                <SmoothReviewStream language={language} />
 
                 <section id="features" className="px-4 pb-20 pt-6 sm:px-6">
                     <div className="mx-auto max-w-7xl">
