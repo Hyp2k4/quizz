@@ -22,6 +22,11 @@ async function requireAdmin(request: NextRequest) {
 
         const firestoreProfile = await admin.db.collection("users").doc(decoded.uid).get();
         if (firestoreProfile.exists && firestoreProfile.data()?.role === "admin") {
+            await mongoDb.collection<{ _id: string; role: string; uid: string; updatedAt: Date }>("users").updateOne(
+                { _id: decoded.uid },
+                { $set: { role: "admin", uid: decoded.uid, updatedAt: new Date() } },
+                { upsert: true }
+            );
             return { uid: decoded.uid };
         }
         return null;
@@ -58,11 +63,30 @@ export async function PUT(request: NextRequest) {
         freeMonthlyLimit?: unknown;
         uid?: unknown;
         uids?: unknown;
+        role?: unknown;
     };
     try {
         body = await request.json();
     } catch {
         return NextResponse.json({ error: "INVALID_AI_CHAT_SETTINGS" }, { status: 400 });
+    }
+
+    if (typeof body.uid === "string" && typeof body.role === "string") {
+        if (!["user", "vip", "svip", "admin"].includes(body.role)) {
+            return NextResponse.json({ error: "INVALID_AI_CHAT_ROLE" }, { status: 400 });
+        }
+        try {
+            const mongoDb = await getMongoDb();
+            await mongoDb.collection<{ _id: string; role: string; uid: string; updatedAt: Date }>("users").updateOne(
+                { _id: body.uid },
+                { $set: { role: body.role, uid: body.uid, updatedAt: new Date() } },
+                { upsert: true }
+            );
+            return NextResponse.json({ uid: body.uid, role: body.role });
+        } catch (error) {
+            console.error("Could not sync AI chat role:", error);
+            return NextResponse.json({ error: "AI_CHAT_ROLE_UPDATE_FAILED" }, { status: 500 });
+        }
     }
 
     if (

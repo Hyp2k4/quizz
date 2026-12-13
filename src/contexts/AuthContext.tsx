@@ -144,6 +144,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                     } else {
                         const uData = userSnap.data() as UserData;
                         setIsAdmin(uData.role === 'admin');
+                        if (uData.role === 'admin') {
+                            void (async () => {
+                                try {
+                                    const idToken = await currentUser.getIdToken();
+                                    await fetch("/api/admin/ai-chat", {
+                                        headers: { Authorization: `Bearer ${idToken}` },
+                                        cache: "no-store",
+                                    });
+                                } catch (error) {
+                                    console.error("Could not sync admin AI role:", error);
+                                }
+                            })();
+                        }
                         await setDoc(userRef, {
                             lastLogin: serverTimestamp(),
                             displayName: currentUser.displayName,

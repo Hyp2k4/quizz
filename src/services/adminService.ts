@@ -9,6 +9,7 @@ import {
     orderBy, 
 } from "firebase/firestore";
 import { QuizData } from "./quizService";
+import { auth } from "@/lib/firebase";
 
 export interface UserProfile {
     uid: string;
@@ -37,6 +38,18 @@ export const getAllQuizzesAdmin = async (): Promise<QuizData[]> => {
 export const updateUserRole = async (uid: string, role: 'user' | 'vip' | 'svip' | 'admin') => {
     const userRef = doc(db, "users", uid);
     await updateDoc(userRef, { role });
+    const currentUser = auth.currentUser;
+    if (currentUser) {
+        const idToken = await currentUser.getIdToken();
+        await fetch("/api/admin/ai-chat", {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${idToken}`,
+            },
+            body: JSON.stringify({ uid, role }),
+        });
+    }
 };
 
 export const deleteUserAdmin = async (uid: string) => {
