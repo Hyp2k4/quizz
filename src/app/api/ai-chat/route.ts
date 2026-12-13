@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { FirebaseAdminConfigError, getFirebaseAdmin } from "@/lib/firebaseAdmin";
+import { getMongoDb } from "@/lib/mongodb";
 import {
     AIChatReservation,
     getAIChatQuota,
-    InsufficientSnowyCoinsError,
+    InsufficientMonkoinsError,
     MissingUserProfileError,
     refundAIChatQuestion,
     reserveAIChatQuestion,
@@ -60,7 +61,8 @@ export async function GET(request: Request) {
     if ("response" in auth) return auth.response;
 
     try {
-        const quota = await getAIChatQuota(auth.db, auth.uid);
+        const mongoDb = await getMongoDb();
+        const quota = await getAIChatQuota(auth.db, mongoDb, auth.uid);
         return NextResponse.json(quota);
     } catch (error) {
         if (error instanceof MissingUserProfileError) {
@@ -106,8 +108,10 @@ export async function POST(request: Request) {
     }
 
     let reservation: AIChatReservation | null = null;
+    let mongoDb: Awaited<ReturnType<typeof getMongoDb>> | null = null;
     try {
-        reservation = await reserveAIChatQuestion(auth.db, auth.uid);
+        mongoDb = await getMongoDb();
+        reservation = await reserveAIChatQuestion(auth.db, mongoDb, auth.uid);
 
         const geminiResponse = await fetch(
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
@@ -140,7 +144,7 @@ export async function POST(request: Request) {
         if (!geminiResponse.ok) {
             const failedReservation = reservation;
             reservation = null;
-            await refundAIChatQuestion(auth.db, failedReservation);
+            await refundAIChatQuestion(auth.db, mongoDb, failedReservation);
             const retryAfter = geminiResponse.headers.get("retry-after");
             console.error("Gemini AI chat failed:", geminiResponse.status);
             return NextResponse.json(
@@ -161,7 +165,7 @@ export async function POST(request: Request) {
         if (!reply) {
             const failedReservation = reservation;
             reservation = null;
-            await refundAIChatQuestion(auth.db, failedReservation);
+            await refundAIChatQuestion(auth.db, mongoDb, failedReservation);
             return NextResponse.json({ error: "AI_EMPTY_RESPONSE" }, { status: 502 });
         }
 
@@ -178,14 +182,15 @@ export async function POST(request: Request) {
     } catch (error) {
         if (reservation) {
             try {
-                await refundAIChatQuestion(auth.db, reservation);
+                if (!mongoDb) throw new Error("MONKOINS_UNAVAILABLE");
+                await refundAIChatQuestion(auth.db, mongoDb, reservation);
             } catch (refundError) {
                 console.error("Could not refund failed AI chat request:", refundError);
             }
         }
-        if (error instanceof InsufficientSnowyCoinsError) {
+        if (error instanceof InsufficientMonkoinsError) {
             return NextResponse.json({
-                error: "INSUFFICIENT_SNOWY_COINS",
+                error: "INSUFFICIENT_MONKOINS",
                 balance: error.balance,
                 required: 100,
             }, { status: 402 });

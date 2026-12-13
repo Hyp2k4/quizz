@@ -1,7 +1,7 @@
 {
-  "name": "Lustio",
-  "short_name": "Lustio",
-  "description": "Nền tảng học tập với linh vật Lustio",
+  "name": "Monkey Quizzes",
+  "short_name": "Monkey Quizzes",
+  "description": "Nền tảng tạo quiz, luyện tập và theo dõi tiến độ học tập",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

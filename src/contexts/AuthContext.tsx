@@ -8,6 +8,7 @@ import {
     onAuthStateChanged
 } from "firebase/auth";
 import { auth, googleProvider } from "@/lib/firebase";
+import { getMonkoinBalance } from "@/services/monkoinService";
 
 export interface UserData {
     uid: string;
@@ -133,16 +134,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                         };
                         await setDoc(userRef, newUserData);
                         setIsAdmin(false);
-                        setUserData({ ...newUserData, createdAt: null, lastLogin: null } as UserData);
+                        const balance = await getMonkoinBalance();
+                        setUserData({
+                            ...newUserData,
+                            snowyCoins: balance,
+                            createdAt: null,
+                            lastLogin: null,
+                        } as UserData);
                     } else {
                         const uData = userSnap.data() as UserData;
                         setIsAdmin(uData.role === 'admin');
-                        setUserData(uData);
                         await setDoc(userRef, {
                             lastLogin: serverTimestamp(),
                             displayName: currentUser.displayName,
                             photoURL: currentUser.photoURL,
                         }, { merge: true });
+                        const balance = await getMonkoinBalance();
+                        setUserData({ ...uData, snowyCoins: balance });
                     }
                 } catch (error) {
                     console.error("Error syncing user:", error);
@@ -193,7 +201,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const userRef = doc(db, "users", user.uid);
             const userSnap = await getDoc(userRef);
             if (userSnap.exists()) {
-                setUserData(userSnap.data() as UserData);
+                const profile = userSnap.data() as UserData;
+                const balance = await getMonkoinBalance();
+                setUserData({ ...profile, snowyCoins: balance });
             }
         } catch (error) {
             console.error("Error refreshing user data:", error);

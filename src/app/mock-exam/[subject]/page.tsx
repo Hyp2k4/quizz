@@ -24,8 +24,6 @@ import {
 import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
 import { Character, Expression } from "@/components/character/Character";
-import { getOpenGradingConfig } from "@/services/openGradingService";
-import { gradeOpenAnswer } from "@/utils/openGrading";
 import { normalizeQuestionNumber, shuffleQuestionsAndOptions } from "@/utils/questionShuffle";
 
 // Helper to format time for countdown (MM:SS)
@@ -71,11 +69,11 @@ function ExamQuestion({
     };
 
     return (
-        <Card className={`mb-6 border-l-4 shadow-md transition-colors ${readOnly ? (isCorrect ? 'border-l-green-500 bg-green-50/10' : 'border-l-red-500 bg-red-50/10') : 'border-l-indigo-500'}`}>
+        <Card className={`mb-6 border-l-4 shadow-md transition-colors ${readOnly && isCorrect !== undefined ? (isCorrect ? 'border-l-green-500 bg-green-50/10' : 'border-l-red-500 bg-red-50/10') : 'border-l-indigo-500'}`}>
             <CardContent className="px-3 pt-4 sm:px-5 sm:pt-6">
                 <div className="flex gap-2 sm:gap-4">
-                    <div className={`h-7 w-7 sm:h-8 sm:w-8 rounded-full flex items-center justify-center text-sm sm:text-base font-bold shrink-0 shadow-sm ${readOnly ? (isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700') : 'bg-indigo-100 text-indigo-700'}`}>
-                        {readOnly ? (isCorrect ? <CheckCircle className="h-5 w-5" /> : <XCircle className="h-5 w-5" />) : index + 1}
+                    <div className={`h-7 w-7 sm:h-8 sm:w-8 rounded-full flex items-center justify-center text-sm sm:text-base font-bold shrink-0 shadow-sm ${readOnly && isCorrect !== undefined ? (isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700') : 'bg-indigo-100 text-indigo-700'}`}>
+                        {readOnly && isCorrect !== undefined ? (isCorrect ? <CheckCircle className="h-5 w-5" /> : <XCircle className="h-5 w-5" />) : index + 1}
                     </div>
                     <div className="w-full min-w-0">
                         <h3
@@ -95,48 +93,15 @@ function ExamQuestion({
                                 readOnly ? (
                                     <div className="md:col-span-2 w-full p-3 sm:p-4 rounded-xl border border-zinc-100 dark:border-zinc-800 bg-white dark:bg-black/20 min-h-[100px]">
                                         <p className="mb-4 text-zinc-800 dark:text-zinc-200 text-sm sm:text-base leading-relaxed break-words [overflow-wrap:anywhere]">
-                                            {(() => {
-                                                const uStr = selected as string || "";
-                                                const cStr = Array.isArray(question.correctAnswer) ? question.correctAnswer[0] : (question.correctAnswer || "");
-                                                const cWords = cStr.toLowerCase().split(/\s+/).filter(Boolean);
-                                                
-                                                return uStr.split(/(\s+)/).map((wordOrSpace, idx) => {
-                                                    if (!wordOrSpace.trim()) return <span key={idx}>{wordOrSpace}</span>;
-                                                    
-                                                    // Remove punctuation for checking if needed, but simple includes is ok
-                                                    const cleanWord = wordOrSpace.toLowerCase().replace(/[.,!?;:()]/g, "");
-                                                    const isMatch = cWords.some((cw: string) => cw.replace(/[.,!?;:()]/g, "") === cleanWord);
-                                                    
-                                                    return (
-                                                        <span key={idx} className={isMatch ? "text-green-600 font-bold bg-green-100 dark:bg-green-900/30 px-1 rounded" : ""}>
-                                                            {wordOrSpace}
-                                                        </span>
-                                                    );
-                                                });
-                                            })()}
+                                            {(selected as string || "").trim() || <span className="italic text-zinc-400">{translateUI(language, "(Không có câu trả lời)", "(No answer)")}</span>}
                                         </p>
                                         
                                         <div className="mt-4 p-4 bg-indigo-50 dark:bg-indigo-900/20 border border-indigo-200 dark:border-indigo-900/50 rounded-xl">
-                                            <p className="text-sm font-bold text-indigo-800 dark:text-indigo-400 mb-1">Đáp án mẫu:</p>
-                                            <p className="text-sm sm:text-base break-words [overflow-wrap:anywhere] text-indigo-700 dark:text-indigo-300">{Array.isArray(question.correctAnswer) ? question.correctAnswer[0] : question.correctAnswer}</p>
-                                            <p className="text-xs sm:text-sm mt-3 font-medium text-indigo-700 dark:text-indigo-300 bg-white dark:bg-black/20 inline-block px-3 py-1 rounded-lg">
-                                                Tỉ lệ khớp: {(() => {
-                                                    const uStr = selected as string || "";
-                                                    const cStr = Array.isArray(question.correctAnswer) ? question.correctAnswer[0] : (question.correctAnswer || "");
-                                                    const cWords = cStr.toLowerCase().replace(/[.,!?;:()]/g, "").split(/\s+/).filter(Boolean);
-                                                    const uWords = uStr.toLowerCase().replace(/[.,!?;:()]/g, "").split(/\s+/).filter(Boolean);
-                                                    let matches = 0;
-                                                    const cWordsTemp = [...cWords];
-                                                    uWords.forEach(w => {
-                                                        const idx = cWordsTemp.indexOf(w);
-                                                        if (idx !== -1) {
-                                                            matches++;
-                                                            cWordsTemp.splice(idx, 1);
-                                                        }
-                                                    });
-                                                    return cWords.length > 0 ? Math.round((matches / cWords.length) * 100) : 0;
-                                                })()}%
+                                            <p className="mb-2 text-xs font-bold text-amber-700 dark:text-amber-400">
+                                                {translateUI(language, "Tự luận không được chấm tự động — hãy tự đối chiếu đáp án.", "Open-ended answers are not auto-graded — compare with the model answer yourself.")}
                                             </p>
+                                            <p className="text-sm font-bold text-indigo-800 dark:text-indigo-400 mb-1">{translateUI(language, "Đáp án mẫu:", "Model answer:")}</p>
+                                            <p className="text-sm sm:text-base break-words [overflow-wrap:anywhere] text-indigo-700 dark:text-indigo-300">{Array.isArray(question.correctAnswer) ? question.correctAnswer[0] : question.correctAnswer}</p>
                                         </div>
                                     </div>
                                 ) : (
@@ -151,7 +116,7 @@ function ExamQuestion({
                                         {!readOnly && onCheck && String(selected || "").trim() !== "" && (
                                             <div className="flex justify-end">
                                                 <Button size="sm" onClick={onCheck} className="rounded-full w-full sm:w-auto">
-                                                    {translateUI(language, 'Kiểm tra đáp án', 'Check answer')}
+                                                    {translateUI(language, 'Hiện đáp án mẫu', 'Show model answer')}
                                                 </Button>
                                             </div>
                                         )}
@@ -230,7 +195,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
     const [score, setScore] = useState(0);
     const [leaderboard, setLeaderboard] = useState<any[]>([]);
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [openGradingCfg, setOpenGradingCfg] = useState<any>(null);
+    const scoredQuestionCount = questions.filter(question => question.type !== "open").length;
 
     const allSelected = quizzes.length > 0 && quizzes.every(q => selectedQuizzes[q.id!]);
     const selectedCount = Object.values(selectedQuizzes).filter(Boolean).length;
@@ -291,7 +256,6 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
         async function fetch() {
             setLoading(true);
             try {
-                getOpenGradingConfig().then(setOpenGradingCfg).catch(() => {});
                 const subjectQuizzes = await getVisibleQuizzesBySubject(subject);
                 const sortedQuizzes = [...subjectQuizzes].sort((a, b) => {
                     const aVal = a.chapter !== undefined && a.chapter !== null && (a.chapter as any) !== "" ? Number(a.chapter) : Infinity;
@@ -397,16 +361,14 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
         if (isSubmitted) return;
 
         let calculatedScore = 0;
+        const totalScoredQuestions = questions.filter(question => question.type !== "open").length;
         questions.forEach((q, idx) => {
+            if (q.type === "open") return;
             const userAns = answers[idx];
             const correctArr = Array.isArray(q.correctAnswer) ? q.correctAnswer : [q.correctAnswer || ""];
-            let isItemCorrect = false;
-
-            if (q.type === 'multiple') isItemCorrect = arraysEqual(userAns as string[], correctArr);
-            else if (q.type === 'single') isItemCorrect = correctArr.includes(userAns as string);
-            else {
-                isItemCorrect = gradeOpenAnswer((userAns as string) || "", (correctArr[0] as string) || "", openGradingCfg || undefined).isCorrect;
-            }
+            const isItemCorrect = q.type === 'multiple'
+                ? arraysEqual(userAns as string[], correctArr)
+                : correctArr.includes(userAns as string);
 
             if (isItemCorrect) calculatedScore++;
         });
@@ -416,37 +378,37 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
         if (user) {
-            await saveMockExamResult({
-                subject,
-                userId: user.uid,
-                userName: user.displayName || "Anonymous",
-                score: calculatedScore,
-                totalQuestions: questions.length,
-                timeTakenMs: (totalTimeLimit - timeLeft) * 1000
-            });
-            getMockExamLeaderboard(subject).then(setLeaderboard);
+            if (totalScoredQuestions > 0) {
+                await saveMockExamResult({
+                    subject,
+                    userId: user.uid,
+                    userName: user.displayName || "Anonymous",
+                    score: calculatedScore,
+                    totalQuestions: totalScoredQuestions,
+                    timeTakenMs: (totalTimeLimit - timeLeft) * 1000
+                });
+                getMockExamLeaderboard(subject).then(setLeaderboard);
+            }
 
             await createNotification({
                 userId: user.uid,
                 type: 'quiz_complete',
                 title: translateUI(language, 'Kết quả thi thử', 'Mock Exam Result'),
-                message: `${translateUI(language, 'Bạn đã hoàn thành thi thử môn', 'You completed mock exam for')} ${subject}: ${calculatedScore}/${questions.length}`,
+                message: `${translateUI(language, 'Bạn đã hoàn thành thi thử môn', 'You completed mock exam for')} ${subject}: ${calculatedScore}/${totalScoredQuestions}`,
                 link: `/mock-exam/${encodeURIComponent(subject)}`
             });
 
-            // Award Snowy Coins
+            // Award Monkoins
             if (userData) {
-                const earnedCoins = Math.round((calculatedScore / questions.length) * 1000);
+                const earnedCoins = totalScoredQuestions > 0
+                    ? Math.round((calculatedScore / totalScoredQuestions) * 1000)
+                    : 0;
                 if (earnedCoins > 0) {
                     try {
-                        const { doc, updateDoc, increment } = await import("firebase/firestore");
-                        const { db } = await import("@/lib/firebase");
-                        const userRef = doc(db, "users", user.uid);
-                        await updateDoc(userRef, {
-                            snowyCoins: increment(earnedCoins)
-                        });
+                        const { earnMonkoins } = await import("@/services/monkoinService");
+                        await earnMonkoins(earnedCoins, `mock-exam:${subject}:${crypto.randomUUID()}`);
                         if (refreshUserData) await refreshUserData();
-                        toast.success(translateUI(language, "Bạn nhận được {__AI_UI_0__} Snowy Coins! ❄️", "You earned {__AI_UI_0__} Snowy Coins! ❄️", [(earnedCoins)], [(earnedCoins)]));
+                        toast.success(translateUI(language, "Bạn nhận được {__AI_UI_0__} Monkoins!", "You earned {__AI_UI_0__} Monkoins!", [(earnedCoins)], [(earnedCoins)]));
                     } catch (err) {
                         console.error("Error adding coins", err);
                     }
@@ -454,7 +416,7 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
             }
         }
 
-        if (calculatedScore / questions.length >= 0.8) {
+        if (totalScoredQuestions > 0 && calculatedScore / totalScoredQuestions >= 0.8) {
             triggerConfetti();
         }
     };
@@ -773,11 +735,9 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                                 readOnly={isSubmitted || !!revealed[activeQuestionIndex]}
                                 isCorrect={revealed[activeQuestionIndex] ? (() => {
                                     const q = questions[activeQuestionIndex];
+                                    if (q.type === "open") return undefined;
                                     if (q.type === 'multiple') return arraysEqual(answers[activeQuestionIndex], q.correctAnswer);
-                                    if (q.type === 'single') return (q.correctAnswer || []).includes(answers[activeQuestionIndex]);
-                                    const userAnswer = answers[activeQuestionIndex] || "";
-                                    const correctAnswer = Array.isArray(q.correctAnswer) ? (q.correctAnswer[0] || "") : (q.correctAnswer || "");
-                                    return gradeOpenAnswer(userAnswer, correctAnswer, openGradingCfg || undefined).isCorrect;
+                                    return (q.correctAnswer || []).includes(answers[activeQuestionIndex]);
                                 })() : undefined}
                                 language={language}
                             />
@@ -829,8 +789,18 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                             </div>
                             <h2 className="text-xl sm:text-2xl font-black">{translateUI(language, 'Kết quả thi thử', 'Mock Exam Result')}</h2>
                             <p className="text-4xl sm:text-5xl font-black text-indigo-600 break-words">
-                                {score} <span className="text-xl sm:text-2xl text-zinc-400">/ {questions.length}</span>
+                                {score} <span className="text-xl sm:text-2xl text-zinc-400">/ {scoredQuestionCount}</span>
                             </p>
+                            {questions.length > scoredQuestionCount && (
+                                <p className="text-sm text-[rgb(var(--muted-foreground))]">
+                                    {translateUI(language, `${questions.length - scoredQuestionCount} câu tự luận không tính điểm.`, `${questions.length - scoredQuestionCount} open-ended questions are not scored.`)}
+                                </p>
+                            )}
+                            {scoredQuestionCount === 0 && (
+                                <p className="text-sm text-[rgb(var(--muted-foreground))]">
+                                    {translateUI(language, "Bài thi này không có câu được chấm tự động.", "This exam has no automatically graded questions.")}
+                                </p>
+                            )}
                             <div className="flex flex-col sm:flex-row justify-center gap-2.5 sm:gap-4">
                                 <Button variant="outline" onClick={() => window.location.reload()} className="w-full sm:w-auto h-11 sm:h-12 rounded-xl sm:rounded-2xl px-4 sm:px-8 text-sm sm:text-base font-bold">
                                     {translateUI(language, 'Thử lại bài mới', 'Try another exam')}
@@ -843,13 +813,9 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                         <div className="space-y-6 pt-6">
                             {questions.map((question, index) => {
                                 const isCorrect = (() => {
+                                    if (question.type === "open") return undefined;
                                     if (question.type === 'multiple') return arraysEqual(answers[index], question.correctAnswer);
-                                    if (question.type === 'single') return (question.correctAnswer || []).includes(answers[index]);
-                                    const userAnswer = answers[index] || "";
-                                    const correctAnswer = Array.isArray(question.correctAnswer)
-                                        ? (question.correctAnswer[0] || "")
-                                        : (question.correctAnswer || "");
-                                    return gradeOpenAnswer(userAnswer, correctAnswer, openGradingCfg || undefined).isCorrect;
+                                    return (question.correctAnswer || []).includes(answers[index]);
                                 })();
                                 return (
                                     <ExamQuestion

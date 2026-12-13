@@ -8,18 +8,22 @@ import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { MaintenanceModeControl } from "@/components/admin/MaintenanceModeControl";
 import { AnnouncementManager } from "@/components/admin/AnnouncementManager";
+import { MonkoinPromoCodeManager } from "@/components/admin/MonkoinPromoCodeManager";
 import {
     getAllUsers,
     getAllQuizzesAdmin,
     getSystemStats,
     updateUserRole,
     deleteUserAdmin,
-    ensureOpenGradingConfigAdmin,
-    getOpenGradingConfigAdmin,
-    updateOpenGradingConfigAdmin,
     UserProfile
 } from "@/services/adminService";
 import { deleteQuiz, QuizData } from "@/services/quizService";
+import {
+    AppRating,
+    AppRatingStatus,
+    getAppRatingsForAdmin,
+    updateAppRatingStatus,
+} from "@/services/appRatingService";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import {
@@ -38,24 +42,24 @@ import {
     UserCircle,
     Trophy,
     Crown,
-    Medal
+    Medal,
+    Star,
+    Coins,
 } from "lucide-react";
 import { toast } from "sonner";
-import { OpenGradingConfig } from "@/utils/openGrading";
 
 export default function AdminDashboardPage() {
     const { user, isAdmin, loading: authLoading } = useAuth();
     const { t, language } = useLanguage();
     const router = useRouter();
 
-    const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'quizzes' | 'grading' | 'announcements'>('stats');
+    const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'quizzes' | 'reviews' | 'monkoins' | 'announcements'>('stats');
     const [stats, setStats] = useState<any>(null);
     const [users, setUsers] = useState<UserProfile[]>([]);
     const [quizzes, setQuizzes] = useState<QuizData[]>([]);
+    const [appRatings, setAppRatings] = useState<AppRating[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
-    const [openCfg, setOpenCfg] = useState<OpenGradingConfig | null>(null);
-    const [savingCfg, setSavingCfg] = useState(false);
     const [rankingPeriod, setRankingPeriod] = useState<'day' | 'month' | 'year'>('month');
     const [statsChartMode, setStatsChartMode] = useState<'bar' | 'ring'>('bar');
 
@@ -71,23 +75,17 @@ export default function AdminDashboardPage() {
     const fetchData = async () => {
         setLoading(true);
         try {
-            await ensureOpenGradingConfigAdmin();
-            const [s, u, q] = await Promise.all([
-                getSystemStats(),
+            const [u, q, ratings] = await Promise.all([
                 getAllUsers(),
-                getAllQuizzesAdmin()
+                getAllQuizzesAdmin(),
+                getAppRatingsForAdmin(),
             ]);
+            const s = await getSystemStats(u, q);
             setStats(s);
             setUsers(u);
             setQuizzes(q);
+            setAppRatings(ratings);
 
-            // Load grading config (admin-only)
-            try {
-                const cfg = await getOpenGradingConfigAdmin();
-                setOpenCfg(cfg);
-            } catch (e) {
-                console.error(e);
-            }
         } catch (error) {
             console.error("Error fetching admin data:", error);
             toast.error("Failed to load dashboard data");
@@ -129,6 +127,27 @@ export default function AdminDashboardPage() {
         }
     };
 
+    const handleRatingModeration = async (userId: string, status: AppRatingStatus) => {
+        try {
+            await updateAppRatingStatus(userId, status);
+            setAppRatings(await getAppRatingsForAdmin());
+            toast.success(status === "approved" ? "Review approved" : "Review rejected");
+        } catch (error) {
+            console.error("Could not moderate app review:", error);
+            toast.error("Could not update review status");
+        }
+    };
+
+    const approvedRatings = appRatings.filter(item => item.status === "approved");
+    const pendingRatings = appRatings.filter(item => item.status === "pending");
+    const averageApprovedRating = approvedRatings.length
+        ? approvedRatings.reduce((sum, item) => sum + item.rating, 0) / approvedRatings.length
+        : 0;
+    const approvedRatingDistribution = [5, 4, 3, 2, 1].map(rating => ({
+        rating,
+        count: approvedRatings.filter(item => item.rating === rating).length,
+    }));
+
     const filteredUsers = users.filter(u =>
         u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
         u.displayName.toLowerCase().includes(searchQuery.toLowerCase())
@@ -160,7 +179,7 @@ export default function AdminDashboardPage() {
                         </p>
                     </div>
 
-                    <div className="flex bg-[rgb(var(--card))] p-1 rounded-2xl border border-[rgb(var(--border))] shadow-sm">
+                    <div className="flex flex-wrap bg-[rgb(var(--card))] p-1 rounded-2xl border border-[rgb(var(--border))] shadow-sm">
                         <button
                             onClick={() => setActiveTab('stats')}
                             className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'stats' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
@@ -180,10 +199,23 @@ export default function AdminDashboardPage() {
                             {t.admin.quizzes}
                         </button>
                         <button
-                            onClick={() => setActiveTab('grading')}
-                            className={`px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'grading' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
+                            onClick={() => setActiveTab('reviews')}
+                            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'reviews' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
                         >
-                            {translateUI(language, 'Chấm tự luận', 'Open grading')}
+                            <Star className="h-4 w-4" />
+                            {translateUI(language, 'Đánh giá', 'Reviews')}
+                            {pendingRatings.length > 0 && (
+                                <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] text-white">
+                                    {pendingRatings.length}
+                                </span>
+                            )}
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('monkoins')}
+                            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'monkoins' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
+                        >
+                            <Coins className="h-4 w-4" />
+                            Monkoins
                         </button>
                         <button
                             onClick={() => setActiveTab('announcements')}
@@ -205,6 +237,9 @@ export default function AdminDashboardPage() {
                 {/* Content */}
                 {activeTab === 'announcements' && (
                     <AnnouncementManager />
+                )}
+                {activeTab === 'monkoins' && (
+                    <MonkoinPromoCodeManager users={users} />
                 )}
 
                 {activeTab === 'stats' && stats && (
@@ -376,189 +411,121 @@ export default function AdminDashboardPage() {
                     </>
                 )}
 
-                {activeTab === 'grading' && (
-                    <div className="max-w-3xl">
-                        <Card className="border-none bg-white dark:bg-zinc-900/70 rounded-[32px] shadow-xl">
-                            <CardContent className="p-8 space-y-8">
-                                <div className="space-y-2">
-                                    <h2 className="text-2xl font-black">
-                                        {translateUI(language, 'Cấu hình chấm câu tự luận', 'Open-ended grading settings')}
-                                    </h2>
-                                    <p className="text-sm text-[rgb(var(--muted-foreground))]">
-                                        {translateUI(language, 'Thiết lập mức độ “gần đúng” cho câu tự luận (áp dụng toàn hệ thống).', 'Tune how “close enough” open answers are (system-wide).')}
+                {activeTab === 'reviews' && (
+                    <section className="space-y-6">
+                        <div className="grid gap-4 sm:grid-cols-3">
+                            <Card>
+                                <CardContent className="p-6">
+                                    <p className="text-xs font-black uppercase tracking-wider text-[rgb(var(--muted-foreground))]">
+                                        {translateUI(language, 'Đánh giá đã duyệt', 'Approved ratings')}
                                     </p>
-                                </div>
+                                    <p className="mt-2 text-4xl font-black">{approvedRatings.length}</p>
+                                </CardContent>
+                            </Card>
+                            <Card>
+                                <CardContent className="p-6">
+                                    <p className="text-xs font-black uppercase tracking-wider text-[rgb(var(--muted-foreground))]">
+                                        {translateUI(language, 'Điểm trung bình', 'Average rating')}
+                                    </p>
+                                    <p className="mt-2 flex items-center gap-2 text-4xl font-black">
+                                        {averageApprovedRating.toFixed(1)}
+                                        <Star className="h-6 w-6 fill-amber-400 text-amber-400" />
+                                    </p>
+                                </CardContent>
+                            </Card>
+                            <Card>
+                                <CardContent className="p-6">
+                                    <p className="text-xs font-black uppercase tracking-wider text-[rgb(var(--muted-foreground))]">
+                                        {translateUI(language, 'Chờ duyệt', 'Pending approval')}
+                                    </p>
+                                    <p className="mt-2 text-4xl font-black text-amber-600">{pendingRatings.length}</p>
+                                </CardContent>
+                            </Card>
+                        </div>
 
-                                {!openCfg ? (
-                                    <div className="text-sm text-zinc-500">{t.common.loading}</div>
-                                ) : (
-                                    <div className="space-y-6">
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                            <div className="space-y-2">
-                                                <label className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                                    {translateUI(language, 'Chế độ', 'Mode')}
-                                                </label>
-                                                <select
-                                                    value={openCfg.mode}
-                                                    onChange={(e) => setOpenCfg(prev => prev ? ({ ...prev, mode: e.target.value as any }) : prev)}
-                                                    className="w-full px-4 py-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800 border border-[rgb(var(--border))] font-bold outline-none focus:ring-2 ring-sky-500/20"
-                                                >
-                                                    <option value="strict">{translateUI(language, 'Khắt khe (strict)', 'Strict')}</option>
-                                                    <option value="normal">{translateUI(language, 'Bình thường (normal)', 'Normal')}</option>
-                                                    <option value="lenient">{translateUI(language, 'Dễ (lenient)', 'Lenient')}</option>
-                                                </select>
-                                            </div>
-
-                                            <div className="space-y-2">
-                                                <label className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                                    {translateUI(language, 'Ngưỡng đúng (match ratio)', 'Correct threshold (match ratio)')}
-                                                </label>
-                                                <div className="flex items-center gap-4">
-                                                    <input
-                                                        type="range"
-                                                        min={0.1}
-                                                        max={0.95}
-                                                        step={0.05}
-                                                        value={openCfg.matchRatioThreshold}
-                                                        onChange={(e) => setOpenCfg(prev => prev ? ({ ...prev, matchRatioThreshold: Number(e.target.value) }) : prev)}
-                                                        className="flex-1"
-                                                    />
-                                                    <span className="w-16 text-right font-mono font-black text-sky-600">
-                                                        {Math.round(openCfg.matchRatioThreshold * 100)}%
-                                                    </span>
-                                                </div>
-                                                <p className="text-xs text-[rgb(var(--muted-foreground))]">
-                                                    {translateUI(language, 'Tỉ lệ từ/ý khớp so với đáp án mẫu để tính là đúng.', 'How much should match the model answer to be considered correct.')}
-                                                </p>
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                            <div className="space-y-3">
-                                                <label className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                                    {translateUI(language, 'Chuẩn hoá tiếng Việt', 'Vietnamese normalization')}
-                                                </label>
-                                                <label className="flex items-center gap-3 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-800 border border-[rgb(var(--border))]">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={openCfg.ignoreDiacritics}
-                                                        onChange={(e) => setOpenCfg(prev => prev ? ({ ...prev, ignoreDiacritics: e.target.checked }) : prev)}
-                                                        className="w-4 h-4"
-                                                    />
-                                                    <div className="min-w-0">
-                                                        <p className="font-black text-sm">{translateUI(language, 'Bỏ dấu khi so khớp', 'Ignore diacritics')}</p>
-                                                        <p className="text-xs text-[rgb(var(--muted-foreground))] truncate">
-                                                            {translateUI(language, 'Ví dụ: "quy dong" ≈ "quy đồng"', 'Example: "quy dong" ≈ "quy đồng"')}
-                                                        </p>
-                                                    </div>
-                                                </label>
-                                            </div>
-
-                                            <div className="space-y-3">
-                                                <label className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                                    {translateUI(language, 'Fuzzy chính tả', 'Typo tolerance')}
-                                                </label>
-                                                <label className="flex items-center gap-3 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-800 border border-[rgb(var(--border))]">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={openCfg.enableFuzzy}
-                                                        onChange={(e) => setOpenCfg(prev => prev ? ({ ...prev, enableFuzzy: e.target.checked }) : prev)}
-                                                        className="w-4 h-4"
-                                                    />
-                                                    <div className="min-w-0">
-                                                        <p className="font-black text-sm">{translateUI(language, 'Cho phép sai chính tả nhẹ', 'Allow small typos')}</p>
-                                                        <p className="text-xs text-[rgb(var(--muted-foreground))]">
-                                                            {translateUI(language, 'Chỉ áp dụng cho từ dài.', 'Only applied to longer tokens.')}
-                                                        </p>
-                                                    </div>
-                                                </label>
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                            <div className="space-y-2">
-                                                <label className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                                    {translateUI(language, 'Sai tối đa (edit distance)', 'Max edit distance')}
-                                                </label>
-                                                <input
-                                                    type="number"
-                                                    min={0}
-                                                    max={2}
-                                                    step={1}
-                                                    value={openCfg.maxEditDistance}
-                                                    onChange={(e) => setOpenCfg(prev => prev ? ({ ...prev, maxEditDistance: Number(e.target.value) }) : prev)}
-                                                    className="w-full px-4 py-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800 border border-[rgb(var(--border))] font-bold outline-none focus:ring-2 ring-sky-500/20"
-                                                    disabled={!openCfg.enableFuzzy}
-                                                />
-                                                <p className="text-xs text-[rgb(var(--muted-foreground))]">
-                                                    {translateUI(language, '0 = không fuzzy, 1 = sai 1 ký tự.', '0 disables fuzzy, 1 allows 1 char off.')}
-                                                </p>
-                                            </div>
-                                            <div className="space-y-2">
-                                                <label className="text-xs font-black uppercase tracking-widest text-zinc-400">
-                                                    {translateUI(language, 'Chỉ fuzzy với từ dài ≥', 'Only fuzzy if token length ≥')}
-                                                </label>
-                                                <input
-                                                    type="number"
-                                                    min={3}
-                                                    max={12}
-                                                    step={1}
-                                                    value={openCfg.minTokenLengthForFuzzy}
-                                                    onChange={(e) => setOpenCfg(prev => prev ? ({ ...prev, minTokenLengthForFuzzy: Number(e.target.value) }) : prev)}
-                                                    className="w-full px-4 py-3 rounded-2xl bg-zinc-50 dark:bg-zinc-800 border border-[rgb(var(--border))] font-bold outline-none focus:ring-2 ring-sky-500/20"
-                                                    disabled={!openCfg.enableFuzzy}
+                        <Card>
+                            <CardContent className="space-y-4 p-6">
+                                <h2 className="text-lg font-black">
+                                    {translateUI(language, 'Phân bố điểm đã duyệt', 'Approved rating distribution')}
+                                </h2>
+                                {approvedRatingDistribution.map(item => {
+                                    const maxCount = Math.max(1, ...approvedRatingDistribution.map(rating => rating.count));
+                                    return (
+                                        <div key={item.rating} className="flex items-center gap-3 text-sm">
+                                            <span className="w-10 font-bold">{item.rating} ★</span>
+                                            <div className="h-2 flex-1 overflow-hidden rounded-full bg-[rgb(var(--border))]">
+                                                <div
+                                                    className="h-full rounded-full bg-amber-400"
+                                                    style={{ width: `${(item.count / maxCount) * 100}%` }}
                                                 />
                                             </div>
+                                            <span className="w-8 text-right font-semibold">{item.count}</span>
                                         </div>
-
-                                        <div className="flex items-center justify-end gap-3 pt-2">
-                                            <Button
-                                                variant="outline"
-                                                className="rounded-2xl h-12 px-6 font-black"
-                                                onClick={async () => {
-                                                    try {
-                                                        const cfg = await getOpenGradingConfigAdmin();
-                                                        setOpenCfg(cfg);
-                                                        toast.success(translateUI(language, "Đã tải lại cấu hình", "Config reloaded"));
-                                                    } catch {
-                                                        toast.error(translateUI(language, "Không tải được cấu hình", "Failed to reload"));
-                                                    }
-                                                }}
-                                            >
-                                                {translateUI(language, 'Tải lại', 'Reload')}
-                                            </Button>
-                                            <Button
-                                                className="rounded-2xl h-12 px-8 font-black bg-sky-600 hover:bg-sky-700"
-                                                disabled={savingCfg}
-                                                onClick={async () => {
-                                                    if (!openCfg) return;
-                                                    setSavingCfg(true);
-                                                    try {
-                                                        await updateOpenGradingConfigAdmin({
-                                                            mode: openCfg.mode,
-                                                            matchRatioThreshold: openCfg.matchRatioThreshold,
-                                                            ignoreDiacritics: openCfg.ignoreDiacritics,
-                                                            enableFuzzy: openCfg.enableFuzzy,
-                                                            maxEditDistance: openCfg.maxEditDistance,
-                                                            minTokenLengthForFuzzy: openCfg.minTokenLengthForFuzzy
-                                                        });
-                                                        toast.success(translateUI(language, "Đã lưu cấu hình chấm tự luận", "Saved open grading config"));
-                                                    } catch (e) {
-                                                        console.error(e);
-                                                        toast.error(translateUI(language, "Lưu thất bại", "Save failed"));
-                                                    } finally {
-                                                        setSavingCfg(false);
-                                                    }
-                                                }}
-                                            >
-                                                {savingCfg ? (translateUI(language, 'Đang lưu...', 'Saving...')) : (translateUI(language, 'Lưu cấu hình', 'Save'))}
-                                            </Button>
-                                        </div>
-                                    </div>
-                                )}
+                                    );
+                                })}
                             </CardContent>
                         </Card>
-                    </div>
+
+                        <div className="space-y-3">
+                            <h2 className="text-lg font-black">
+                                {translateUI(language, 'Review cần kiểm duyệt', 'Review moderation')}
+                            </h2>
+                            {appRatings.length === 0 ? (
+                                <Card>
+                                    <CardContent className="p-8 text-center text-sm text-[rgb(var(--muted-foreground))]">
+                                        {translateUI(language, 'Chưa có đánh giá nào.', 'No ratings have been submitted yet.')}
+                                    </CardContent>
+                                </Card>
+                            ) : appRatings.map(item => (
+                                <Card key={item.userId}>
+                                    <CardContent className="flex flex-col gap-4 p-5 md:flex-row md:items-center md:justify-between">
+                                        <div className="min-w-0 space-y-2">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="font-black">{item.userName || 'Anonymous'}</span>
+                                                <span className="rounded-full bg-sky-100 px-2.5 py-1 text-[10px] font-black uppercase text-sky-700 dark:bg-sky-900/40 dark:text-sky-200">
+                                                    {item.reviewType === 'quiz_creator'
+                                                        ? translateUI(language, 'Người tạo quiz', 'Quiz creator')
+                                                        : translateUI(language, 'Người học', 'Learner')}
+                                                </span>
+                                                <span className={`rounded-full px-2.5 py-1 text-[10px] font-black uppercase ${
+                                                    item.status === 'approved'
+                                                        ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200'
+                                                        : item.status === 'rejected'
+                                                            ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-200'
+                                                            : 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200'
+                                                }`}>
+                                                    {item.status === 'approved'
+                                                        ? translateUI(language, 'Đã duyệt', 'Approved')
+                                                        : item.status === 'rejected'
+                                                            ? translateUI(language, 'Từ chối', 'Rejected')
+                                                            : translateUI(language, 'Chờ duyệt', 'Pending')}
+                                                </span>
+                                            </div>
+                                            <p className="flex items-center gap-1 text-amber-500">
+                                                <Star className="h-4 w-4 fill-current" />
+                                                <span className="font-black">{item.rating}/5</span>
+                                            </p>
+                                            <p className="break-words text-sm text-[rgb(var(--muted-foreground))]">
+                                                {item.comment?.trim() || translateUI(language, 'Chỉ gửi điểm, không có nhận xét.', 'Rating only; no written comment.')}
+                                            </p>
+                                        </div>
+                                        <div className="flex shrink-0 gap-2">
+                                            {item.status !== 'approved' && (
+                                                <Button size="sm" onClick={() => void handleRatingModeration(item.userId, 'approved')}>
+                                                    {translateUI(language, 'Duyệt', 'Approve')}
+                                                </Button>
+                                            )}
+                                            {item.status !== 'rejected' && (
+                                                <Button size="sm" variant="outline" onClick={() => void handleRatingModeration(item.userId, 'rejected')}>
+                                                    {translateUI(language, 'Từ chối', 'Reject')}
+                                                </Button>
+                                            )}
+                                        </div>
+                                    </CardContent>
+                                </Card>
+                            ))}
+                        </div>
+                    </section>
                 )}
 
                 {(activeTab === 'users' || activeTab === 'quizzes') && (

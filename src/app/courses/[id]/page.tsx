@@ -18,8 +18,6 @@ import { Trophy, CheckCircle, XCircle, AlertCircle, PlayCircle, Flame, Zap, Lock
 import confetti from "canvas-confetti";
 import { Character, Expression } from "@/components/character/Character";
 import { motion, AnimatePresence } from "framer-motion";
-import { getOpenGradingConfig } from "@/services/openGradingService";
-import { gradeOpenAnswer } from "@/utils/openGrading";
 import { submitClassAssignment } from "@/services/classroomService";
 import { LustioMascot } from "@/components/character/LustioMascot";
 import { normalizeQuestionNumber, shuffleQuestionsAndOptions } from "@/utils/questionShuffle";
@@ -135,8 +133,8 @@ function QuestionTaker({
         <Card className={`mb-6 border-l-4 shadow-md transition-colors ${borderClass} ${isUnfinished ? 'opacity-50 grayscale-[0.5]' : ''}`}>
             <CardContent className="pt-6">
                 <div className="flex gap-4">
-                    <div className={`h-8 w-8 rounded-full flex items-center justify-center font-bold shrink-0 ${showResult ? (isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700') : 'bg-indigo-100 text-indigo-700'}`}>
-                        {showResult ? (isCorrect ? <CheckCircle className="h-5 w-5" /> : <XCircle className="h-5 w-5" />) : index + 1}
+                    <div className={`h-8 w-8 rounded-full flex items-center justify-center font-bold shrink-0 ${showResult && isCorrect !== undefined ? (isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700') : 'bg-indigo-100 text-indigo-700'}`}>
+                        {showResult && isCorrect !== undefined ? (isCorrect ? <CheckCircle className="h-5 w-5" /> : <XCircle className="h-5 w-5" />) : index + 1}
                     </div>
                     <div className="flex-1 min-w-0">
                         <h3 className="font-semibold text-lg mb-4 break-words" dangerouslySetInnerHTML={{ __html: normalizeQuestionNumber(question.text) }}></h3>
@@ -160,12 +158,15 @@ function QuestionTaker({
                                     {onCheck && !showResult && (selected as string)?.length > 0 && (
                                         <div className="flex justify-end">
                                             <Button size="sm" onClick={() => onCheck(selected)} className="rounded-full">
-                                                {translateUI(language, 'Kiểm tra', 'Check')}
+                                                {translateUI(language, 'Hiện đáp án mẫu', 'Show model answer')}
                                             </Button>
                                         </div>
                                     )}
                                     {showResult && (
                                         <div className="space-y-4 pt-2">
+                                            <p className="text-xs font-semibold text-amber-600 dark:text-amber-400">
+                                                {translateUI(language, "Câu tự luận không được chấm tự động.", "Open-ended answers are not auto-graded.")}
+                                            </p>
                                             {question.answerImageUrl && (
                                                 <div className="rounded-2xl overflow-hidden bg-zinc-50 border border-zinc-100 dark:border-zinc-800">
                                                     <img src={question.answerImageUrl} alt="Answer media" className="max-h-[300px] w-auto mx-auto object-contain" />
@@ -356,10 +357,15 @@ function ScorePath({ score, total, language = 'vi' }: { score: number, total: nu
                 <div className="text-center">
                     <p className="text-sm text-gray-500">{translateUI(language, 'Điểm của bạn', 'Your Score')}</p>
                     <p className={`text-4xl font-bold ${percentage >= 80 ? 'text-green-600' : percentage >= 50 ? 'text-yellow-600' : 'text-red-600'}`}>
-                        {percentage}
+                        {total > 0 ? percentage : "—"}
                     </p>
                 </div>
             </div>
+            {total === 0 && (
+                <p className="text-sm text-gray-500">
+                    {translateUI(language, "Bài này không có câu được chấm tự động.", "This quiz has no automatically graded questions.")}
+                </p>
+            )}
         </div>
     )
 }
@@ -409,7 +415,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
     const [wrongQuestionIndices, setWrongQuestionIndices] = useState<number[]>([]);
     const [isRetakeMode, setIsRetakeMode] = useState(false);
     const [originalQuestions, setOriginalQuestions] = useState<any[]>([]);
-    const [openGradingCfg, setOpenGradingCfg] = useState<any>(null);
+    const scoredQuestionCount = quiz?.questions.filter(question => question.type !== "open").length ?? 0;
 
     // Access Check
     const hasAccess = !!user || (!!guestName && !assignmentId);
@@ -419,8 +425,6 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
     useEffect(() => {
         async function fetch() {
             try {
-                // load open grading config once per page
-                getOpenGradingConfig().then(setOpenGradingCfg).catch(() => {});
                 if (id) {
                     const data = await getQuizById(id);
                     if (data) {
@@ -754,24 +758,15 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
         setFinalTimeMs(infoTime);
 
         let calculatedScore = 0;
+        const totalScoredQuestions = quiz.questions.filter(question => question.type !== "open").length;
         const wrongIndices: number[] = [];
         quiz.questions.forEach((q, index) => {
+            if (q.type === "open") return;
             const userAns = answers[index];
             const correctArr = Array.isArray(q.correctAnswer) ? q.correctAnswer : [q.correctAnswer || ""];
-            let isItemCorrect = false;
-
-            if (q.type === 'multiple') {
-                isItemCorrect = arraysEqual(userAns as string[], correctArr);
-            } else if (q.type === 'single') {
-                isItemCorrect = correctArr.includes(userAns as string);
-            } else {
-                const res = gradeOpenAnswer(
-                    (userAns as string) || "",
-                    (correctArr[0] as string) || "",
-                    openGradingCfg || undefined
-                );
-                isItemCorrect = res.isCorrect;
-            }
+            const isItemCorrect = q.type === 'multiple'
+                ? arraysEqual(userAns as string[], correctArr)
+                : correctArr.includes(userAns as string);
 
             if (isItemCorrect) {
                 calculatedScore++;
@@ -792,7 +787,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
         
         setIsSubmitted(true);
 
-        toast.success(`Quiz submitted! Score: ${calculatedScore}/${quiz.questions.length}`);
+        toast.success(`Quiz submitted! Score: ${calculatedScore}/${totalScoredQuestions}`);
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
         // Save Result
@@ -802,7 +797,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
             userId: user?.uid || "guest",
             userName: user?.displayName || guestName || "Guest",
             score: calculatedScore,
-            totalQuestions: quiz.questions.length,
+            totalQuestions: totalScoredQuestions,
             timeTakenMs: infoTime,
             wrongQuestions: wrongQuestions,
             subject: quiz.subject,
@@ -818,7 +813,7 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                     userId: user.uid,
                     userName: user.displayName || user.email || "Student",
                     score: calculatedScore,
-                    totalQuestions: quiz.questions.length,
+                    totalQuestions: totalScoredQuestions,
                     timeTakenMs: infoTime
                 });
                 toast.success(translateUI(language, 'Đã ghi nhận kết quả nộp bài.', 'Assignment submission recorded.'));
@@ -833,11 +828,11 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
         // Sync Subject Wrong Questions (Global Pool)
         if (user && quiz.subject) {
-            const results = quiz.questions.map((q, i) => ({
+            const results = quiz.questions.flatMap((q, i) => q.type === "open" ? [] : [{
                 question: q,
                 isCorrect: !wrongIndices.includes(i)
-            }));
-            await syncSubjectWrongQuestions(user.uid, quiz.subject, results);
+            }]);
+            if (results.length) await syncSubjectWrongQuestions(user.uid, quiz.subject, results);
         }
 
         // Create notification for course owner
@@ -845,25 +840,23 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
             await createNotification({
                 userId: quiz.userId,
                 type: 'quiz_complete',
-                title: translateUI(language, 'Bản tin Lustio: Có người hoàn thành bài thi!', 'Lustio News: Quiz Completed!'),
-                message: `${user?.displayName || guestName || (translateUI(language, "Khách", "Guest"))} ${translateUI(language, 'vừa hoàn thành', 'just completed')} "${quiz.title}" ${translateUI(language, 'với số điểm', 'with score')} ${calculatedScore}/${quiz.questions.length}`,
+                title: translateUI(language, 'Monkey Quizzes: Có người hoàn thành bài thi!', 'Monkey Quizzes: Quiz Completed!'),
+                message: `${user?.displayName || guestName || (translateUI(language, "Khách", "Guest"))} ${translateUI(language, 'vừa hoàn thành', 'just completed')} "${quiz.title}" ${translateUI(language, 'với số điểm', 'with score')} ${calculatedScore}/${totalScoredQuestions}`,
                 link: `/courses/${id}`
             });
         }
 
-        // Award Snowy Coins
+        // Award Monkoins
         if (user && userData) {
-            const earnedCoins = Math.round((calculatedScore / quiz.questions.length) * 1000);
+            const earnedCoins = totalScoredQuestions > 0
+                ? Math.round((calculatedScore / totalScoredQuestions) * 1000)
+                : 0;
             if (earnedCoins > 0) {
                 try {
-                    const { doc, updateDoc, increment } = await import("firebase/firestore");
-                    const { db } = await import("@/lib/firebase");
-                    const userRef = doc(db, "users", user.uid);
-                    await updateDoc(userRef, {
-                        snowyCoins: increment(earnedCoins)
-                    });
+                    const { earnMonkoins } = await import("@/services/monkoinService");
+                    await earnMonkoins(earnedCoins, `course:${id}:${crypto.randomUUID()}`);
                     if (refreshUserData) await refreshUserData();
-                    toast.success(translateUI(language, "Bạn nhận được {__AI_UI_0__} Snowy Coins! ❄️", "You earned {__AI_UI_0__} Snowy Coins! ❄️", [(earnedCoins)], [(earnedCoins)]));
+                    toast.success(translateUI(language, "Bạn nhận được {__AI_UI_0__} Monkoins!", "You earned {__AI_UI_0__} Monkoins!", [(earnedCoins)], [(earnedCoins)]));
                 } catch (err) {
                     console.error("Error adding coins", err);
                 }
@@ -1327,7 +1320,12 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                     </div>
                                     <h2 className="text-2xl font-bold">{translateUI(language, 'Đã hoàn thành!', 'Quiz Completed!')}</h2>
                                     <p className="text-[rgb(var(--muted-foreground))]">{translateUI(language, 'Thời gian', 'Time')}: {formatTime(finalTimeMs, language)}</p>
-                                    <ScorePath score={score} total={quiz.questions.length} language={language} />
+                                    <ScorePath score={score} total={scoredQuestionCount} language={language} />
+                                    {quiz.questions.length > scoredQuestionCount && (
+                                        <p className="text-center text-sm text-[rgb(var(--muted-foreground))]">
+                                            {translateUI(language, `${quiz.questions.length - scoredQuestionCount} câu tự luận không tính điểm.`, `${quiz.questions.length - scoredQuestionCount} open-ended questions are not scored.`)}
+                                        </p>
+                                    )}
 
                                     <Leaderboard quizId={quiz.id!} challengeId={activeChallengeId} language={language} version={leaderboardVersion} />
 
@@ -1430,19 +1428,13 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                             const userAns = answers[currentQuestionIndex];
                                             const shouldShow = isSubmitted || !!revealed[currentQuestionIndex];
                                             if (!shouldShow) return undefined;
+                                            if (q.type === "open") return undefined;
                                             if (userAns === undefined) return false;
                                             const correctArr = Array.isArray(q.correctAnswer) ? q.correctAnswer : [q.correctAnswer || ""];
                                             if (q.type === 'multiple') {
                                                 return arraysEqual(userAns as string[], correctArr);
-                                            } else if (q.type === 'single') {
-                                                return correctArr.includes(userAns as string);
-                                            } else {
-                                                return gradeOpenAnswer(
-                                                    (userAns as string) || "",
-                                                    (correctArr[0] as string) || "",
-                                                    openGradingCfg || undefined
-                                                ).isCorrect;
                                             }
+                                            return correctArr.includes(userAns as string);
                                         })()}
                                         onReport={() => {
                                             setReportingIndex(currentQuestionIndex);
@@ -1507,19 +1499,11 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                         {isSubmitted && quiz.questions?.map((q, i) => {
                             const userAns = answers[i];
                             const correctArr = Array.isArray(q.correctAnswer) ? q.correctAnswer : [q.correctAnswer || ""];
-                            let isCorrect = false;
-
-                            if (q.type === 'multiple') {
-                                isCorrect = arraysEqual(userAns as string[], correctArr);
-                            } else if (q.type === 'single') {
-                                isCorrect = correctArr.includes(userAns as string);
-                            } else {
-                                isCorrect = gradeOpenAnswer(
-                                    (userAns as string) || "",
-                                    (correctArr[0] as string) || "",
-                                    openGradingCfg || undefined
-                                ).isCorrect;
-                            }
+                            const isCorrect = q.type === "open"
+                                ? undefined
+                                : q.type === 'multiple'
+                                    ? arraysEqual(userAns as string[], correctArr)
+                                    : correctArr.includes(userAns as string);
 
                             return (
                                 <div key={i} id={`question-${i}`}>

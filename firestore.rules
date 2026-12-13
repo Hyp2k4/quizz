@@ -53,7 +53,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (signedIn()
           && request.auth.uid == userId
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'snowyCoins']));
       allow delete: if isAdmin();
     }
 
@@ -61,7 +61,7 @@ service cloud.firestore {
       allow read: if true;
       allow create, update, delete: if isAdmin();
     }
-    
+
     // Quizzes collection
     match /quizzes/{quizId} {
       function isOwner() {
@@ -89,14 +89,49 @@ service cloud.firestore {
     }
 
     match /app_ratings/{userId} {
-      allow read: if true;
-      allow create, update: if signedIn()
+      function validRatingSubmission() {
+        return request.resource.data.keys().hasOnly([
+            'userId', 'userName', 'rating', 'comment', 'reviewType', 'status', 'updatedAt', 'reviewedAt'
+          ])
+          && request.resource.data.userId == userId
+          && request.resource.data.userName is string
+          && request.resource.data.userName.size() <= 80
+          && request.resource.data.rating is number
+          && request.resource.data.rating >= 1
+          && request.resource.data.rating <= 5
+          && request.resource.data.comment is string
+          && request.resource.data.comment.size() <= 500
+          && request.resource.data.reviewType in ['learner', 'quiz_creator']
+          && request.resource.data.status == 'pending'
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      function validOwnerUpdate() {
+        return signedIn()
+          && request.auth.uid == userId
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'userName', 'rating', 'comment', 'reviewType', 'status', 'updatedAt'
+          ])
+          && validRatingSubmission();
+      }
+
+      function validAdminUpdate() {
+        return isAdmin()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedAt'])
+          && request.resource.data.status in ['pending', 'approved', 'rejected']
+          && request.resource.data.reviewedAt == request.time;
+      }
+
+      allow read: if isAdmin()
+        || (signedIn() && request.auth.uid == userId)
+        || resource.data.status == 'approved';
+      allow create: if signedIn()
         && request.auth.uid == userId
-        && request.resource.data.rating is number
-        && request.resource.data.rating >= 1
-        && request.resource.data.rating <= 5
-        && request.resource.data.comment is string;
-      allow delete: if signedIn() && request.auth.uid == userId;
+        && !('reviewedAt' in request.resource.data.keys())
+        && validRatingSubmission();
+      allow update: if validOwnerUpdate() || validAdminUpdate();
+      allow delete: if isAdmin()
+        || (signedIn() && request.auth.uid == userId && resource.data.status != 'approved');
     }
     
     // Results - allow public read for leaderboards, create for everyone
@@ -434,7 +469,7 @@ service cloud.firestore {
     // Notifications
     match /notifications/{notifId} {
       allow read, update: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if true;
+      allow create: if request.resource.data.type != 'monkoin_gift';
     }
 
     // System-wide announcements managed by admins
@@ -458,7 +493,7 @@ service cloud.firestore {
     // Default fallback
     match /{document=**} {
       allow read, write: if signedIn()
-        && !document.matches('^(users|system_config|quiz_results|quiz_challenges|classrooms|classroom_invites|classroom_memberships|classroom_presence|class_assignments|class_assignment_submissions|classroom_study_sessions|music_playlists|ai_chat_quotas)(/.*)?$');
+        && !document.matches('^(users|system_config|quiz_results|quiz_challenges|classrooms|classroom_invites|classroom_memberships|classroom_presence|class_assignments|class_assignment_submissions|classroom_study_sessions|music_playlists|ai_chat_quotas|notifications|monkoin_promo_codes|monkoin_redemptions)(/.*)?$');
     }
   }
 }

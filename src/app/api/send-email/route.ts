@@ -16,7 +16,7 @@ export async function POST(request: Request) {
         const isVi = language === 'vi';
 
         if (type === 'comment') {
-            subject = isVi ? `[Lustio] Bình luận mới trong: ${data.quizTitle}` : `[Lustio] New comment in: ${data.quizTitle}`;
+            subject = isVi ? `[Monkey Quizzes] Bình luận mới trong: ${data.quizTitle}` : `[Monkey Quizzes] New comment in: ${data.quizTitle}`;
             html = `
                 <div style="font-family: sans-serif; padding: 20px; color: #333;">
                     <h2 style="color: #4f46e5;">${isVi ? 'Bình luận mới!' : 'New Comment!'}</h2>
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
                 </div>
             `;
         } else if (type === 'reply') {
-            subject = isVi ? `[Lustio] Phản hồi mới cho bình luận của bạn` : `[Lustio] New reply to your comment`;
+            subject = isVi ? `[Monkey Quizzes] Phản hồi mới cho bình luận của bạn` : `[Monkey Quizzes] New reply to your comment`;
             html = `
                 <div style="font-family: sans-serif; padding: 20px; color: #333;">
                     <h2 style="color: #4f46e5;">${isVi ? 'Phản hồi mới!' : 'New Reply!'}</h2>
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
                 </div>
             `;
         } else if (type === 'completion') {
-            subject = isVi ? `[Lustio] Học viên hoàn thành: ${data.quizTitle}` : `[Lustio] Learner completed: ${data.quizTitle}`;
+            subject = isVi ? `[Monkey Quizzes] Học viên hoàn thành: ${data.quizTitle}` : `[Monkey Quizzes] Learner completed: ${data.quizTitle}`;
             html = `
                 <div style="font-family: sans-serif; padding: 20px; color: #333;">
                     <h2 style="color: #10b981;">${isVi ? 'Khóa học đã hoàn thành!' : 'Course Completed!'}</h2>
@@ -61,7 +61,7 @@ export async function POST(request: Request) {
         }
 
         const { data: resData, error } = await resend.emails.send({
-            from: 'Lustio Notifications <onboarding@resend.dev>',
+            from: 'Monkey Quizzes <onboarding@resend.dev>',
             to: to,
             subject: subject,
             html: html,

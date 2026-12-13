@@ -27,8 +27,6 @@ import {
 import confetti from "canvas-confetti";
 import { motion, AnimatePresence } from "framer-motion";
 import { Character, Expression } from "@/components/character/Character";
-import { getOpenGradingConfig } from "@/services/openGradingService";
-import { gradeOpenAnswer } from "@/utils/openGrading";
 
 // Helper to compare arrays
 const arraysEqual = (a: any[], b: any[]) => {
@@ -64,18 +62,17 @@ function PracticeQuestion({
     };
 
     const isCorrect = isRevealed ? (() => {
+        if (isOpen) return undefined;
         if (isMultiple) return arraysEqual(selected, question.correctAnswer);
-        if (!isOpen) return (question.correctAnswer || []).includes(selected);
-        const cStr = Array.isArray(question.correctAnswer) ? (question.correctAnswer[0] || "") : (question.correctAnswer || "");
-        return gradeOpenAnswer((selected as string) || "", cStr, (question.__openCfg as any) || undefined).isCorrect;
+        return (question.correctAnswer || []).includes(selected);
     })() : undefined;
 
     return (
-        <Card className={`mb-6 border-l-4 shadow-md transition-colors ${isRevealed ? (isCorrect ? 'border-l-green-500 bg-green-50/5' : 'border-l-red-500 bg-red-50/5') : 'border-l-indigo-500'}`}>
+        <Card className={`mb-6 border-l-4 shadow-md transition-colors ${isRevealed && isCorrect !== undefined ? (isCorrect ? 'border-l-green-500 bg-green-50/5' : 'border-l-red-500 bg-red-50/5') : 'border-l-indigo-500'}`}>
             <CardContent className="pt-6">
                 <div className="flex gap-4">
-                    <div className={`h-8 w-8 rounded-full flex items-center justify-center font-bold shrink-0 ${isRevealed ? (isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700') : 'bg-indigo-100 text-indigo-700'}`}>
-                        {isRevealed ? (isCorrect ? <CheckCircle className="h-5 w-5" /> : <XCircle className="h-5 w-5" />) : index + 1}
+                    <div className={`h-8 w-8 rounded-full flex items-center justify-center font-bold shrink-0 ${isRevealed && isCorrect !== undefined ? (isCorrect ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700') : 'bg-indigo-100 text-indigo-700'}`}>
+                        {isRevealed && isCorrect !== undefined ? (isCorrect ? <CheckCircle className="h-5 w-5" /> : <XCircle className="h-5 w-5" />) : index + 1}
                     </div>
                     <div className="w-full">
                         <h3
@@ -95,45 +92,15 @@ function PracticeQuestion({
                                 <div className="space-y-3">
                                     {isRevealed ? (
                                         <div className="w-full rounded-xl border bg-white dark:bg-black/20 overflow-hidden">
-                                            {/* Bài làm của học sinh có highlight từ khớp */}
                                             <div className="p-4 border-b border-zinc-100 dark:border-zinc-800">
                                                 <p className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-2">{translateUI(language, 'Bài làm của bạn', 'Your Answer')}</p>
                                                 <p className="text-zinc-800 dark:text-zinc-200 text-base leading-relaxed">
-                                                    {(() => {
-                                                        const uStr = selected as string || "";
-                                                        const cStr = Array.isArray(question.correctAnswer) ? question.correctAnswer[0] : (question.correctAnswer || "");
-                                                        const res = gradeOpenAnswer(uStr, cStr, (question.__openCfg as any) || undefined);
-                                                        const cWords = res.matchedModelTokens.length || res.missingModelTokens.length
-                                                            ? [...res.matchedModelTokens, ...res.missingModelTokens]
-                                                            : [];
-                                                        if (!uStr.trim()) return <span className="italic text-zinc-400">{translateUI(language, '(Không có câu trả lời)', '(No answer)')}</span>;
-                                                        return uStr.split(/(\s+)/).map((wordOrSpace, idx) => {
-                                                            if (!wordOrSpace.trim()) return <span key={idx}>{wordOrSpace}</span>;
-                                                            const cleanWord = wordOrSpace.toLowerCase().replace(/[.,!?;:()]/g, "");
-                                                            const isMatch = cWords.some((cw: string) => cw.replace(/[.,!?;:()]/g, "") === cleanWord);
-                                                            return (
-                                                                <span key={idx} className={isMatch ? "text-green-600 font-bold bg-green-100 dark:bg-green-900/30 px-1 rounded" : ""}>
-                                                                    {wordOrSpace}
-                                                                </span>
-                                                            );
-                                                        });
-                                                    })()}
-                                                </p>
-                                                <p className="text-xs font-semibold mt-2 text-zinc-400">
-                                                    {translateUI(language, 'Tỉ lệ khớp:', 'Match rate:')} {(() => {
-                                                        const uStr = selected as string || "";
-                                                        const cStr = Array.isArray(question.correctAnswer) ? question.correctAnswer[0] : (question.correctAnswer || "");
-                                                        const res = gradeOpenAnswer(uStr, cStr, (question.__openCfg as any) || undefined);
-                                                        return Math.round(res.matchRatio * 100);
-                                                    })()}%
+                                                    {(selected as string || "").trim() || <span className="italic text-zinc-400">{translateUI(language, '(Không có câu trả lời)', '(No answer)')}</span>}
                                                 </p>
                                             </div>
-                                            {/* Đáp án mẫu hiện ngay */}
-                                            <div className={`p-4 ${isCorrect ? 'bg-green-50 dark:bg-green-900/15' : 'bg-red-50 dark:bg-red-900/15'}`}>
-                                                <p className={`text-xs font-bold uppercase tracking-wider mb-2 ${isCorrect ? 'text-green-600' : 'text-red-500'}`}>
-                                                    {isCorrect
-                                                        ? (translateUI(language, '✓ Đúng – Đáp án mẫu', '✓ Correct – Model Answer'))
-                                                        : (translateUI(language, '✗ Chưa đúng – Đáp án mẫu', '✗ Incorrect – Model Answer'))}
+                                            <div className="space-y-2 bg-amber-50 p-4 dark:bg-amber-950/20">
+                                                <p className="text-xs font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400">
+                                                    {translateUI(language, "Tự luận không được chấm tự động — hãy tự đối chiếu đáp án.", "Open-ended answers are not auto-graded — compare with the model answer yourself.")}
                                                 </p>
                                                 <p
                                                     className="text-sm font-medium text-zinc-800 dark:text-zinc-100 leading-relaxed"
@@ -284,11 +251,6 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
     const [answerRevealMode, setAnswerRevealMode] = useState<AnswerRevealMode>("after-submit");
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [unansweredCount, setUnansweredCount] = useState(0);
-    const [openGradingCfg, setOpenGradingCfg] = useState<any>(null);
-
-    useEffect(() => {
-        getOpenGradingConfig().then(setOpenGradingCfg).catch(() => {});
-    }, []);
 
     useEffect(() => {
         async function fetch() {
@@ -296,7 +258,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
             try {
                 if (mode === 'wrong' && user) {
                     const qs = await getSubjectWrongQuestions(user.uid, subject);
-                    setQuestions(qs.filter(Boolean));
+                    setQuestions(qs.filter(question => question && question.type !== "open"));
                 } else {
                     const subjectQuizzes = await getVisibleQuizzesBySubject(subject);
                     const sortedQuizzes = [...subjectQuizzes].sort((a, b) => {
@@ -406,23 +368,22 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
             const j = Math.floor(Math.random() * (i + 1));
             [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
         }
-        // attach open grading config for open questions (so PracticeQuestion can access without prop drilling)
-        setQuestions(shuffled.filter(Boolean).map(q => q?.type === 'open' ? ({ ...q, __openCfg: openGradingCfg }) : q));
+        setQuestions(shuffled.filter(Boolean));
         setIsStarted(true);
     };
 
     const handleCheckCurrent = async (answerOverride?: any) => {
         const q = questions[currentQuestionIndex];
         if (!q) return;
+        if (q.type === "open") {
+            setRevealed(prev => ({ ...prev, [currentQuestionIndex]: true }));
+            return;
+        }
         const userAns = answerOverride ?? answers[currentQuestionIndex];
         const correctArr = Array.isArray(q.correctAnswer) ? q.correctAnswer : [q.correctAnswer || ""];
-        let isCorrect = false;
-
-        if (q.type === 'multiple') isCorrect = arraysEqual(userAns as string[], correctArr);
-        else if (q.type === 'single') isCorrect = correctArr.includes(userAns as string);
-        else {
-            isCorrect = gradeOpenAnswer((userAns as string) || "", (correctArr[0] as string) || "", openGradingCfg || undefined).isCorrect;
-        }
+        const isCorrect = q.type === 'multiple'
+            ? arraysEqual(userAns as string[], correctArr)
+            : correctArr.includes(userAns as string);
 
         setRevealed(prev => ({ ...prev, [currentQuestionIndex]: true }));
 
@@ -446,25 +407,20 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
 
     const handleSubmit = async () => {
         let calculatedScore = 0;
+        const totalScoredQuestions = questions.filter(question => question.type !== "open").length;
         const allRevealed: Record<number, boolean> = {};
-        const wrongQs: any[] = [];
 
         questions.forEach((q, idx) => {
             allRevealed[idx] = true;
+            if (q.type === "open") return;
             const userAns = answers[idx];
             const correctArr = Array.isArray(q.correctAnswer) ? q.correctAnswer : [q.correctAnswer || ""];
-            let isCorrect = false;
-
-            if (q.type === 'multiple') isCorrect = arraysEqual(userAns as string[], correctArr);
-            else if (q.type === 'single') isCorrect = correctArr.includes(userAns as string);
-            else {
-                isCorrect = gradeOpenAnswer((userAns as string) || "", (correctArr[0] as string) || "", openGradingCfg || undefined).isCorrect;
-            }
+            const isCorrect = q.type === 'multiple'
+                ? arraysEqual(userAns as string[], correctArr)
+                : correctArr.includes(userAns as string);
 
             if (isCorrect) {
                 calculatedScore++;
-            } else {
-                wrongQs.push({ question: q, isCorrect: false });
             }
         });
 
@@ -474,30 +430,28 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
         window.scrollTo({ top: 0, behavior: 'smooth' });
 
         if (user && subject) {
-            const syncData = questions.map((q, idx) => {
+            const syncData = questions.flatMap((q, idx) => {
+                if (q.type === "open") return [];
                 const userAns = answers[idx];
                 const correctArr = Array.isArray(q.correctAnswer) ? q.correctAnswer : [q.correctAnswer || ""];
-                let isCorrect = false;
-                if (q.type === 'multiple') isCorrect = arraysEqual(userAns as string[], correctArr);
-                else if (q.type === 'single') isCorrect = correctArr.includes(userAns as string);
-                else {
-                    isCorrect = gradeOpenAnswer((userAns as string) || "", (correctArr[0] as string) || "", openGradingCfg || undefined).isCorrect;
-                }
-                return { question: q, isCorrect };
+                const isCorrect = q.type === 'multiple'
+                    ? arraysEqual(userAns as string[], correctArr)
+                    : correctArr.includes(userAns as string);
+                return [{ question: q, isCorrect }];
             });
-            await syncSubjectWrongQuestions(user.uid, subject, syncData);
+            if (syncData.length) await syncSubjectWrongQuestions(user.uid, subject, syncData);
         }
 
         if (userData && user) {
-            const earnedCoins = Math.round((calculatedScore / questions.length) * 1000);
+            const earnedCoins = totalScoredQuestions > 0
+                ? Math.round((calculatedScore / totalScoredQuestions) * 1000)
+                : 0;
             if (earnedCoins > 0) {
                 try {
-                    const { doc, updateDoc, increment } = await import("firebase/firestore");
-                    const { db } = await import("@/lib/firebase");
-                    const userRef = doc(db, "users", user.uid);
-                    await updateDoc(userRef, { snowyCoins: increment(earnedCoins) });
+                    const { earnMonkoins } = await import("@/services/monkoinService");
+                    await earnMonkoins(earnedCoins, `practice:${subject}:${crypto.randomUUID()}`);
                     if (refreshUserData) await refreshUserData();
-                    toast.success(translateUI(language, "Hoàn thành! Bạn nhận được {__AI_UI_0__} Snowy Coins! ❄️", "Completed! You earned {__AI_UI_0__} Snowy Coins! ❄️", [(earnedCoins)], [(earnedCoins)]));
+                    toast.success(translateUI(language, "Hoàn thành! Bạn nhận được {__AI_UI_0__} Monkoins!", "Completed! You earned {__AI_UI_0__} Monkoins!", [(earnedCoins)], [(earnedCoins)]));
                 } catch (err) {
                     console.error("Error adding coins", err);
                 }
@@ -686,6 +640,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
             ? answer.length > 0
             : String(answer).trim() !== "");
     }).length;
+    const scoredQuestionCount = questions.filter(question => question.type !== "open").length;
     const activeAnswer = answers[currentQuestionIndex];
     const hasActiveAnswer = Array.isArray(activeAnswer)
         ? activeAnswer.length > 0
@@ -733,8 +688,13 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                         </div>
                         <h2 className="text-3xl font-black text-zinc-900 dark:text-zinc-50">{translateUI(language, 'Hoàn thành Luyện tập!', 'Practice Completed!')}</h2>
                         <div className="text-5xl font-black text-indigo-600 dark:text-indigo-400">
-                            {score} <span className="text-2xl text-zinc-400">/ {questions.length}</span>
+                            {score} <span className="text-2xl text-zinc-400">/ {scoredQuestionCount}</span>
                         </div>
+                        {questions.length > scoredQuestionCount && (
+                            <p className="text-sm text-[rgb(var(--muted-foreground))]">
+                                {translateUI(language, `${questions.length - scoredQuestionCount} câu tự luận không tính điểm.`, `${questions.length - scoredQuestionCount} open-ended questions are not scored.`)}
+                            </p>
+                        )}
                         <div className="flex justify-center gap-4 pt-4">
                             <Button onClick={() => window.location.reload()} className="h-12 rounded-2xl px-8 font-bold bg-indigo-600 hover:bg-indigo-700">
                                 {translateUI(language, 'Luyện tập lại', 'Practice Again')}
@@ -816,7 +776,6 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                 </span>
 
                                 <div className="flex gap-2">
-                                    {/* Open and multiple-answer questions need an explicit check for immediate feedback. */}
                                     {answerRevealMode === "immediate" &&
                                         (questions[currentQuestionIndex]?.type === 'open' || questions[currentQuestionIndex]?.type === 'multiple') &&
                                         !revealed[currentQuestionIndex] && (
@@ -829,7 +788,9 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                                             }
                                             className="rounded-2xl px-4 md:px-6 font-bold h-12 bg-yellow-500 text-white hover:bg-yellow-600 shadow-lg shadow-yellow-500/20"
                                         >
-                                            {translateUI(language, 'Kiểm tra', 'Check')}
+                                            {questions[currentQuestionIndex]?.type === "open"
+                                                ? translateUI(language, "Hiện đáp án mẫu", "Show model answer")
+                                                : translateUI(language, 'Kiểm tra', 'Check')}
                                         </Button>
                                     )}
 

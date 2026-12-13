@@ -68,7 +68,7 @@ export const translations = {
          importSuccess: "Successfully imported {count} questions!",
          importError: "No valid questions found in file.",
          docxError: "Error reading DOCX file.",
-         missingAnswersTitle: "Lustio Alert: Missing answers!",
+         missingAnswersTitle: "Monkey Quizzes Alert: Missing answers!",
          missingAnswersMsg: "Your quiz \"{title}\" is missing answers in questions: {indices}. Please add them so learners can see them!"
       },
       tools: {
@@ -260,7 +260,7 @@ export const translations = {
          importSuccess: "Đã nhập thành công {count} câu hỏi!",
          importError: "Không tìm thấy câu hỏi hợp lệ trong file.",
          docxError: "Lỗi khi đọc file DOCX.",
-         missingAnswersTitle: "Lustio Alert: Khóa học còn thiếu đáp án!",
+         missingAnswersTitle: "Monkey Quizzes: Khóa học còn thiếu đáp án!",
          missingAnswersMsg: "Khóa học \"{title}\" của bạn còn thiếu đáp án ở các câu: {indices}. Hãy bổ sung để người học nhìn thấy chúng nhé!"
       },
       tools: {

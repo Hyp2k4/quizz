@@ -12,7 +12,14 @@ import { Trophy, Clock, ChevronRight, BookOpen, BarChart3, Target, CheckCircle2,
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LustioMascot } from "@/components/character/LustioMascot";
-import { getAppRating, getAppRatingSummary, saveAppRating } from "@/services/appRatingService";
+import {
+    AppRatingStatus,
+    AppRatingSummary,
+    AppReviewType,
+    getAppRating,
+    getAppRatingSummary,
+    saveAppRating,
+} from "@/services/appRatingService";
 import { toast } from "sonner";
 import { Textarea } from "@/components/ui/Textarea";
 
@@ -23,7 +30,9 @@ export default function DashboardPage() {
     const [loading, setLoading] = useState(true);
     const [appRating, setAppRating] = useState(0);
     const [appComment, setAppComment] = useState("");
-    const [appSummary, setAppSummary] = useState<{ average: number; count: number; comments: Array<{ userName: string; comment: string; rating: number }> }>({ average: 0, count: 0, comments: [] });
+    const [appReviewType, setAppReviewType] = useState<AppReviewType>("learner");
+    const [appReviewStatus, setAppReviewStatus] = useState<AppRatingStatus | null>(null);
+    const [appSummary, setAppSummary] = useState<AppRatingSummary>({ average: 0, count: 0, comments: [] });
     const [subjectChartMode, setSubjectChartMode] = useState<'bar' | 'detail'>('bar');
     const router = useRouter();
 
@@ -68,6 +77,8 @@ export default function DashboardPage() {
                 if (ownRating) {
                     setAppRating(ownRating.rating);
                     setAppComment(ownRating.comment);
+                    setAppReviewType(ownRating.reviewType);
+                    setAppReviewStatus(ownRating.status);
                 }
                 setAppSummary(summary);
             })
@@ -81,15 +92,24 @@ export default function DashboardPage() {
             return;
         }
         try {
+            const wasApproved = appReviewStatus === "approved";
             await saveAppRating({
                 userId: user.uid,
                 userName: user.displayName || "Anonymous",
                 rating: appRating,
-                comment: appComment
+                comment: appComment,
+                reviewType: appReviewType,
+                status: "pending",
             });
-            const summary = await getAppRatingSummary();
-            setAppSummary(summary);
-            toast.success(translateUI(language, "Cảm ơn bạn đã đánh giá Lustio!", "Thanks for rating Lustio!"));
+            setAppReviewStatus("pending");
+            if (wasApproved) {
+                try {
+                    setAppSummary(await getAppRatingSummary());
+                } catch (error) {
+                    console.error("Could not refresh approved review summary:", error);
+                }
+            }
+            toast.success(translateUI(language, "Đã gửi đánh giá. Đánh giá sẽ hiển thị sau khi được duyệt.", "Review submitted. It will appear after approval."));
         } catch (error) {
             console.error(error);
             toast.error(translateUI(language, "Không thể gửi đánh giá.", "Could not submit your rating."));
@@ -282,16 +302,37 @@ export default function DashboardPage() {
                                     {appSummary.average ? appSummary.average.toFixed(1) : "0"} <Star className="inline h-4 w-4 fill-amber-400 text-amber-400" /> · {appSummary.count}
                                 </span>
                             </div>
+                            <label className="mb-2 block text-sm font-bold" htmlFor="review-type">
+                                {translateUI(language, "Bạn đánh giá với vai trò", "I am reviewing as a")}
+                            </label>
+                            <select
+                                id="review-type"
+                                value={appReviewType}
+                                onChange={event => setAppReviewType(event.target.value as AppReviewType)}
+                                className="mb-3 w-full rounded-xl border-2 border-[rgb(var(--border))]/50 bg-[rgb(var(--background))] px-3 py-2 text-sm font-semibold"
+                            >
+                                <option value="learner">{translateUI(language, "Người học", "Learner")}</option>
+                                <option value="quiz_creator">{translateUI(language, "Người tạo quiz", "Quiz creator")}</option>
+                            </select>
                             <Textarea
                                 value={appComment}
                                 onChange={event => setAppComment(event.target.value)}
                                 maxLength={500}
-                                placeholder={translateUI(language, "Chia sẻ cảm nhận của bạn về Lustio...", "Share your feedback about Lustio...")}
+                                placeholder={translateUI(language, "Chia sẻ cảm nhận của bạn về Monkey Quizzes...", "Share your feedback about Monkey Quizzes...")}
                                 className="min-h-24"
                             />
                             <Button onClick={() => void saveAppReview()} className="mt-3 w-full">
                                 {translateUI(language, "Gửi đánh giá", "Submit review")}
                             </Button>
+                            {appReviewStatus && (
+                                <p className="mt-2 text-center text-xs font-semibold text-[rgb(var(--muted-foreground))]">
+                                    {appReviewStatus === "approved"
+                                        ? translateUI(language, "Đánh giá của bạn đã được duyệt và hiển thị công khai.", "Your review is approved and public.")
+                                        : appReviewStatus === "rejected"
+                                            ? translateUI(language, "Đánh giá chưa được duyệt. Bạn có thể sửa và gửi lại.", "Your review was not approved. Edit it and submit again.")
+                                            : translateUI(language, "Đánh giá đang chờ admin duyệt.", "Your review is waiting for admin approval.")}
+                                </p>
+                            )}
                             {appSummary.comments.length > 0 && (
                                 <div className="mt-5 space-y-2 border-t-2 border-[rgb(var(--border))]/30 pt-4">
                                     <p className="text-xs font-black uppercase text-[rgb(var(--muted-foreground))]">

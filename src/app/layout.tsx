@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Lustio - Learn Your Way",
-  description: "Học tập, luyện quiz, thi thử và theo dõi tiến độ cùng linh vật Lustio.",
+  title: "Monkey Quizzes",
+  description: "Tạo quiz, luyện tập và theo dõi tiến độ học tập cùng Monkey Quizzes.",
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Lustio",
+    title: "Monkey Quizzes",
   },
 };
 

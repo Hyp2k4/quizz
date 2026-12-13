@@ -15,7 +15,7 @@ export async function POST(request: Request) {
         }
 
         const isVi = language === 'vi';
-        const subject = isVi ? `[Lustio] Lời mời cộng tác: ${quizTitle}` : `[Lustio] Collaboration Invitation: ${quizTitle}`;
+        const subject = isVi ? `[Monkey Quizzes] Lời mời cộng tác: ${quizTitle}` : `[Monkey Quizzes] Collaboration Invitation: ${quizTitle}`;
         
         const html = isVi ? `
             <div style="font-family: sans-serif; padding: 20px; color: #333;">
@@ -26,7 +26,7 @@ export async function POST(request: Request) {
                         Chấp nhận lời mời
                     </a>
                 </div>
-                <p style="font-size: 11px; color: #999;">Đây là email tự động từ hệ thống Lustio.</p>
+                <p style="font-size: 11px; color: #999;">Đây là email tự động từ hệ thống Monkey Quizzes.</p>
             </div>
         ` : `
             <div style="font-family: sans-serif; padding: 20px; color: #333;">
@@ -37,12 +37,12 @@ export async function POST(request: Request) {
                         Accept Invitation
                     </a>
                 </div>
-                <p style="font-size: 11px; color: #999;">This is an automated email from Lustio.</p>
+                <p style="font-size: 11px; color: #999;">This is an automated email from Monkey Quizzes.</p>
             </div>
         `;
 
         const { data, error } = await resend.emails.send({
-            from: 'Lustio <onboarding@resend.dev>',
+            from: 'Monkey Quizzes <onboarding@resend.dev>',
             to: inviteeEmail,
             subject: subject,
             html: html,

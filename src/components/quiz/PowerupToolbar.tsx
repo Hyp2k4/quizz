@@ -1,14 +1,14 @@
 "use client";
 
 import React from "react";
-import { ShopItem } from "@/services/shopService";
+import { PowerupItem } from "@/types/powerup";
 import { Scissors, Lightbulb, Timer, SkipForward, Zap, Shield, Magnet } from "lucide-react";
 import { translateUI } from "@/i18n/aiTranslation";
 
 interface PowerupToolbarProps {
-    items: ShopItem[];
+    items: PowerupItem[];
     inventory: Record<string, number>;
-    onUse: (item: ShopItem) => void;
+    onUse: (item: PowerupItem) => void;
     language?: 'vi' | 'en';
     silenceActive?: number;
     vertical?: boolean;

@@ -149,12 +149,12 @@ export function AIChatWidget() {
             const result = await readApiJson<ChatResponse>(response, language);
 
             if (!response.ok) {
-                if (result.error === "INSUFFICIENT_SNOWY_COINS" && typeof result.balance === "number") {
+                if (result.error === "INSUFFICIENT_MONKOINS" && typeof result.balance === "number") {
                     const balance = result.balance;
                     setQuotaState((current) => current && current.userId === user.uid
                         ? { ...current, quota: { ...current.quota, snowyCoins: balance } }
                         : current);
-                    setError(translateUI(language, "Bạn đã dùng hết lượt miễn phí tháng này. Mỗi câu tiếp theo cần {__AI_UI_0__} Snowy Coins; hiện bạn có {__AI_UI_1__}.", "You have used this month's free questions. Each extra question costs {__AI_UI_0__} Snowy Coins; your balance is {__AI_UI_1__}.", [(result.required || 100), (balance)], [(result.required || 100), (balance)]));
+                    setError(translateUI(language, "Bạn đã dùng hết lượt miễn phí tháng này. Mỗi câu tiếp theo cần {__AI_UI_0__} Monkoins; hiện bạn có {__AI_UI_1__}.", "You have used this month's free questions. Each extra question costs {__AI_UI_0__} Monkoins; your balance is {__AI_UI_1__}.", [(result.required || 100), (balance)], [(result.required || 100), (balance)]));
                     return;
                 }
                 const errorMessage = result.error === "MISSING_GEMINI_API_KEY" || result.error === "MISSING_FIREBASE_SERVICE_ACCOUNT"
@@ -220,7 +220,7 @@ export function AIChatWidget() {
                         {user && (
                             <div className="border-b border-zinc-200 bg-violet-50 px-4 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-violet-950/30 dark:text-zinc-300">
                                 {quota
-                                    ? `${translateUI(language, "Lượt miễn phí tháng này", "Free this month")}: ${quota.freeRemaining}/${quota.freeMonthlyLimit} · ${quota.snowyCoins} Snowy Coins · ${quota.costPerQuestion} coins/${translateUI(language, "câu thêm", "extra question")}`
+                                    ? `${translateUI(language, "Lượt miễn phí tháng này", "Free this month")}: ${quota.freeRemaining}/${quota.freeMonthlyLimit} · ${quota.snowyCoins} Monkoins · ${quota.costPerQuestion} Monkoins/${translateUI(language, "câu thêm", "extra question")}`
                                     : (translateUI(language, "Đang tải hạn mức...", "Loading quota..."))}
                             </div>
                         )}

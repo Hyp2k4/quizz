@@ -11,11 +11,12 @@ import { toast } from "sonner";
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { NotificationInbox } from "@/components/quiz/NotificationInbox";
+import { MonkoinCodeRedeemer } from "@/components/coins/MonkoinCodeRedeemer";
 import { ChevronDown, History } from "lucide-react";
 import { LustioMascot } from "@/components/character/LustioMascot";
 export function Navbar() {
     const { t, language, setLanguage } = useLanguage();
-    const { user, userData, login, logout, isAdmin, refreshUserData } = useAuth();
+    const { user, userData, login, logout, isAdmin } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -82,7 +83,7 @@ export function Navbar() {
                             <LustioMascot className="h-full w-full" mood="happy" />
                         </span>
                         <span className="hidden text-lg font-extrabold tracking-tight text-[rgb(var(--foreground))] sm:block md:text-xl">
-                            Lustio
+                            Monkey Quizzes
                         </span>
                     </Link>
 
@@ -197,7 +198,7 @@ export function Navbar() {
                                                         <p className="text-[10px] text-zinc-500 truncate">{user.email}</p>
                                                         <div className="h-px  my-2">
                                                             <p className="text-sm font-bold  text-yellow-500">
-                                                                {userData?.snowyCoins ?? 0} Snowy Coins
+                                                                {userData?.snowyCoins ?? 0} Monkoins
                                                             </p>
                                                         </div>
 
@@ -238,6 +239,8 @@ export function Navbar() {
                                                             {translateUI(language, 'Cài đặt tài khoản', 'Account settings')}
                                                         </button>
                                                     </Link>
+
+                                                    <MonkoinCodeRedeemer compact />
 
                                                     <button
                                                         onClick={() => { logout(); setIsProfileOpen(false); }}
@@ -335,6 +338,7 @@ export function Navbar() {
                                                 <Settings className="h-5 w-5" />
                                                 {translateUI(language, 'Cài đặt tài khoản', 'Account settings')}
                                             </Link>
+                                            <MonkoinCodeRedeemer compact />
                                             <Link href="/dashboard" className="flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors font-medium">
                                                 <LayoutDashboard className="h-5 w-5" />
                                                 {translateUI(language, 'Tiến độ học tập', 'Learning progress')}
@@ -365,7 +369,7 @@ export function Navbar() {
                                                     <p className="font-bold truncate">{user.displayName || "Học viên"}</p>
                                                     <p className="text-xs text-zinc-500 truncate">{user.email}</p>
                                                     <p className="text-sm font-light text-zinc-400">
-                                                        {userData?.snowyCoins ?? 0} Snowy Coins
+                                                        {userData?.snowyCoins ?? 0} Monkoins
                                                     </p>                                                </div>
                                             </div>
                                             <Button variant="destructive" className="w-full gap-2 rounded-xl" onClick={logout}>
@@ -405,7 +409,7 @@ export function Navbar() {
                             </div>
 
                             <div className="p-6 text-center text-[10px] text-zinc-400 font-medium tracking-widest uppercase">
-                                Lustio v1.2.0
+                                Monkey Quizzes v1.2.0
                             </div>
                         </motion.div>
                     </>

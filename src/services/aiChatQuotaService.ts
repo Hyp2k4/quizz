@@ -1,4 +1,6 @@
 import { FieldValue, Firestore } from "firebase-admin/firestore";
+import { Db } from "mongodb";
+import { changeMonkoinBalance, getOrCreateMonkoinWallet } from "@/services/monkoinMongoService";
 
 export const AI_CHAT_FREE_MONTHLY_QUESTIONS = 10;
 export const AI_CHAT_COST_PER_QUESTION = 100;
@@ -14,12 +16,13 @@ export interface AIChatReservation extends AIChatQuota {
     month: string;
     userId: string;
     chargeType: "free" | "coins";
+    reservationId: string;
 }
 
-export class InsufficientSnowyCoinsError extends Error {
+export class InsufficientMonkoinsError extends Error {
     constructor(public readonly balance: number) {
-        super("Not enough Snowy Coins for an AI chat question.");
-        this.name = "InsufficientSnowyCoinsError";
+        super("Not enough Monkoins for an AI chat question.");
+        this.name = "InsufficientMonkoinsError";
     }
 }
 
@@ -44,7 +47,11 @@ function quotaRef(db: Firestore, userId: string, month: string) {
     return db.collection("ai_chat_quotas").doc(userId).collection("months").doc(month);
 }
 
-export async function getAIChatQuota(db: Firestore, userId: string): Promise<AIChatQuota> {
+export async function getAIChatQuota(
+    db: Firestore,
+    mongoDb: Db,
+    userId: string
+): Promise<AIChatQuota> {
     const month = getCurrentQuotaMonth();
     const [userSnapshot, quotaSnapshot] = await Promise.all([
         userRef(db, userId).get(),
@@ -52,21 +59,36 @@ export async function getAIChatQuota(db: Firestore, userId: string): Promise<AIC
     ]);
 
     if (!userSnapshot.exists) throw new MissingUserProfileError();
+    const wallet = await getOrCreateMonkoinWallet(
+        mongoDb,
+        userId,
+        getInteger(userSnapshot.data()?.snowyCoins)
+    );
     const freeUsed = getInteger(quotaSnapshot.data()?.freeUsed);
     return {
         freeRemaining: Math.max(0, AI_CHAT_FREE_MONTHLY_QUESTIONS - freeUsed),
         freeMonthlyLimit: AI_CHAT_FREE_MONTHLY_QUESTIONS,
-        snowyCoins: getInteger(userSnapshot.data()?.snowyCoins),
+        snowyCoins: wallet.balance,
         costPerQuestion: AI_CHAT_COST_PER_QUESTION,
     };
 }
 
-export async function reserveAIChatQuestion(db: Firestore, userId: string): Promise<AIChatReservation> {
+export async function reserveAIChatQuestion(
+    db: Firestore,
+    mongoDb: Db,
+    userId: string
+): Promise<AIChatReservation> {
     const month = getCurrentQuotaMonth();
     const profileRef = userRef(db, userId);
     const monthlyQuotaRef = quotaRef(db, userId, month);
+    const reservationId = crypto.randomUUID();
+    const [profileSnapshot, wallet] = await Promise.all([
+        profileRef.get(),
+        getAIChatQuota(db, mongoDb, userId),
+    ]);
+    if (!profileSnapshot.exists) throw new MissingUserProfileError();
 
-    return db.runTransaction(async (transaction) => {
+    const reservation = await db.runTransaction(async (transaction) => {
         const [profileSnapshot, quotaSnapshot] = await Promise.all([
             transaction.get(profileRef),
             transaction.get(monthlyQuotaRef),
@@ -74,7 +96,7 @@ export async function reserveAIChatQuestion(db: Firestore, userId: string): Prom
         if (!profileSnapshot.exists) throw new MissingUserProfileError();
 
         const freeUsed = getInteger(quotaSnapshot.data()?.freeUsed);
-        const snowyCoins = getInteger(profileSnapshot.data()?.snowyCoins);
+        const snowyCoins = wallet.snowyCoins;
         const freeRemaining = Math.max(0, AI_CHAT_FREE_MONTHLY_QUESTIONS - freeUsed);
 
         if (freeRemaining > 0) {
@@ -85,7 +107,8 @@ export async function reserveAIChatQuestion(db: Firestore, userId: string): Prom
             return {
                 userId,
                 month,
-                chargeType: "free",
+                chargeType: "free" as const,
+                reservationId,
                 freeRemaining: freeRemaining - 1,
                 freeMonthlyLimit: AI_CHAT_FREE_MONTHLY_QUESTIONS,
                 snowyCoins,
@@ -94,10 +117,9 @@ export async function reserveAIChatQuestion(db: Firestore, userId: string): Prom
         }
 
         if (snowyCoins < AI_CHAT_COST_PER_QUESTION) {
-            throw new InsufficientSnowyCoinsError(snowyCoins);
+            throw new InsufficientMonkoinsError(snowyCoins);
         }
 
-        transaction.update(profileRef, { snowyCoins: snowyCoins - AI_CHAT_COST_PER_QUESTION });
         transaction.set(monthlyQuotaRef, {
             paidQuestions: FieldValue.increment(1),
             updatedAt: FieldValue.serverTimestamp(),
@@ -105,24 +127,52 @@ export async function reserveAIChatQuestion(db: Firestore, userId: string): Prom
         return {
             userId,
             month,
-            chargeType: "coins",
+            chargeType: "coins" as const,
+            reservationId,
             freeRemaining: 0,
             freeMonthlyLimit: AI_CHAT_FREE_MONTHLY_QUESTIONS,
-            snowyCoins: snowyCoins - AI_CHAT_COST_PER_QUESTION,
+            snowyCoins,
             costPerQuestion: AI_CHAT_COST_PER_QUESTION,
         };
     });
+
+    if (reservation.chargeType === "free") return reservation;
+
+    try {
+        const balance = await changeMonkoinBalance(
+            mongoDb,
+            userId,
+            -AI_CHAT_COST_PER_QUESTION,
+            `AI_CHAT:${reservationId}`,
+            "ai_chat_charge"
+        );
+        return { ...reservation, snowyCoins: balance.balance };
+    } catch (error) {
+        await db.runTransaction(async transaction => {
+            const quotaSnapshot = await transaction.get(monthlyQuotaRef);
+            transaction.set(monthlyQuotaRef, {
+                paidQuestions: Math.max(0, getInteger(quotaSnapshot.data()?.paidQuestions) - 1),
+                updatedAt: FieldValue.serverTimestamp(),
+            }, { merge: true });
+        });
+        throw error;
+    }
 }
 
-export async function refundAIChatQuestion(db: Firestore, reservation: AIChatReservation) {
+export async function refundAIChatQuestion(
+    db: Firestore,
+    mongoDb: Db,
+    reservation: AIChatReservation
+) {
     const monthlyQuotaRef = quotaRef(db, reservation.userId, reservation.month);
-    const profileRef = userRef(db, reservation.userId);
 
     await db.runTransaction(async (transaction) => {
-        const [quotaSnapshot, profileSnapshot] = await Promise.all([
+        const refundRef = db.collection("ai_chat_refunds").doc(reservation.reservationId);
+        const [quotaSnapshot, refundSnapshot] = await Promise.all([
             transaction.get(monthlyQuotaRef),
-            reservation.chargeType === "coins" ? transaction.get(profileRef) : Promise.resolve(null),
+            transaction.get(refundRef),
         ]);
+        if (refundSnapshot.exists) return;
         const quota = quotaSnapshot.data() || {};
 
         if (reservation.chargeType === "free") {
@@ -130,15 +180,24 @@ export async function refundAIChatQuestion(db: Firestore, reservation: AIChatRes
                 freeUsed: Math.max(0, getInteger(quota.freeUsed) - 1),
                 updatedAt: FieldValue.serverTimestamp(),
             }, { merge: true });
+            transaction.create(refundRef, { userId: reservation.userId, createdAt: FieldValue.serverTimestamp() });
             return;
         }
 
-        if (!profileSnapshot?.exists) throw new MissingUserProfileError();
-        const balance = getInteger(profileSnapshot.data()?.snowyCoins);
-        transaction.update(profileRef, { snowyCoins: balance + AI_CHAT_COST_PER_QUESTION });
         transaction.set(monthlyQuotaRef, {
             paidQuestions: Math.max(0, getInteger(quota.paidQuestions) - 1),
             updatedAt: FieldValue.serverTimestamp(),
         }, { merge: true });
+        transaction.create(refundRef, { userId: reservation.userId, createdAt: FieldValue.serverTimestamp() });
     });
+
+    if (reservation.chargeType === "coins") {
+        await changeMonkoinBalance(
+            mongoDb,
+            reservation.userId,
+            AI_CHAT_COST_PER_QUESTION,
+            `AI_CHAT_REFUND:${reservation.reservationId}`,
+            "ai_chat_refund"
+        );
+    }
 }

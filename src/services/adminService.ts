@@ -7,11 +7,8 @@ import {
     updateDoc, 
     query, 
     orderBy, 
-    where,
-    getCountFromServer
 } from "firebase/firestore";
 import { QuizData } from "./quizService";
-import { OpenGradingConfig, DEFAULT_OPEN_GRADING_CONFIG } from "@/utils/openGrading";
 
 export interface UserProfile {
     uid: string;
@@ -31,7 +28,6 @@ export const getAllUsers = async (): Promise<UserProfile[]> => {
         ...(item.data() as Omit<UserProfile, "uid">)
     }));
 };
-
 export const getAllQuizzesAdmin = async (): Promise<QuizData[]> => {
     const q = query(collection(db, "quizzes"), orderBy("createdAt", "desc"));
     const snapshot = await getDocs(q);
@@ -49,14 +45,8 @@ export const deleteUserAdmin = async (uid: string) => {
     await deleteDoc(doc(db, "users", uid));
 };
 
-export const getSystemStats = async () => {
-    const usersCount = await getCountFromServer(collection(db, "users"));
-    const quizzesCount = await getCountFromServer(collection(db, "quizzes"));
-    const resultsCount = await getCountFromServer(collection(db, "quiz_results"));
-    const [resultSnapshot, quizSnapshot] = await Promise.all([
-        getDocs(collection(db, "quiz_results")),
-        getDocs(collection(db, "quizzes"))
-    ]);
+export const getSystemStats = async (users: UserProfile[], quizzes: QuizData[]) => {
+    const resultSnapshot = await getDocs(collection(db, "quiz_results"));
 
     const results = resultSnapshot.docs.map(resultDoc => ({ id: resultDoc.id, ...resultDoc.data() })) as Array<{
         id: string;
@@ -67,9 +57,10 @@ export const getSystemStats = async () => {
         subject?: string;
         createdAt?: { toDate?: () => Date };
     }>;
-    const quizTitles = new Map(
-        quizSnapshot.docs.map(quizDoc => [quizDoc.id, (quizDoc.data().title as string) || "Quiz"])
-    );
+    const quizTitles = new Map<string, string>();
+    quizzes.forEach(quiz => {
+        if (quiz.id) quizTitles.set(quiz.id, quiz.title || "Quiz");
+    });
 
     const toDate = (value: unknown) => {
         if (value && typeof value === "object" && "toDate" in value) {
@@ -121,40 +112,13 @@ export const getSystemStats = async () => {
     });
     
     return {
-        totalUsers: usersCount.data().count,
-        totalQuizzes: quizzesCount.data().count,
-        totalResults: resultsCount.data().count,
+        totalUsers: users.length,
+        totalQuizzes: quizzes.length,
+        totalResults: results.length,
         topDay: hardWorkerRanking(startOfDay),
         topMonth: hardWorkerRanking(startOfMonth),
         topYear: hardWorkerRanking(startOfYear),
         topQuizzes: [...quizCounts.values()].sort((a, b) => b.attempts - a.attempts).slice(0, 6),
         activity
     };
-};
-
-const OPEN_GRADING_DOC_PATH = { col: "system_config", doc: "open_grading" } as const;
-
-export const getOpenGradingConfigAdmin = async (): Promise<OpenGradingConfig> => {
-    const ref = doc(db, OPEN_GRADING_DOC_PATH.col, OPEN_GRADING_DOC_PATH.doc);
-    const snap = await (await import("firebase/firestore")).getDoc(ref);
-    if (!snap.exists()) return DEFAULT_OPEN_GRADING_CONFIG;
-    const data = snap.data() as Partial<OpenGradingConfig>;
-    return { ...DEFAULT_OPEN_GRADING_CONFIG, ...data };
-};
-
-export const updateOpenGradingConfigAdmin = async (config: Partial<OpenGradingConfig>) => {
-    const ref = doc(db, OPEN_GRADING_DOC_PATH.col, OPEN_GRADING_DOC_PATH.doc);
-    const { setDoc, serverTimestamp } = await import("firebase/firestore");
-    await setDoc(ref, { ...config, updatedAt: serverTimestamp() } as any, { merge: true });
-};
-
-export const ensureOpenGradingConfigAdmin = async () => {
-    const ref = doc(db, OPEN_GRADING_DOC_PATH.col, OPEN_GRADING_DOC_PATH.doc);
-    const { getDoc, setDoc, serverTimestamp } = await import("firebase/firestore");
-    const snap = await getDoc(ref);
-    if (snap.exists()) return;
-    await setDoc(ref, {
-        ...DEFAULT_OPEN_GRADING_CONFIG,
-        updatedAt: serverTimestamp()
-    } as any);
 };

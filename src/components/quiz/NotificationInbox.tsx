@@ -1,14 +1,18 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { getNotifications, markNotificationAsRead, Notification, subscribeToNotifications } from "@/services/quizService";
 import { useAuth } from "@/contexts/AuthContext";
-import { Bell, CheckCircle2, MessageSquare, AlertTriangle, ExternalLink, Inbox, X, Clock, Flag } from "lucide-react";
+import { Bell, CheckCircle2, MessageSquare, AlertTriangle, ExternalLink, Inbox, X, Clock, Flag, Gift } from "lucide-react";
 import { Megaphone } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
 import { AdminAnnouncement, subscribeToActiveAnnouncements } from "@/services/announcementService";
+import { useLanguage } from "@/contexts/LanguageContext";
+import { translateUI } from "@/i18n/aiTranslation";
+import { getMonkoinGiftNotifications, markMonkoinGiftAsRead } from "@/services/monkoinService";
+import type { MonkoinGiftNotification } from "@/services/monkoinService";
 
 type InboxItem = {
     id: string;
@@ -24,14 +28,29 @@ type InboxItem = {
 
 export function NotificationInbox() {
     const { user } = useAuth();
+    const { language } = useLanguage();
+    const userId = user?.uid;
     const [notifications, setNotifications] = useState<Notification[]>([]);
+    const [giftNotificationsForUser, setGiftNotificationsForUser] = useState<{
+        userId: string;
+        notifications: MonkoinGiftNotification[];
+    } | null>(null);
     const [announcements, setAnnouncements] = useState<AdminAnnouncement[]>([]);
     const [readAnnouncementIds, setReadAnnouncementIds] = useState<Set<string>>(new Set());
+    const [giftNotification, setGiftNotification] = useState<Notification | null>(null);
     const [isOpen, setIsOpen] = useState(false);
     const [loading, setLoading] = useState(false);
+    const mongoGiftNotifications = useMemo(
+        () => userId && giftNotificationsForUser?.userId === userId
+            ? giftNotificationsForUser.notifications
+            : [],
+        [giftNotificationsForUser, userId]
+    );
 
     const unreadGlobalCount = announcements.filter(item => item.id && !readAnnouncementIds.has(item.id)).length;
-    const unreadCount = unreadGlobalCount + notifications.filter(n => !n.read).length;
+    const unreadCount = unreadGlobalCount
+        + notifications.filter(n => !n.read).length
+        + mongoGiftNotifications.filter(notification => !notification.read).length;
 
     useEffect(() => {
         try {
@@ -42,12 +61,13 @@ export function NotificationInbox() {
         }
         return subscribeToActiveAnnouncements(items => setAnnouncements(items), error => {
             console.error("Error subscribing to admin announcements:", error);
-        }, user?.uid);
-    }, [user?.uid]);
+        }, userId);
+    }, [userId]);
 
     useEffect(() => {
         if (!user) {
             setNotifications([]);
+            setGiftNotification(null);
             setLoading(false);
             return;
         }
@@ -60,6 +80,32 @@ export function NotificationInbox() {
             setLoading(false);
         });
     }, [user]);
+
+    useEffect(() => {
+        if (!userId) return;
+        let active = true;
+        const refreshGiftNotifications = async () => {
+            try {
+                const items = await getMonkoinGiftNotifications();
+                if (active) setGiftNotificationsForUser({ userId, notifications: items });
+            } catch (error) {
+                console.error("Error loading Monkoins gift notifications:", error);
+            }
+        };
+        void refreshGiftNotifications();
+        const interval = window.setInterval(() => void refreshGiftNotifications(), 30_000);
+        return () => {
+            active = false;
+            window.clearInterval(interval);
+        };
+    }, [userId]);
+
+    useEffect(() => {
+        if (giftNotification) return;
+        const unreadGift = notifications.find(item => item.type === "monkoin_gift" && !item.read)
+            || mongoGiftNotifications.find(item => !item.read);
+        if (unreadGift) setGiftNotification(unreadGift);
+    }, [notifications, mongoGiftNotifications, giftNotification]);
 
     const loadNotifications = async () => {
         if (!user) return;
@@ -75,12 +121,28 @@ export function NotificationInbox() {
     };
 
     const handleMarkPersonalAsRead = async (id: string) => {
+        setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
         try {
-            await markNotificationAsRead(id);
-            setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n));
+            if (mongoGiftNotifications.some(item => item.id === id)) {
+                setGiftNotificationsForUser(current => current
+                    ? {
+                        ...current,
+                        notifications: current.notifications.map(item => item.id === id ? { ...item, read: true } : item),
+                    }
+                    : current);
+                await markMonkoinGiftAsRead(id);
+            } else {
+                await markNotificationAsRead(id);
+            }
         } catch (error) {
             console.error("Error marking as read:", error);
         }
+    };
+
+    const dismissGiftPopup = async () => {
+        const notificationId = giftNotification?.id;
+        setGiftNotification(null);
+        if (notificationId) await handleMarkPersonalAsRead(notificationId);
     };
 
     const handleMarkAnnouncementAsRead = (id: string) => {
@@ -133,6 +195,16 @@ export function NotificationInbox() {
             read: item.read,
             createdAt: item.createdAt,
             source: 'personal' as const
+        })),
+        ...mongoGiftNotifications.map(item => ({
+            id: item.id,
+            type: item.type,
+            title: item.title,
+            message: item.message,
+            link: item.link,
+            read: item.read,
+            createdAt: item.createdAt,
+            source: 'personal' as const
         }))
     ];
 
@@ -171,7 +243,7 @@ export function NotificationInbox() {
                             {/* Header */}
                             <div className="p-4 border-b dark:border-zinc-800 bg-sky-50/50 dark:bg-sky-950/10 flex justify-between items-center">
                                 <h3 className="font-bold flex items-center gap-2">
-                                    <Inbox className="h-4 w-4" /> Bản tin Lustio
+                                    <Inbox className="h-4 w-4" /> Thông báo Monkey Quizzes
                                 </h3>
                                 <button onClick={() => setIsOpen(false)} className="text-zinc-400 hover:text-zinc-600">
                                     <X className="h-4 w-4" />
@@ -247,6 +319,57 @@ export function NotificationInbox() {
                             )}
                         </motion.div>
                     </>
+                )}
+            </AnimatePresence>
+            <AnimatePresence>
+                {giftNotification && (
+                    <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-[200] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+                        onClick={() => void dismissGiftPopup()}
+                    >
+                        <motion.div
+                            initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+                            onClick={event => event.stopPropagation()}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="monkoin-gift-title"
+                            className="w-full max-w-md rounded-3xl border border-amber-200 bg-[rgb(var(--card))] p-6 shadow-2xl dark:border-amber-900/50"
+                        >
+                            <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-900/30">
+                                <Gift className="h-7 w-7" />
+                            </div>
+                            <h2 id="monkoin-gift-title" className="text-center text-xl font-black">
+                                {translateUI(language, "Bạn đã nhận được quà từ hệ thống", "You received a gift from the system")}
+                            </h2>
+                            <p className="mt-2 text-center text-sm text-[rgb(var(--muted-foreground))]">
+                                {giftNotification.message}
+                            </p>
+                            {giftNotification.promoCode && (
+                                <div className="my-5 rounded-2xl border border-dashed border-amber-400 bg-amber-50 px-4 py-3 text-center font-mono text-lg font-black tracking-widest dark:bg-amber-950/20">
+                                    {giftNotification.promoCode}
+                                </div>
+                            )}
+                            <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                                <Link
+                                    href={giftNotification.link || `/?code=${encodeURIComponent(giftNotification.promoCode || "")}`}
+                                    onClick={() => void dismissGiftPopup()}
+                                    className="flex-1"
+                                >
+                                    <Button className="w-full rounded-xl">
+                                        {translateUI(language, "Nhập code nhận quà", "Redeem your gift")}
+                                    </Button>
+                                </Link>
+                                <Button type="button" variant="outline" onClick={() => void dismissGiftPopup()} className="rounded-xl">
+                                    {translateUI(language, "Để sau", "Later")}
+                                </Button>
+                            </div>
+                        </motion.div>
+                    </motion.div>
                 )}
             </AnimatePresence>
         </div>

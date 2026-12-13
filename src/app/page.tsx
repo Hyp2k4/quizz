@@ -22,76 +22,24 @@ import { Input } from "@/components/ui/Input";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { getQuizzes, QuizData } from "@/services/quizService";
+import { AppRating, AppRatingSummary, getAppRatingSummary } from "@/services/appRatingService";
 import { LustioMascot } from "@/components/character/LustioMascot";
+import { AppReviewForm } from "@/components/reviews/AppReviewForm";
 
-interface ReviewItem {
-    id: string;
-    name: string;
-    roleVi: string;
-    roleEn: string;
-    rating: number;
-    commentVi: string;
-    commentEn: string;
-    avatarClass: string;
-    glowClass: string;
-}
+const REVIEW_AVATAR_CLASSES = [
+    "bg-sky-100 text-sky-700 dark:bg-sky-900/60 dark:text-sky-200",
+    "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200",
+    "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/60 dark:text-cyan-200",
+    "bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-200",
+    "bg-teal-100 text-teal-700 dark:bg-teal-900/60 dark:text-teal-200",
+];
 
-const REVIEWS: ReviewItem[] = [
-    {
-        id: "rev-1",
-        name: "Minh Anh",
-        roleVi: "Sinh viên năm 2",
-        roleEn: "Sophomore",
-        rating: 5,
-        commentVi: "Làm bộ câu hỏi ôn tập nhanh trước kiểm tra rất tiện, giao diện sáng sủa dễ nhìn.",
-        commentEn: "Super handy for quick exam review, and the interface feels clean and welcoming.",
-        avatarClass: "bg-sky-100 text-sky-700 dark:bg-sky-900/60 dark:text-sky-200",
-        glowClass: "from-sky-400/15 via-transparent to-transparent",
-    },
-    {
-        id: "rev-2",
-        name: "Quang Huy",
-        roleVi: "Người tạo quiz cộng đồng",
-        roleEn: "Quiz creator",
-        rating: 5,
-        commentVi: "Tạo đề nhanh, chia sẻ cho bạn bè luyện tập mượt mà mà không bị rối mắt.",
-        commentEn: "Fast quiz creation and smooth sharing with friends without clutter.",
-        avatarClass: "bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-200",
-        glowClass: "from-indigo-400/15 via-transparent to-transparent",
-    },
-    {
-        id: "rev-3",
-        name: "Thu Hà",
-        roleVi: "Người học tự do",
-        roleEn: "Self-learner",
-        rating: 5,
-        commentVi: "Vào làm thử vài câu không cần đăng ký trước, theo dõi điểm và tiến độ khá rõ ràng.",
-        commentEn: "Easy to jump in without signing up first, with clear progress tracking.",
-        avatarClass: "bg-cyan-100 text-cyan-700 dark:bg-cyan-900/60 dark:text-cyan-200",
-        glowClass: "from-cyan-400/15 via-transparent to-transparent",
-    },
-    {
-        id: "rev-4",
-        name: "Đức Mạnh",
-        roleVi: "Thành viên nhóm học",
-        roleEn: "Study group member",
-        rating: 4.9,
-        commentVi: "Cả nhóm dùng chung bộ quiz để đổi ca luyện tập mỗi tối, ôn bài đều tay hơn hẳn.",
-        commentEn: "Our study group uses shared quizzes every evening and stays much more consistent.",
-        avatarClass: "bg-blue-100 text-blue-700 dark:bg-blue-900/60 dark:text-blue-200",
-        glowClass: "from-blue-400/15 via-transparent to-transparent",
-    },
-    {
-        id: "rev-5",
-        name: "Khánh Linh",
-        roleVi: "Sinh viên ngành Du lịch",
-        roleEn: "Tourism student",
-        rating: 5,
-        commentVi: "Dùng để luyện kiến thức nền tảng và thuật ngữ rất hiệu quả, màu sắc dịu mắt.",
-        commentEn: "Great for drilling foundational knowledge and terms with calm, readable colors.",
-        avatarClass: "bg-teal-100 text-teal-700 dark:bg-teal-900/60 dark:text-teal-200",
-        glowClass: "from-teal-400/15 via-transparent to-transparent",
-    },
+const REVIEW_GLOW_CLASSES = [
+    "from-sky-400/15 via-transparent to-transparent",
+    "from-indigo-400/15 via-transparent to-transparent",
+    "from-cyan-400/15 via-transparent to-transparent",
+    "from-blue-400/15 via-transparent to-transparent",
+    "from-teal-400/15 via-transparent to-transparent",
 ];
 
 function RatingStars({ rating }: { rating: number }) {
@@ -114,7 +62,15 @@ function RatingStars({ rating }: { rating: number }) {
     );
 }
 
-function SmoothReviewStream({ language }: { language: ReturnType<typeof useLanguage>["language"] }) {
+function SmoothReviewStream({
+    language,
+    summary,
+    error,
+}: {
+    language: ReturnType<typeof useLanguage>["language"];
+    summary: AppRatingSummary | null;
+    error: boolean;
+}) {
     const unitRef = useRef<HTMLDivElement | null>(null);
     const moverRef = useRef<HTMLDivElement | null>(null);
 
@@ -130,13 +86,14 @@ function SmoothReviewStream({ language }: { language: ReturnType<typeof useLangu
 
     const SPEED_PX_PER_SEC = 36;
 
+    const reviews = summary?.comments ?? [];
     const renderCards = (prefix: string) =>
-        REVIEWS.map((item, idx) => (
+        reviews.map((item: AppRating, idx) => (
             <article
-                key={`${prefix}-${item.id}-${idx}`}
+                key={`${prefix}-${item.userId}-${idx}`}
                 className="relative flex w-80 shrink-0 flex-col justify-between overflow-hidden rounded-2xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] p-5 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-sky-400/50 hover:shadow-md sm:w-[22.5rem] sm:p-6"
             >
-                <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${item.glowClass}`} />
+                <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${REVIEW_GLOW_CLASSES[idx % REVIEW_GLOW_CLASSES.length]}`} />
 
                 <div className="relative z-10">
                     <div className="flex items-center justify-between gap-2">
@@ -145,15 +102,15 @@ function SmoothReviewStream({ language }: { language: ReturnType<typeof useLangu
                     </div>
 
                     <p className="mt-4 text-sm leading-relaxed text-[rgb(var(--foreground))]/90 sm:text-[15px]">
-                        “{translateUI(language, item.commentVi, item.commentEn)}”
+                        “{item.comment}”
                     </p>
                 </div>
 
                 <div className="relative z-10 mt-6 flex items-center gap-3 border-t border-[rgb(var(--border))]/80 pt-4">
                     <div
-                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-black tracking-wide ${item.avatarClass}`}
+                        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-black tracking-wide ${REVIEW_AVATAR_CLASSES[idx % REVIEW_AVATAR_CLASSES.length]}`}
                     >
-                        {item.name
+                        {item.userName
                             .split(" ")
                             .slice(-2)
                             .map(part => part[0])
@@ -162,10 +119,12 @@ function SmoothReviewStream({ language }: { language: ReturnType<typeof useLangu
                     </div>
                     <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-bold text-[rgb(var(--foreground))]">
-                            {item.name}
+                            {item.userName}
                         </p>
                         <p className="truncate text-xs text-[rgb(var(--muted-foreground))]">
-                            {translateUI(language, item.roleVi, item.roleEn)}
+                            {item.reviewType === "quiz_creator"
+                                ? translateUI(language, "Người tạo quiz", "Quiz creator")
+                                : translateUI(language, "Người học", "Learner")}
                         </p>
                     </div>
                 </div>
@@ -205,7 +164,7 @@ function SmoothReviewStream({ language }: { language: ReturnType<typeof useLangu
             ro.disconnect();
             window.removeEventListener("resize", measure);
         };
-    }, [normalize, paint]);
+    }, [normalize, paint, reviews.length]);
 
     useEffect(() => {
         let rafId = 0;
@@ -267,9 +226,15 @@ function SmoothReviewStream({ language }: { language: ReturnType<typeof useLangu
                     <div>
                         <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/20 bg-sky-500/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-sky-700 dark:text-sky-300">
                             <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                            <span>4.9 / 5</span>
+                            <span>
+                                {summary && summary.count > 0 ? `${summary.average.toFixed(1)} / 5` : "— / 5"}
+                            </span>
                             <span>•</span>
-                            <span>{translateUI(language, "Đánh giá cộng đồng", "Community ratings")}</span>
+                            <span>
+                                {summary
+                                    ? translateUI(language, `${summary.count} đánh giá đã duyệt`, `${summary.count} approved ratings`)
+                                    : translateUI(language, "Đánh giá cộng đồng", "Community ratings")}
+                            </span>
                         </div>
                         <h2 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
                             {translateUI(language, "Cảm nhận từ người học & tạo quiz", "Loved by learners and quiz creators")}
@@ -297,7 +262,7 @@ function SmoothReviewStream({ language }: { language: ReturnType<typeof useLangu
                     </div>
                 </div>
 
-                <div
+                {reviews.length ? <div
                     className="relative overflow-hidden select-none touch-pan-y [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]"
                     onMouseEnter={() => {
                         hoveredRef.current = true;
@@ -323,7 +288,15 @@ function SmoothReviewStream({ language }: { language: ReturnType<typeof useLangu
                             {renderCards("set-b")}
                         </div>
                     </div>
-                </div>
+                </div> : (
+                    <p className="rounded-xl border border-dashed border-[rgb(var(--border))] px-5 py-8 text-center text-sm text-[rgb(var(--muted-foreground))]">
+                        {error
+                            ? translateUI(language, "Không thể tải đánh giá lúc này.", "Reviews are unavailable right now.")
+                            : summary
+                                ? translateUI(language, "Chưa có đánh giá nào được duyệt.", "No reviews have been approved yet.")
+                                : translateUI(language, "Đang tải đánh giá...", "Loading reviews...")}
+                    </p>
+                )}
             </div>
         </section>
     );
@@ -338,6 +311,8 @@ export default function LandingPage() {
     const [featured, setFeatured] = useState<QuizData[]>([]);
     const [loadingFeatured, setLoadingFeatured] = useState(true);
     const [featuredError, setFeaturedError] = useState(false);
+    const [reviewSummary, setReviewSummary] = useState<AppRatingSummary | null>(null);
+    const [reviewError, setReviewError] = useState(false);
 
     useEffect(() => {
         getQuizzes()
@@ -351,6 +326,21 @@ export default function LandingPage() {
                 setFeaturedError(true);
             })
             .finally(() => setLoadingFeatured(false));
+    }, []);
+
+    useEffect(() => {
+        let active = true;
+        getAppRatingSummary()
+            .then(summary => {
+                if (active) setReviewSummary(summary);
+            })
+            .catch(error => {
+                console.error("Could not load approved reviews:", error);
+                if (active) setReviewError(true);
+            });
+        return () => {
+            active = false;
+        };
     }, []);
 
     const handleGuestStart = (event: FormEvent<HTMLFormElement>) => {
@@ -446,7 +436,12 @@ export default function LandingPage() {
                     </div>
                 </section>
 
-                <SmoothReviewStream language={language} />
+                <SmoothReviewStream language={language} summary={reviewSummary} error={reviewError} />
+                <section className="px-4 pb-12 sm:px-6" aria-label={translateUI(language, "Gửi đánh giá", "Submit a review")}>
+                    <div className="mx-auto max-w-7xl">
+                        <AppReviewForm />
+                    </div>
+                </section>
 
                 <section id="features" className="px-4 pb-20 pt-6 sm:px-6">
                     <div className="mx-auto max-w-7xl">
