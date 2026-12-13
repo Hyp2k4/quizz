@@ -416,6 +416,18 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
     const [isRetakeMode, setIsRetakeMode] = useState(false);
     const [originalQuestions, setOriginalQuestions] = useState<any[]>([]);
     const scoredQuestionCount = quiz?.questions.filter(question => question.type !== "open").length ?? 0;
+    const progressStorageKey = `lustio:course-quiz-progress:${id}:${assignmentId || "regular"}`;
+    const [resumeProgress, setResumeProgress] = useState<{
+        questions: QuizData["questions"];
+        answers: typeof answers;
+        revealed: typeof revealed;
+        currentQuestionIndex: number;
+        answerRevealMode: AnswerRevealMode;
+        elapsedTime: number;
+    } | null>(null);
+    const [resumeDialogOpen, setResumeDialogOpen] = useState(false);
+    const resumeActionRef = useRef(false);
+    const checkedProgressKeyRef = useRef<string | null>(null);
 
     // Access Check
     const hasAccess = !!user || (!!guestName && !assignmentId);
@@ -472,6 +484,51 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
         }
         fetch();
     }, [id, user]);
+
+    useEffect(() => {
+        if (
+            loading
+            || !quiz
+            || !hasAccess
+            || activeChallengeId
+            || isRetakeMode
+            || checkedProgressKeyRef.current === progressStorageKey
+        ) return;
+        checkedProgressKeyRef.current = progressStorageKey;
+
+        try {
+            const storedProgress = localStorage.getItem(progressStorageKey);
+            if (!storedProgress) return;
+
+            const progress = JSON.parse(storedProgress);
+            if (!Array.isArray(progress.questions) || progress.questions.length === 0) {
+                localStorage.removeItem(progressStorageKey);
+                return;
+            }
+
+            setResumeProgress(progress);
+            setResumeDialogOpen(true);
+        } catch (error) {
+            console.error("Error reading saved quiz progress:", error);
+            localStorage.removeItem(progressStorageKey);
+        }
+    }, [loading, quiz, hasAccess, activeChallengeId, isRetakeMode, progressStorageKey]);
+
+    useEffect(() => {
+        if (!quiz || !hasAccess || !isReadyToStart || isSubmitted || activeChallengeId || isRetakeMode) return;
+        try {
+            localStorage.setItem(progressStorageKey, JSON.stringify({
+                questions: quiz.questions,
+                answers,
+                revealed,
+                currentQuestionIndex,
+                answerRevealMode,
+                elapsedTime
+            }));
+        } catch (error) {
+            console.error("Error saving quiz progress:", error);
+        }
+    }, [quiz, hasAccess, isReadyToStart, isSubmitted, activeChallengeId, isRetakeMode, progressStorageKey, answers, revealed, currentQuestionIndex, answerRevealMode, elapsedTime]);
 
     useEffect(() => {
         const requestedChallengeId = new URLSearchParams(window.location.search).get("challenge");
@@ -754,6 +811,12 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
     const handleSubmit = async () => {
         if (!quiz) return;
 
+        try {
+            localStorage.removeItem(progressStorageKey);
+        } catch (error) {
+            console.error("Error clearing saved quiz progress:", error);
+        }
+
         const infoTime = startTime ? Date.now() - startTime : 0;
         setFinalTimeMs(infoTime);
 
@@ -866,6 +929,12 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
     const handleRetakeWrong = () => {
         if (!quiz || wrongQuestionIndices.length === 0) return;
+
+        try {
+            localStorage.removeItem(progressStorageKey);
+        } catch (error) {
+            console.error("Error clearing saved quiz progress:", error);
+        }
         
         const wrongQuestions = quiz.questions.filter((_, i) => wrongQuestionIndices.includes(i));
         
@@ -884,6 +953,13 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
 
     const handleRestartFull = () => {
         if (!quiz) return;
+
+        try {
+            localStorage.removeItem(progressStorageKey);
+        } catch (error) {
+            console.error("Error clearing saved quiz progress:", error);
+        }
+
         setQuiz(prev => prev ? { ...prev, questions: shuffleQuestionsAndOptions(originalQuestions, prev.shuffleOptions ?? true) } : null);
         setAnswers({});
         setIsSubmitted(false);
@@ -1020,7 +1096,15 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                 <Button
                     size="lg"
                     className="w-full rounded-full py-6 text-lg font-bold shadow-lg shadow-indigo-500/40 hover:scale-[1.02] transition-transform"
-                    onClick={() => setIsReadyToStart(true)}
+                    onClick={() => {
+                        try {
+                            localStorage.removeItem(progressStorageKey);
+                        } catch (error) {
+                            console.error("Error clearing saved quiz progress:", error);
+                        }
+                        setResumeProgress(null);
+                        setIsReadyToStart(true);
+                    }}
                 >
                     {translateUI(language, 'Làm bài ngay!', 'Start Now!')}
                 </Button>
@@ -1550,9 +1634,47 @@ export default function CourseDetailPage({ params }: { params: Promise<{ id: str
                                 title={translateUI(language, "Báo cáo lỗi", "Report Error")}
                             />
                         )}
-
                     </div>
                 )}
+
+                <ConfirmDialog
+                    isOpen={resumeDialogOpen}
+                    title={translateUI(language, "Bạn đang làm dở bài", "You have an unfinished quiz")}
+                    description={translateUI(language, "Bạn có muốn tiếp tục bài trắc nghiệm đang làm dở không?", "Would you like to continue your unfinished quiz?")}
+                    confirmText={translateUI(language, "Làm tiếp", "Continue")}
+                    cancelText={translateUI(language, "Làm bài mới", "Start a new quiz")}
+                    onConfirm={() => {
+                        if (!resumeProgress) return;
+                        resumeActionRef.current = true;
+                        setQuiz(currentQuiz => currentQuiz
+                            ? { ...currentQuiz, questions: resumeProgress.questions }
+                            : currentQuiz);
+                        setAnswers(resumeProgress.answers || {});
+                        setRevealed(resumeProgress.revealed || {});
+                        setCurrentQuestionIndex(Math.min(
+                            Math.max(resumeProgress.currentQuestionIndex || 0, 0),
+                            resumeProgress.questions.length - 1
+                        ));
+                        setAnswerRevealMode(resumeProgress.answerRevealMode || "after-submit");
+                        const restoredElapsedTime = Math.max(resumeProgress.elapsedTime || 0, 0);
+                        setElapsedTime(restoredElapsedTime);
+                        setStartTime(Date.now() - restoredElapsedTime);
+                        setIsReadyToStart(true);
+                    }}
+                    onCancel={() => {
+                        setResumeDialogOpen(false);
+                        if (resumeActionRef.current) {
+                            resumeActionRef.current = false;
+                            return;
+                        }
+                        try {
+                            localStorage.removeItem(progressStorageKey);
+                        } catch (error) {
+                            console.error("Error clearing saved quiz progress:", error);
+                        }
+                        setResumeProgress(null);
+                    }}
+                />
             </main>
         </div>
     );

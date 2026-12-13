@@ -174,6 +174,7 @@ function ExamQuestion({
 export default function MockExamPage({ params }: { params: Promise<{ subject: string }> }) {
     const { subject: rawSubject } = use(params);
     const subject = decodeURIComponent(rawSubject);
+    const progressStorageKey = `lustio:mock-exam-progress:${encodeURIComponent(subject)}`;
     const router = useRouter();
     const { user, userData, login, refreshUserData } = useAuth();
     const { language } = useLanguage();
@@ -195,6 +196,18 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
     const [score, setScore] = useState(0);
     const [leaderboard, setLeaderboard] = useState<any[]>([]);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [resumeProgress, setResumeProgress] = useState<{
+        questions: typeof questions;
+        answers: typeof answers;
+        revealed: typeof revealed;
+        activeQuestionIndex: number;
+        timeLeft: number;
+        totalTimeLimit: number;
+        answerRevealMode: AnswerRevealMode;
+    } | null>(null);
+    const [resumeDialogOpen, setResumeDialogOpen] = useState(false);
+    const resumeActionRef = useRef(false);
+    const checkedProgressKeyRef = useRef<string | null>(null);
     const scoredQuestionCount = questions.filter(question => question.type !== "open").length;
 
     const allSelected = quizzes.length > 0 && quizzes.every(q => selectedQuizzes[q.id!]);
@@ -217,6 +230,13 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
     }, [examQuestionCount, totalSelectedQuestionsCount]);
 
     const handleStartExam = () => {
+        try {
+            localStorage.removeItem(progressStorageKey);
+        } catch (error) {
+            console.error("Error clearing saved mock exam progress:", error);
+        }
+        setResumeProgress(null);
+
         const activeQuizzes = quizzes.filter(q => selectedQuizzes[q.id!]);
         let pool: any[] = [];
         activeQuizzes.forEach(quiz => {
@@ -281,6 +301,44 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
         fetch();
         getMockExamLeaderboard(subject).then(setLeaderboard);
     }, [subject]);
+
+    useEffect(() => {
+        if (loading || checkedProgressKeyRef.current === progressStorageKey) return;
+        checkedProgressKeyRef.current = progressStorageKey;
+        try {
+            const storedProgress = localStorage.getItem(progressStorageKey);
+            if (!storedProgress) return;
+
+            const progress = JSON.parse(storedProgress);
+            if (!Array.isArray(progress.questions) || progress.questions.length === 0) {
+                localStorage.removeItem(progressStorageKey);
+                return;
+            }
+
+            setResumeProgress(progress);
+            setResumeDialogOpen(true);
+        } catch (error) {
+            console.error("Error reading saved mock exam progress:", error);
+            localStorage.removeItem(progressStorageKey);
+        }
+    }, [loading, progressStorageKey]);
+
+    useEffect(() => {
+        if (!isStarted || isSubmitted) return;
+        try {
+            localStorage.setItem(progressStorageKey, JSON.stringify({
+                questions,
+                answers,
+                revealed,
+                activeQuestionIndex,
+                timeLeft,
+                totalTimeLimit,
+                answerRevealMode
+            }));
+        } catch (error) {
+            console.error("Error saving mock exam progress:", error);
+        }
+    }, [isStarted, isSubmitted, progressStorageKey, questions, answers, revealed, activeQuestionIndex, timeLeft, totalTimeLimit, answerRevealMode]);
 
     useEffect(() => {
         let timer: NodeJS.Timeout;
@@ -359,6 +417,11 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
 
     const handleSubmit = async () => {
         if (isSubmitted) return;
+        try {
+            localStorage.removeItem(progressStorageKey);
+        } catch (error) {
+            console.error("Error clearing saved mock exam progress:", error);
+        }
 
         let calculatedScore = 0;
         const totalScoredQuestions = questions.filter(question => question.type !== "open").length;
@@ -845,6 +908,44 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                         ? (translateUI(language, "Bạn còn {__AI_UI_0__} câu hỏi chưa chọn đáp án. Bạn có chắc chắn muốn nộp bài thi không?", "You have {__AI_UI_0__} unanswered questions. Are you sure you want to submit the exam?", [(questions.length - answeredCount)], [(questions.length - answeredCount)]))
                         : (translateUI(language, "Bạn đã hoàn thành tất cả câu hỏi. Bạn có chắc chắn muốn nộp bài thi không?", "You have answered all questions. Are you sure you want to submit the exam?"))
                     }
+                />
+
+                <ConfirmDialog
+                    isOpen={resumeDialogOpen}
+                    title={translateUI(language, "Bạn đang làm dở bài", "You have an unfinished exam")}
+                    description={translateUI(language, "Bạn có muốn tiếp tục bài thi thử đang làm dở không?", "Would you like to continue your unfinished mock exam?")}
+                    confirmText={translateUI(language, "Làm tiếp", "Continue")}
+                    cancelText={translateUI(language, "Làm bài mới", "Start a new exam")}
+                    onConfirm={() => {
+                        if (!resumeProgress) return;
+                        resumeActionRef.current = true;
+                        setQuestions(resumeProgress.questions);
+                        setAnswers(resumeProgress.answers || {});
+                        setRevealed(resumeProgress.revealed || {});
+                        const restoredIndex = Math.min(
+                            Math.max(resumeProgress.activeQuestionIndex || 0, 0),
+                            resumeProgress.questions.length - 1
+                        );
+                        setActiveQuestionIndex(restoredIndex);
+                        previousActiveQuestionIndex.current = restoredIndex;
+                        setTimeLeft(Math.max(resumeProgress.timeLeft || 0, 0));
+                        setTotalTimeLimit(resumeProgress.totalTimeLimit || getExamTimeLimit(resumeProgress.questions.length));
+                        setAnswerRevealMode(resumeProgress.answerRevealMode || "after-submit");
+                        setIsStarted(true);
+                    }}
+                    onCancel={() => {
+                        setResumeDialogOpen(false);
+                        if (resumeActionRef.current) {
+                            resumeActionRef.current = false;
+                            return;
+                        }
+                        try {
+                            localStorage.removeItem(progressStorageKey);
+                        } catch (error) {
+                            console.error("Error clearing saved mock exam progress:", error);
+                        }
+                        setResumeProgress(null);
+                    }}
                 />
             </main>
         </div>

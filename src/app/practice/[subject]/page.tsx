@@ -235,6 +235,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const mode = searchParams.get('mode');
+    const progressStorageKey = `lustio:practice-progress:${encodeURIComponent(subject)}:${mode || "all"}`;
     const { user, userData, login, refreshUserData } = useAuth();
     const { language } = useLanguage();
 
@@ -251,6 +252,16 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
     const [answerRevealMode, setAnswerRevealMode] = useState<AnswerRevealMode>("after-submit");
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [unansweredCount, setUnansweredCount] = useState(0);
+    const [resumeProgress, setResumeProgress] = useState<{
+        questions: typeof questions;
+        answers: typeof answers;
+        revealed: typeof revealed;
+        currentQuestionIndex: number;
+        answerRevealMode: AnswerRevealMode;
+    } | null>(null);
+    const [resumeDialogOpen, setResumeDialogOpen] = useState(false);
+    const resumeActionRef = useRef(false);
+    const checkedProgressKeyRef = useRef<string | null>(null);
 
     useEffect(() => {
         async function fetch() {
@@ -288,6 +299,42 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
             fetch();
         }
     }, [subject, mode, user]);
+
+    useEffect(() => {
+        if (loading || checkedProgressKeyRef.current === progressStorageKey) return;
+        checkedProgressKeyRef.current = progressStorageKey;
+        try {
+            const storedProgress = localStorage.getItem(progressStorageKey);
+            if (!storedProgress) return;
+
+            const progress = JSON.parse(storedProgress);
+            if (!Array.isArray(progress.questions) || progress.questions.length === 0) {
+                localStorage.removeItem(progressStorageKey);
+                return;
+            }
+
+            setResumeProgress(progress);
+            setResumeDialogOpen(true);
+        } catch (error) {
+            console.error("Error reading saved practice progress:", error);
+            localStorage.removeItem(progressStorageKey);
+        }
+    }, [loading, progressStorageKey]);
+
+    useEffect(() => {
+        if (!isStarted || isSubmitted) return;
+        try {
+            localStorage.setItem(progressStorageKey, JSON.stringify({
+                questions,
+                answers,
+                revealed,
+                currentQuestionIndex,
+                answerRevealMode
+            }));
+        } catch (error) {
+            console.error("Error saving practice progress:", error);
+        }
+    }, [isStarted, isSubmitted, progressStorageKey, questions, answers, revealed, currentQuestionIndex, answerRevealMode]);
 
     useEffect(() => {
         const questionCount = questions.length;
@@ -350,6 +397,13 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
     }, [questions, currentQuestionIndex, answerRevealMode, revealed, isStarted, isSubmitted, confirmOpen, mode, user, subject]);
 
     const handleStartPractice = () => {
+        try {
+            localStorage.removeItem(progressStorageKey);
+        } catch (error) {
+            console.error("Error clearing saved practice progress:", error);
+        }
+        setResumeProgress(null);
+
         let allQuestions: any[] = [];
         quizzes.forEach(quiz => {
             const validQs = (quiz.questions || []).filter((q: any) =>
@@ -406,6 +460,12 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
     };
 
     const handleSubmit = async () => {
+        try {
+            localStorage.removeItem(progressStorageKey);
+        } catch (error) {
+            console.error("Error clearing saved practice progress:", error);
+        }
+
         let calculatedScore = 0;
         const totalScoredQuestions = questions.filter(question => question.type !== "open").length;
         const allRevealed: Record<number, boolean> = {};
@@ -856,6 +916,40 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
                         handleSubmit();
                     }}
                     onCancel={() => setConfirmOpen(false)}
+                />
+
+                <ConfirmDialog
+                    isOpen={resumeDialogOpen}
+                    title={translateUI(language, "Bạn đang làm dở bài", "You have an unfinished practice")}
+                    description={translateUI(language, "Bạn có muốn tiếp tục bài luyện tập đang làm dở không?", "Would you like to continue your unfinished practice?")}
+                    confirmText={translateUI(language, "Làm tiếp", "Continue")}
+                    cancelText={translateUI(language, "Làm bài mới", "Start a new practice")}
+                    onConfirm={() => {
+                        if (!resumeProgress) return;
+                        resumeActionRef.current = true;
+                        setQuestions(resumeProgress.questions);
+                        setAnswers(resumeProgress.answers || {});
+                        setRevealed(resumeProgress.revealed || {});
+                        setCurrentQuestionIndex(Math.min(
+                            Math.max(resumeProgress.currentQuestionIndex || 0, 0),
+                            resumeProgress.questions.length - 1
+                        ));
+                        setAnswerRevealMode(resumeProgress.answerRevealMode || "after-submit");
+                        setIsStarted(true);
+                    }}
+                    onCancel={() => {
+                        setResumeDialogOpen(false);
+                        if (resumeActionRef.current) {
+                            resumeActionRef.current = false;
+                            return;
+                        }
+                        try {
+                            localStorage.removeItem(progressStorageKey);
+                        } catch (error) {
+                            console.error("Error clearing saved practice progress:", error);
+                        }
+                        setResumeProgress(null);
+                    }}
                 />
 
             </main>
