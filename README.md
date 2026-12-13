@@ -25,7 +25,7 @@ Requires GEMINI_API_KEY as a server-side env var both locally and in production.
 AI Chat Quota
 Signed-in users get 10 free questions per calendar month. After that, each question costs 100 Monkoins.
 Failed Gemini calls don't deduct free quota or coins.
-Monthly quotas stay in Firestore; Monkoins balances and charges are stored in MongoDB.
+Monthly AI quotas, AI enablement, and AI free-monthly limits are stored in MongoDB; Monkoins balances and charges are also stored in MongoDB.
 Runtime requires Node.js 22.x for the Firebase Admin SDK.
 Required Server Env Vars
 Set these in .env.local and on your hosting provider—never commit or expose them:

@@ -198,6 +198,9 @@ export async function POST(request: Request) {
         if (error instanceof MissingUserProfileError) {
             return NextResponse.json({ error: "USER_PROFILE_NOT_FOUND" }, { status: 404 });
         }
+        if (error instanceof Error && error.message === "AI_CHAT_DISABLED") {
+            return NextResponse.json({ error: "AI_CHAT_DISABLED" }, { status: 403 });
+        }
         if (error instanceof Error && error.name === "TimeoutError") {
             return NextResponse.json({ error: "AI_REQUEST_TIMEOUT" }, { status: 504 });
         }

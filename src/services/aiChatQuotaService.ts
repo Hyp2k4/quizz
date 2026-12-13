@@ -1,4 +1,4 @@
-import { FieldValue, Firestore } from "firebase-admin/firestore";
+import { Firestore } from "firebase-admin/firestore";
 import { Db } from "mongodb";
 import { changeMonkoinBalance, getOrCreateMonkoinWallet } from "@/services/monkoinMongoService";
 
@@ -10,6 +10,17 @@ export interface AIChatQuota {
     freeMonthlyLimit: number;
     snowyCoins: number;
     costPerQuestion: number;
+    enabled: boolean;
+}
+
+export interface AIChatSettings {
+    enabled: boolean;
+    freeMonthlyLimit: number;
+}
+
+export interface AIChatUserSettings {
+    enabled: boolean;
+    freeMonthlyLimit: number | null;
 }
 
 export interface AIChatReservation extends AIChatQuota {
@@ -39,106 +50,213 @@ function getInteger(value: unknown): number {
     return typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
 }
 
-function userRef(db: Firestore, userId: string) {
-    return db.collection("users").doc(userId);
+interface AIChatMongoQuota {
+    _id: string;
+    userId: string;
+    month: string;
+    freeUsed: number;
+    paidQuestions: number;
+    updatedAt: Date;
 }
 
-function quotaRef(db: Firestore, userId: string, month: string) {
-    return db.collection("ai_chat_quotas").doc(userId).collection("months").doc(month);
+interface AIChatMongoSettings {
+    _id: "ai_chat";
+    enabled: boolean;
+    freeMonthlyLimit: number;
+    updatedAt: Date;
+}
+
+interface AIChatMongoUserSettings {
+    _id: string;
+    enabled: boolean;
+    freeMonthlyLimit: number | null;
+    updatedAt: Date;
+}
+
+interface AIChatMongoRefund {
+    _id: string;
+    userId: string;
+    month: string;
+    chargeType: "free" | "coins";
+    createdAt: Date;
+}
+
+function mongoQuotaId(userId: string, month: string) {
+    return `${userId}:${month}`;
+}
+
+export async function getAIChatSettings(mongoDb: Db): Promise<AIChatSettings> {
+    const settings = await mongoDb.collection<AIChatMongoSettings>("system_config").findOne({
+        _id: "ai_chat",
+    });
+    const freeMonthlyLimit = typeof settings?.freeMonthlyLimit === "number"
+        && Number.isSafeInteger(settings.freeMonthlyLimit)
+        && settings.freeMonthlyLimit >= 0
+        ? settings.freeMonthlyLimit
+        : AI_CHAT_FREE_MONTHLY_QUESTIONS;
+    return {
+        enabled: settings?.enabled !== false,
+        freeMonthlyLimit,
+    };
+}
+
+export async function setAIChatSettings(
+    mongoDb: Db,
+    settings: AIChatSettings
+): Promise<AIChatSettings> {
+    if (typeof settings.enabled !== "boolean") throw new Error("INVALID_AI_CHAT_ENABLED");
+    if (!Number.isSafeInteger(settings.freeMonthlyLimit) || settings.freeMonthlyLimit < 0) {
+        throw new Error("INVALID_AI_CHAT_FREE_MONTHLY_LIMIT");
+    }
+    const normalized = {
+        enabled: settings.enabled,
+        freeMonthlyLimit: settings.freeMonthlyLimit,
+    };
+    await mongoDb.collection<AIChatMongoSettings>("system_config").updateOne(
+        { _id: "ai_chat" },
+        {
+            $set: {
+                enabled: normalized.enabled,
+                freeMonthlyLimit: normalized.freeMonthlyLimit,
+                updatedAt: new Date(),
+            },
+        },
+        { upsert: true }
+    );
+    return normalized;
+}
+
+export async function getAIChatUserSettings(
+    mongoDb: Db,
+    userId: string
+): Promise<AIChatUserSettings> {
+    const settings = await mongoDb.collection<AIChatMongoUserSettings>("ai_chat_user_settings").findOne({
+        _id: userId,
+    });
+    if (!settings) return { enabled: true, freeMonthlyLimit: null };
+    return {
+        enabled: settings.enabled !== false,
+        freeMonthlyLimit:
+            typeof settings.freeMonthlyLimit === "number"
+            && Number.isSafeInteger(settings.freeMonthlyLimit)
+            && settings.freeMonthlyLimit >= 0
+                ? settings.freeMonthlyLimit
+                : null,
+    };
+}
+
+export async function setAIChatUserSettings(
+    mongoDb: Db,
+    userId: string,
+    settings: AIChatUserSettings
+): Promise<AIChatUserSettings> {
+    if (!userId) throw new Error("INVALID_AI_CHAT_USER_ID");
+    if (typeof settings.enabled !== "boolean") throw new Error("INVALID_AI_CHAT_ENABLED");
+    if (
+        settings.freeMonthlyLimit !== null
+        && (
+            !Number.isSafeInteger(settings.freeMonthlyLimit)
+            || settings.freeMonthlyLimit < 0
+            || settings.freeMonthlyLimit > 10000
+        )
+    ) {
+        throw new Error("INVALID_AI_CHAT_FREE_MONTHLY_LIMIT");
+    }
+    const normalized = {
+        enabled: settings.enabled,
+        freeMonthlyLimit: settings.freeMonthlyLimit,
+    };
+    await mongoDb.collection<AIChatMongoUserSettings>("ai_chat_user_settings").updateOne(
+        { _id: userId },
+        {
+            $set: {
+                enabled: normalized.enabled,
+                freeMonthlyLimit: normalized.freeMonthlyLimit,
+                updatedAt: new Date(),
+            },
+        },
+        { upsert: true }
+    );
+    return normalized;
 }
 
 export async function getAIChatQuota(
-    db: Firestore,
+    _db: Firestore,
     mongoDb: Db,
     userId: string
 ): Promise<AIChatQuota> {
     const month = getCurrentQuotaMonth();
-    const [userSnapshot, quotaSnapshot] = await Promise.all([
-        userRef(db, userId).get(),
-        quotaRef(db, userId, month).get(),
+    const [settings, userSettings, wallet, quota] = await Promise.all([
+        getAIChatSettings(mongoDb),
+        getAIChatUserSettings(mongoDb, userId),
+        getOrCreateMonkoinWallet(mongoDb, userId),
+        mongoDb.collection<AIChatMongoQuota>("ai_chat_quotas").findOne({
+            _id: mongoQuotaId(userId, month),
+        }),
     ]);
-
-    if (!userSnapshot.exists) throw new MissingUserProfileError();
-    const wallet = await getOrCreateMonkoinWallet(
-        mongoDb,
-        userId,
-        getInteger(userSnapshot.data()?.snowyCoins)
-    );
-    const freeUsed = getInteger(quotaSnapshot.data()?.freeUsed);
+    const enabled = settings.enabled && userSettings.enabled;
+    const freeMonthlyLimit = userSettings.freeMonthlyLimit ?? settings.freeMonthlyLimit;
+    const freeUsed = getInteger(quota?.freeUsed);
     return {
-        freeRemaining: Math.max(0, AI_CHAT_FREE_MONTHLY_QUESTIONS - freeUsed),
-        freeMonthlyLimit: AI_CHAT_FREE_MONTHLY_QUESTIONS,
+        enabled,
+        freeRemaining: Math.max(0, freeMonthlyLimit - freeUsed),
+        freeMonthlyLimit,
         snowyCoins: wallet.balance,
         costPerQuestion: AI_CHAT_COST_PER_QUESTION,
     };
 }
 
 export async function reserveAIChatQuestion(
-    db: Firestore,
+    _db: Firestore,
     mongoDb: Db,
     userId: string
 ): Promise<AIChatReservation> {
     const month = getCurrentQuotaMonth();
-    const profileRef = userRef(db, userId);
-    const monthlyQuotaRef = quotaRef(db, userId, month);
     const reservationId = crypto.randomUUID();
-    const [profileSnapshot, wallet] = await Promise.all([
-        profileRef.get(),
-        getAIChatQuota(db, mongoDb, userId),
+    const [settings, userSettings, wallet] = await Promise.all([
+        getAIChatSettings(mongoDb),
+        getAIChatUserSettings(mongoDb, userId),
+        getOrCreateMonkoinWallet(mongoDb, userId),
     ]);
-    if (!profileSnapshot.exists) throw new MissingUserProfileError();
+    if (!settings.enabled || !userSettings.enabled) throw new Error("AI_CHAT_DISABLED");
+    const freeMonthlyLimit = userSettings.freeMonthlyLimit ?? settings.freeMonthlyLimit;
+    const quotas = mongoDb.collection<AIChatMongoQuota>("ai_chat_quotas");
+    const quotaId = mongoQuotaId(userId, month);
 
-    const reservation = await db.runTransaction(async (transaction) => {
-        const [profileSnapshot, quotaSnapshot] = await Promise.all([
-            transaction.get(profileRef),
-            transaction.get(monthlyQuotaRef),
-        ]);
-        if (!profileSnapshot.exists) throw new MissingUserProfileError();
-
-        const freeUsed = getInteger(quotaSnapshot.data()?.freeUsed);
-        const snowyCoins = wallet.snowyCoins;
-        const freeRemaining = Math.max(0, AI_CHAT_FREE_MONTHLY_QUESTIONS - freeUsed);
-
-        if (freeRemaining > 0) {
-            transaction.set(monthlyQuotaRef, {
-                freeUsed: freeUsed + 1,
-                updatedAt: FieldValue.serverTimestamp(),
-            }, { merge: true });
-            return {
-                userId,
-                month,
-                chargeType: "free" as const,
-                reservationId,
-                freeRemaining: freeRemaining - 1,
-                freeMonthlyLimit: AI_CHAT_FREE_MONTHLY_QUESTIONS,
-                snowyCoins,
-                costPerQuestion: AI_CHAT_COST_PER_QUESTION,
-            };
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const quota = await quotas.findOne({ _id: quotaId });
+        const freeUsed = getInteger(quota?.freeUsed);
+        if (freeUsed < freeMonthlyLimit) {
+            const updated = await quotas.updateOne(
+                { _id: quotaId, freeUsed: { $lt: freeMonthlyLimit } },
+                {
+                    $inc: { freeUsed: 1 },
+                    $set: { userId, month, updatedAt: new Date() },
+                    $setOnInsert: { paidQuestions: 0 },
+                },
+                { upsert: true }
+            );
+            if (updated.matchedCount === 1 || updated.upsertedCount === 1) {
+                const latestWallet = await getOrCreateMonkoinWallet(mongoDb, userId);
+                return {
+                    userId,
+                    month,
+                    chargeType: "free",
+                    reservationId,
+                    enabled: true,
+                    freeRemaining: Math.max(0, freeMonthlyLimit - freeUsed - 1),
+                    freeMonthlyLimit,
+                    snowyCoins: latestWallet.balance,
+                    costPerQuestion: AI_CHAT_COST_PER_QUESTION,
+                };
+            }
+            continue;
         }
 
-        if (snowyCoins < AI_CHAT_COST_PER_QUESTION) {
-            throw new InsufficientMonkoinsError(snowyCoins);
+        if (wallet.balance < AI_CHAT_COST_PER_QUESTION) {
+            throw new InsufficientMonkoinsError(wallet.balance);
         }
 
-        transaction.set(monthlyQuotaRef, {
-            paidQuestions: FieldValue.increment(1),
-            updatedAt: FieldValue.serverTimestamp(),
-        }, { merge: true });
-        return {
-            userId,
-            month,
-            chargeType: "coins" as const,
-            reservationId,
-            freeRemaining: 0,
-            freeMonthlyLimit: AI_CHAT_FREE_MONTHLY_QUESTIONS,
-            snowyCoins,
-            costPerQuestion: AI_CHAT_COST_PER_QUESTION,
-        };
-    });
-
-    if (reservation.chargeType === "free") return reservation;
-
-    try {
         const balance = await changeMonkoinBalance(
             mongoDb,
             userId,
@@ -146,58 +264,70 @@ export async function reserveAIChatQuestion(
             `AI_CHAT:${reservationId}`,
             "ai_chat_charge"
         );
-        return { ...reservation, snowyCoins: balance.balance };
-    } catch (error) {
-        await db.runTransaction(async transaction => {
-            const quotaSnapshot = await transaction.get(monthlyQuotaRef);
-            transaction.set(monthlyQuotaRef, {
-                paidQuestions: Math.max(0, getInteger(quotaSnapshot.data()?.paidQuestions) - 1),
-                updatedAt: FieldValue.serverTimestamp(),
-            }, { merge: true });
-        });
-        throw error;
+        await quotas.updateOne(
+            { _id: quotaId },
+            {
+                $set: { userId, month, updatedAt: new Date() },
+                $inc: { paidQuestions: 1 },
+                $setOnInsert: { freeUsed: freeUsed },
+            },
+            { upsert: true }
+        );
+        return {
+            userId,
+            month,
+            chargeType: "coins",
+            reservationId,
+            enabled: true,
+            freeRemaining: 0,
+            freeMonthlyLimit,
+            snowyCoins: balance.balance,
+            costPerQuestion: AI_CHAT_COST_PER_QUESTION,
+        };
     }
+
+    throw new Error("AI_CHAT_QUOTA_CONCURRENT_UPDATE_FAILED");
 }
 
 export async function refundAIChatQuestion(
-    db: Firestore,
+    _db: Firestore,
     mongoDb: Db,
     reservation: AIChatReservation
 ) {
-    const monthlyQuotaRef = quotaRef(db, reservation.userId, reservation.month);
+    const refunds = mongoDb.collection<AIChatMongoRefund>("ai_chat_refunds");
+    const refundClaim = await refunds.updateOne(
+        { _id: reservation.reservationId },
+        {
+            $setOnInsert: {
+                userId: reservation.userId,
+                month: reservation.month,
+                chargeType: reservation.chargeType,
+                createdAt: new Date(),
+            },
+        },
+        { upsert: true }
+    );
+    if (refundClaim.upsertedCount !== 1) return;
 
-    await db.runTransaction(async (transaction) => {
-        const refundRef = db.collection("ai_chat_refunds").doc(reservation.reservationId);
-        const [quotaSnapshot, refundSnapshot] = await Promise.all([
-            transaction.get(monthlyQuotaRef),
-            transaction.get(refundRef),
-        ]);
-        if (refundSnapshot.exists) return;
-        const quota = quotaSnapshot.data() || {};
-
-        if (reservation.chargeType === "free") {
-            transaction.set(monthlyQuotaRef, {
-                freeUsed: Math.max(0, getInteger(quota.freeUsed) - 1),
-                updatedAt: FieldValue.serverTimestamp(),
-            }, { merge: true });
-            transaction.create(refundRef, { userId: reservation.userId, createdAt: FieldValue.serverTimestamp() });
-            return;
-        }
-
-        transaction.set(monthlyQuotaRef, {
-            paidQuestions: Math.max(0, getInteger(quota.paidQuestions) - 1),
-            updatedAt: FieldValue.serverTimestamp(),
-        }, { merge: true });
-        transaction.create(refundRef, { userId: reservation.userId, createdAt: FieldValue.serverTimestamp() });
-    });
-
-    if (reservation.chargeType === "coins") {
-        await changeMonkoinBalance(
-            mongoDb,
-            reservation.userId,
-            AI_CHAT_COST_PER_QUESTION,
-            `AI_CHAT_REFUND:${reservation.reservationId}`,
-            "ai_chat_refund"
+    const quotaId = mongoQuotaId(reservation.userId, reservation.month);
+    const quotas = mongoDb.collection<AIChatMongoQuota>("ai_chat_quotas");
+    if (reservation.chargeType === "free") {
+        await quotas.updateOne(
+            { _id: quotaId },
+            { $inc: { freeUsed: -1 }, $set: { updatedAt: new Date() } }
         );
+        return;
     }
+
+    await quotas.updateOne(
+        { _id: quotaId },
+        { $inc: { paidQuestions: -1 }, $set: { updatedAt: new Date() } }
+    );
+    await changeMonkoinBalance(
+        mongoDb,
+        reservation.userId,
+        AI_CHAT_COST_PER_QUESTION,
+        `AI_CHAT_REFUND:${reservation.reservationId}`,
+        "ai_chat_refund"
+    );
 }

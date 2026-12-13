@@ -7,6 +7,8 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useRouter } from "next/navigation";
 import { Navbar } from "@/components/layout/Navbar";
 import { MaintenanceModeControl } from "@/components/admin/MaintenanceModeControl";
+import { AIChatModeControl } from "@/components/admin/AIChatModeControl";
+import { AIChatUserControl } from "@/components/admin/AIChatUserControl";
 import { AnnouncementManager } from "@/components/admin/AnnouncementManager";
 import { MonkoinPromoCodeManager } from "@/components/admin/MonkoinPromoCodeManager";
 import {
@@ -233,6 +235,7 @@ export default function AdminDashboardPage() {
                 </div>
 
                 <MaintenanceModeControl />
+                <AIChatModeControl />
 
                 {/* Content */}
                 {activeTab === 'announcements' && (
@@ -594,6 +597,7 @@ export default function AdminDashboardPage() {
                                                         {u.createdAt?.toDate ? u.createdAt.toDate().toLocaleDateString() : 'N/A'}
                                                     </td>
                                                     <td className="px-8 py-5 text-right space-x-2">
+                                                        <AIChatUserControl uid={u.uid} />
                                                         <Button
                                                             size="sm"
                                                             variant="ghost"

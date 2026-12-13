@@ -2,7 +2,7 @@
 import { translateUI } from "@/i18n/aiTranslation";
 
 import { FormEvent, useEffect, useRef, useState } from "react";
-import { MessageCircle, Send, Sparkles, X } from "lucide-react";
+import { Send, X } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -21,6 +21,7 @@ interface ChatQuota {
     snowyCoins: number;
     costPerQuestion: number;
     chargedCoins?: number;
+    enabled: boolean;
 }
 
 interface ChatResponse {
@@ -84,6 +85,13 @@ export function AIChatWidget() {
                 });
                 const result = await readApiJson<ChatQuota & { error?: string }>(response, language);
                 if (!response.ok) {
+                    if (result.error === "AI_CHAT_DISABLED") {
+                        if (!cancelled) {
+                            setQuotaState(null);
+                            setError(translateUI(language, "Chức năng AI hiện đang tạm vô hiệu hoá.", "AI chat is currently disabled."));
+                        }
+                        return;
+                    }
                     if (result.error === "MISSING_FIREBASE_SERVICE_ACCOUNT") {
                         if (!cancelled) {
                             setError(translateUI(language, "Thiếu FIREBASE_SERVICE_ACCOUNT_JSON trên máy chủ. Hãy cấu hình biến này rồi khởi động lại ứng dụng.", "FIREBASE_SERVICE_ACCOUNT_JSON is missing on the server. Configure it and restart the app."));
@@ -95,7 +103,12 @@ export function AIChatWidget() {
                     }
                     return;
                 }
-                if (!cancelled) setQuotaState({ userId: user.uid, quota: result });
+                if (!cancelled) {
+                    setQuotaState({ userId: user.uid, quota: result });
+                    if (result.enabled === false) {
+                        setError(translateUI(language, "Chức năng AI hiện đang tạm vô hiệu hoá.", "AI chat is currently disabled."));
+                    }
+                }
             } catch (quotaError) {
                 if (!cancelled) {
                     console.error("Could not load AI chat quota:", quotaError);
@@ -149,6 +162,13 @@ export function AIChatWidget() {
             const result = await readApiJson<ChatResponse>(response, language);
 
             if (!response.ok) {
+                if (result.error === "AI_CHAT_DISABLED") {
+                    setError(translateUI(language, "Chức năng AI hiện đang tạm vô hiệu hoá.", "AI chat is currently disabled."));
+                    setQuotaState((current) => current
+                        ? { ...current, quota: { ...current.quota, enabled: false } }
+                        : current);
+                    return;
+                }
                 if (result.error === "INSUFFICIENT_MONKOINS" && typeof result.balance === "number") {
                     const balance = result.balance;
                     setQuotaState((current) => current && current.userId === user.uid
@@ -220,7 +240,9 @@ export function AIChatWidget() {
                         {user && (
                             <div className="border-b border-zinc-200 bg-violet-50 px-4 py-2 text-xs text-zinc-700 dark:border-zinc-800 dark:bg-violet-950/30 dark:text-zinc-300">
                                 {quota
-                                    ? `${translateUI(language, "Lượt miễn phí tháng này", "Free this month")}: ${quota.freeRemaining}/${quota.freeMonthlyLimit} · ${quota.snowyCoins} Monkoins · ${quota.costPerQuestion} Monkoins/${translateUI(language, "câu thêm", "extra question")}`
+                                    ? quota.enabled === false
+                                        ? translateUI(language, "Chức năng AI đang tạm vô hiệu hoá.", "AI chat is currently disabled.")
+                                        : `${translateUI(language, "Lượt miễn phí tháng này", "Free this month")}: ${quota.freeRemaining}/${quota.freeMonthlyLimit} · ${quota.snowyCoins} Monkoins · ${quota.costPerQuestion} Monkoins/${translateUI(language, "câu thêm", "extra question")}`
                                     : (translateUI(language, "Đang tải hạn mức...", "Loading quota..."))}
                             </div>
                         )}
@@ -263,9 +285,9 @@ export function AIChatWidget() {
                                         placeholder={translateUI(language, "Nhập câu hỏi của bạn...", "Ask your question...")}
                                         aria-label={translateUI(language, "Câu hỏi cho AI", "Question for AI")}
                                         className="min-w-0 rounded-full bg-zinc-100 dark:bg-zinc-800"
-                                        disabled={isSending}
+                                        disabled={isSending || quota?.enabled === false}
                                     />
-                                    <Button type="submit" size="icon" aria-label={translateUI(language, "Gửi câu hỏi", "Send question")} disabled={!message.trim() || isSending} className="h-11 w-11 shrink-0 rounded-full bg-violet-600 text-white hover:bg-violet-700">
+                                    <Button type="submit" size="icon" aria-label={translateUI(language, "Gửi câu hỏi", "Send question")} disabled={!message.trim() || isSending || quota?.enabled === false} className="h-11 w-11 shrink-0 rounded-full bg-violet-600 text-white hover:bg-violet-700">
                                         <Send className="h-4 w-4" />
                                     </Button>
                                 </form>
