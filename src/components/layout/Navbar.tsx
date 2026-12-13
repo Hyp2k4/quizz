@@ -13,10 +13,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { NotificationInbox } from "@/components/quiz/NotificationInbox";
 import { ChevronDown, History } from "lucide-react";
 import { LustioMascot } from "@/components/character/LustioMascot";
-
 export function Navbar() {
     const { t, language, setLanguage } = useLanguage();
-    const { user, login, logout, isAdmin } = useAuth();
+    const { user, userData, login, logout, isAdmin, refreshUserData } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -94,11 +93,10 @@ export function Navbar() {
                                 key={link.name}
                                 href={link.href}
                                 aria-current={isLinkActive(link.href) ? "page" : undefined}
-                                className={`rounded-full px-3 py-2 text-sm font-semibold transition-colors ${
-                                    isLinkActive(link.href)
-                                        ? "bg-white text-sky-800 shadow-sm dark:bg-slate-800 dark:text-sky-200"
-                                        : "text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]"
-                                }`}
+                                className={`rounded-full px-3 py-2 text-sm font-semibold transition-colors ${isLinkActive(link.href)
+                                    ? "bg-white text-sky-800 shadow-sm dark:bg-slate-800 dark:text-sky-200"
+                                    : "text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]"
+                                    }`}
                             >
                                 {link.name}
                             </Link>
@@ -170,7 +168,7 @@ export function Navbar() {
                         <div className="flex items-center gap-2">
                             {user ? (
                                 <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-[rgb(var(--border))] relative">
-                                    <button 
+                                    <button
                                         onClick={() => setIsProfileOpen(!isProfileOpen)}
                                         className="flex items-center gap-2 p-1 pr-2 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
                                     >
@@ -197,8 +195,14 @@ export function Navbar() {
                                                     <div className="p-3 border-b dark:border-zinc-800 mb-2">
                                                         <p className="font-bold text-sm truncate">{user.displayName || "User"}</p>
                                                         <p className="text-[10px] text-zinc-500 truncate">{user.email}</p>
+                                                        <div className="h-px  my-2">
+                                                            <p className="text-sm font-bold  text-yellow-500">
+                                                                {userData?.snowyCoins ?? 0} Snowy Coins
+                                                            </p>
+                                                        </div>
+
                                                     </div>
-                                                    
+
                                                     <Link href="/review" onClick={() => setIsProfileOpen(false)}>
                                                         <button className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 transition-colors text-sm font-bold">
                                                             <History className="h-4 w-4" />
@@ -235,7 +239,7 @@ export function Navbar() {
                                                         </button>
                                                     </Link>
 
-                                                    <button 
+                                                    <button
                                                         onClick={() => { logout(); setIsProfileOpen(false); }}
                                                         className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-sm font-medium text-zinc-500"
                                                     >
@@ -308,11 +312,10 @@ export function Navbar() {
                                             key={link.name}
                                             href={link.href}
                                             aria-current={isLinkActive(link.href) ? "page" : undefined}
-                                            className={`flex items-center gap-3 rounded-xl p-3 transition-colors ${
-                                                isLinkActive(link.href)
-                                                    ? "bg-sky-100 font-bold text-sky-800 dark:bg-sky-900/50 dark:text-sky-200"
-                                                    : "font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                                            }`}
+                                            className={`flex items-center gap-3 rounded-xl p-3 transition-colors ${isLinkActive(link.href)
+                                                ? "bg-sky-100 font-bold text-sky-800 dark:bg-sky-900/50 dark:text-sky-200"
+                                                : "font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                                                }`}
                                         >
                                             <link.icon className={`h-5 w-5 ${isLinkActive(link.href) ? "" : "text-sky-500"}`} />
                                             {link.name}
@@ -361,7 +364,9 @@ export function Navbar() {
                                                 <div className="flex-1 overflow-hidden">
                                                     <p className="font-bold truncate">{user.displayName || "Học viên"}</p>
                                                     <p className="text-xs text-zinc-500 truncate">{user.email}</p>
-                                                </div>
+                                                    <p className="text-sm font-light text-zinc-400">
+                                                        {userData?.snowyCoins ?? 0} Snowy Coins
+                                                    </p>                                                </div>
                                             </div>
                                             <Button variant="destructive" className="w-full gap-2 rounded-xl" onClick={logout}>
                                                 <LogOut className="h-4 w-4" /> {t.navbar.logout}
