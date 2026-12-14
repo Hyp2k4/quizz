@@ -503,9 +503,7 @@ function PracticeContent({ params }: { params: Promise<{ subject: string }> }) {
         }
 
         if (userData && user) {
-            const earnedCoins = totalScoredQuestions > 0
-                ? Math.round((calculatedScore / totalScoredQuestions) * 1000)
-                : 0;
+            const earnedCoins = Math.max(0, Math.floor(calculatedScore));
             if (earnedCoins > 0) {
                 try {
                     const { earnMonkoins } = await import("@/services/monkoinService");

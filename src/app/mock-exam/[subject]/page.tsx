@@ -461,11 +461,9 @@ export default function MockExamPage({ params }: { params: Promise<{ subject: st
                 link: `/mock-exam/${encodeURIComponent(subject)}`
             });
 
-            // Award Monkoins
+            // Award Monkoins: 1 Monkoin per correct answer
             if (userData) {
-                const earnedCoins = totalScoredQuestions > 0
-                    ? Math.round((calculatedScore / totalScoredQuestions) * 1000)
-                    : 0;
+                const earnedCoins = Math.max(0, Math.floor(calculatedScore));
                 if (earnedCoins > 0) {
                     try {
                         const { earnMonkoins } = await import("@/services/monkoinService");
