@@ -30,7 +30,7 @@ export interface MonkoinPaymentRequest {
     userId: string;
     userEmail: string;
     userName: string;
-    packageId: MonkoinTopUpPackageId;
+    packageId: string;
     amount: number;
     coins: number;
     transferReference: string;
@@ -38,6 +38,18 @@ export interface MonkoinPaymentRequest {
     createdAt: string | Date;
     reviewedAt?: string | Date;
     promoCode?: string;
+    tier?: "vip" | "svip";
+    durationDays?: number;
+    membershipExpiresAt?: string | Date;
+    membershipTier?: "vip" | "svip";
+}
+
+export interface MonkoinPaymentRevenueStats {
+    totalRevenue: number;
+    approvedCount: number;
+    vip: { revenue: number; count: number };
+    svip: { revenue: number; count: number };
+    monkoins: { revenue: number; count: number };
 }
 
 interface CreateMonkoinPromoCodeInput {
@@ -103,7 +115,7 @@ export async function getMonkoinGiftNotifications(): Promise<MonkoinGiftNotifica
 }
 
 export async function createMonkoinPaymentRequest(
-    packageId: MonkoinTopUpPackageId,
+    packageId: MonkoinTopUpPackageId | string,
     transferReference: string
 ): Promise<{ requestId: string; status: MonkoinPaymentRequest["status"]; alreadySubmitted?: boolean }> {
     return requestMonkoinApi<{
@@ -123,6 +135,21 @@ export async function getMonkoinPaymentRequestsForAdmin(): Promise<MonkoinPaymen
         "GET"
     );
     return result.requests;
+}
+
+export async function getMonkoinPaymentStatsForAdmin(): Promise<{
+    summary: MonkoinPaymentRevenueStats;
+    totalRequests: number;
+    requests: MonkoinPaymentRequest[];
+}> {
+    return requestMonkoinApi<{
+        summary: MonkoinPaymentRevenueStats;
+        totalRequests: number;
+        requests: MonkoinPaymentRequest[];
+    } & ApiResponse>(
+        "/api/monkoins?scope=payment_stats",
+        "GET"
+    );
 }
 
 export async function reviewMonkoinPaymentRequest(

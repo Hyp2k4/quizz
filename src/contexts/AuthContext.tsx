@@ -17,6 +17,8 @@ export interface UserData {
     displayName: string;
     photoURL: string;
     role: string;
+    membershipExpiresAt?: string | Date | null;
+    membershipTier?: "vip" | "svip";
     gender?: 'male' | 'female';
     snowyCoins?: number;
     ownedCostumes?: string[];

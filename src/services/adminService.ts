@@ -17,6 +17,8 @@ export interface UserProfile {
     displayName: string;
     photoURL: string;
     role: 'user' | 'vip' | 'svip' | 'admin';
+    membershipExpiresAt?: any;
+    membershipTier?: 'vip' | 'svip';
     createdAt: any;
     lastLogin: any;
 }

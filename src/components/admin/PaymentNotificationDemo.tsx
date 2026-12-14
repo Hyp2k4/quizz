@@ -27,7 +27,7 @@ export function PaymentNotificationDemo({ users }: { users: UserProfile[] }) {
     const { user } = useAuth();
     const { language } = useLanguage();
     const [recipientUserId, setRecipientUserId] = useState("");
-    const [packageId, setPackageId] = useState<MonkoinTopUpPackageId>("popular");
+    const [packageId, setPackageId] = useState<MonkoinTopUpPackageId>("day-3");
     const [sending, setSending] = useState(false);
     const [lastReference, setLastReference] = useState("");
 

@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
-import { FirebaseAdminConfigError, getFirebaseAdmin } from "@/lib/firebaseAdmin";
+import { FirebaseAdminConfigError, getFirebaseAdmin, isConfiguredAdminEmail } from "@/lib/firebaseAdmin";
 import { getMongoDb } from "@/lib/mongodb";
 import {
+    ALL_MONKOIN_TOP_UP_PACKAGES,
     isMonkoinTopUpPackageId,
     MONKOIN_TOP_UP_PACKAGES,
     type MonkoinTopUpPackageId,
@@ -12,6 +13,8 @@ import {
     getOrCreateMonkoinWallet,
     redeemMonkoinCode,
 } from "@/services/monkoinMongoService";
+import { sendPaymentRequestEmail } from "@/lib/mail";
+import { DEFAULT_MEMBERSHIP_PACKAGES, MembershipPackage } from "@/lib/membershipPackages";
 
 export const runtime = "nodejs";
 
@@ -34,6 +37,7 @@ interface MongoPromoCode {
 type AuthenticatedUser = {
     uid: string;
     email?: string;
+    emailVerified: boolean;
     displayName?: string;
 };
 
@@ -43,10 +47,16 @@ interface MongoPaymentRequest {
     _id: string;
     userId: string;
     userEmail: string;
+    userEmailVerified?: boolean;
+    isAdminAtRequest?: boolean;
     userName: string;
-    packageId: MonkoinTopUpPackageId;
+    packageId: string;
     amount: number;
     coins: number;
+    tier?: "vip" | "svip";
+    durationDays?: number;
+    membershipExpiresAt?: Date;
+    membershipTier?: "vip" | "svip";
     transferReference: string;
     voucherCode: string;
     status: PaymentRequestStatus;
@@ -74,6 +84,7 @@ async function authenticate(request: Request): Promise<AuthenticatedUser | NextR
             return {
                 uid: decoded.uid,
                 email: decoded.email,
+                emailVerified: decoded.email_verified === true,
                 displayName: decoded.name,
             };
         } catch {
@@ -98,10 +109,19 @@ async function requireAdmin(request: Request): Promise<AuthenticatedUser | NextR
 
     try {
         const mongoDb = await getMongoDb();
-        const profile = await mongoDb.collection<MongoUserProfile>("users").findOne({ _id: authenticated.uid });
-        if (profile?.role !== "admin") {
-            return NextResponse.json({ error: "ADMIN_REQUIRED" }, { status: 403 });
+        const users = mongoDb.collection<MongoUserProfile>("users");
+        const profile = await users.findOne({ $or: [{ _id: authenticated.uid }, { uid: authenticated.uid }] });
+        if (profile?.role === "admin") return authenticated;
+
+        if (isConfiguredAdminEmail(authenticated.email, authenticated.emailVerified)) {
+            await users.updateOne(
+                { _id: authenticated.uid },
+                { $set: { role: "admin", uid: authenticated.uid, updatedAt: new Date() } },
+                { upsert: true }
+            );
+            return authenticated;
         }
+        return NextResponse.json({ error: "ADMIN_REQUIRED" }, { status: 403 });
     } catch (error) {
         console.error("Could not verify Monkoins administrator:", error);
         return NextResponse.json({ error: "MONKOINS_UNAVAILABLE" }, { status: 503 });
@@ -136,6 +156,84 @@ function generatePaymentVoucherCode() {
 
 export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
+    if (searchParams.get("scope") === "payment_stats") {
+        const user = await requireAdmin(request);
+        if (isResponse(user)) return user;
+
+        try {
+            const db = await getMongoDb();
+            const requests = db.collection<MongoPaymentRequest>("monkoin_payment_requests");
+            const [revenueGroups, recentRequests, totalRequests] = await Promise.all([
+                requests.aggregate<{
+                    _id: "vip" | "svip" | "monkoins";
+                    revenue: number;
+                    count: number;
+                }>([
+                    { $match: { status: "approved" } },
+                    {
+                        $project: {
+                            category: {
+                                $switch: {
+                                    branches: [
+                                        { case: { $eq: ["$tier", "vip"] }, then: "vip" },
+                                        { case: { $eq: ["$tier", "svip"] }, then: "svip" },
+                                        { case: { $regexMatch: { input: { $ifNull: ["$packageId", ""] }, regex: "^vip-" } }, then: "vip" },
+                                        { case: { $regexMatch: { input: { $ifNull: ["$packageId", ""] }, regex: "^svip-" } }, then: "svip" },
+                                        { case: { $in: ["$packageId", ["starter", "popular", "value", "day-3", "day-5", "day-7", "month-3", "month-6", "year-1"]] }, then: "monkoins" },
+                                    ],
+                                    default: "monkoins",
+                                },
+                            },
+                            amount: {
+                                $convert: {
+                                    input: "$amount",
+                                    to: "double",
+                                    onError: 0,
+                                    onNull: 0,
+                                },
+                            },
+                        },
+                    },
+                    { $group: { _id: "$category", revenue: { $sum: "$amount" }, count: { $sum: 1 } } },
+                ]).toArray(),
+                requests.find({})
+                    .sort({ createdAt: -1 })
+                    .limit(200)
+                    .toArray(),
+                requests.countDocuments({}),
+            ]);
+            const summary = {
+                totalRevenue: 0,
+                approvedCount: 0,
+                vip: { revenue: 0, count: 0 },
+                svip: { revenue: 0, count: 0 },
+                monkoins: { revenue: 0, count: 0 },
+            };
+            for (const group of revenueGroups) {
+                summary[group._id] = { revenue: group.revenue, count: group.count };
+                summary.totalRevenue += group.revenue;
+                summary.approvedCount += group.count;
+            }
+            return NextResponse.json({
+                summary,
+                totalRequests,
+                requests: recentRequests.map(({ _id, voucherCode, ...paymentRequest }) => ({
+                    id: _id,
+                    ...paymentRequest,
+                    ...(paymentRequest.status === "approved"
+                        && !paymentRequest.tier
+                        && !paymentRequest.packageId.startsWith("vip-")
+                        && !paymentRequest.packageId.startsWith("svip-")
+                        ? { promoCode: voucherCode }
+                        : {}),
+                })),
+            });
+        } catch (error) {
+            console.error("Could not load payment revenue statistics:", error);
+            return NextResponse.json({ error: "MONKOINS_UNAVAILABLE" }, { status: 503 });
+        }
+    }
+
     if (searchParams.get("scope") === "payment_requests") {
         const user = await requireAdmin(request);
         if (isResponse(user)) return user;
@@ -151,7 +249,12 @@ export async function GET(request: Request) {
                 requests: requests.map(({ _id, voucherCode, ...paymentRequest }) => ({
                     id: _id,
                     ...paymentRequest,
-                    ...(paymentRequest.status === "approved" ? { promoCode: voucherCode } : {}),
+                    ...(paymentRequest.status === "approved"
+                        && !paymentRequest.tier
+                        && !paymentRequest.packageId.startsWith("vip-")
+                        && !paymentRequest.packageId.startsWith("svip-")
+                        ? { promoCode: voucherCode }
+                        : {}),
                 })),
             });
         } catch (error) {
@@ -248,9 +351,32 @@ export async function POST(request: Request) {
             const transferReference = typeof body.transferReference === "string"
                 ? body.transferReference.trim().toUpperCase()
                 : "";
-            const packageItem = isMonkoinTopUpPackageId(body.packageId)
+            const monkoinPackage = isMonkoinTopUpPackageId(body.packageId)
                 ? MONKOIN_TOP_UP_PACKAGES.find(item => item.id === body.packageId)
                 : undefined;
+            const membershipPackage = typeof body.packageId === "string"
+                ? DEFAULT_MEMBERSHIP_PACKAGES.find(item => item.id === body.packageId)
+                : undefined;
+            let packageItem: { id: string; price: number; coins: number; label: string } | undefined = monkoinPackage
+                ? { ...monkoinPackage }
+                : undefined;
+            let membershipItem: MembershipPackage | undefined;
+
+            if (membershipPackage) {
+                const config = await mongoDb.collection<{ _id: string; packages: Record<string, { price: number; active: boolean }> }>("membership_package_config")
+                    .findOne({ _id: "current" });
+                const override = config?.packages[membershipPackage.id];
+                if (override && !override.active) {
+                    return NextResponse.json({ error: "MEMBERSHIP_PACKAGE_INACTIVE" }, { status: 409 });
+                }
+                membershipItem = { ...membershipPackage, price: override?.price ?? membershipPackage.price };
+                packageItem = {
+                    id: membershipItem.id,
+                    price: membershipItem.price,
+                    coins: 0,
+                    label: membershipItem.label,
+                };
+            }
             const referencePrefix = `MQ${user.uid.slice(0, 6).toUpperCase()}`;
             const referenceSuffix = transferReference.startsWith(referencePrefix)
                 ? transferReference.slice(referencePrefix.length)
@@ -260,14 +386,28 @@ export async function POST(request: Request) {
             }
 
             const requests = mongoDb.collection<MongoPaymentRequest>("monkoin_payment_requests");
+            const userProfile = await mongoDb.collection<MongoUserProfile>("users")
+                .findOne({ $or: [{ _id: user.uid }, { uid: user.uid }] });
+            const isAdminAtRequest = userProfile?.role === "admin"
+                || isConfiguredAdminEmail(user.email, user.emailVerified);
+            if (isConfiguredAdminEmail(user.email, user.emailVerified)) {
+                await mongoDb.collection<MongoUserProfile>("users").updateOne(
+                    { _id: user.uid },
+                    { $set: { role: "admin", uid: user.uid, updatedAt: new Date() } },
+                    { upsert: true }
+                );
+            }
             const requestRecord: MongoPaymentRequest = {
                 _id: transferReference,
                 userId: user.uid,
                 userEmail: user.email || "",
+                userEmailVerified: user.emailVerified,
+                isAdminAtRequest,
                 userName: user.displayName || user.email || "Học viên",
                 packageId: packageItem.id,
                 amount: packageItem.price,
                 coins: packageItem.coins,
+                ...(membershipItem ? { tier: membershipItem.tier, durationDays: membershipItem.durationDays } : {}),
                 transferReference,
                 voucherCode: generatePaymentVoucherCode(),
                 status: "pending",
@@ -276,6 +416,33 @@ export async function POST(request: Request) {
             };
             try {
                 await requests.insertOne(requestRecord);
+                try {
+                    const firebaseAdmin = getFirebaseAdmin();
+                    const admins = await firebaseAdmin.db.collection("users").where("role", "==", "admin").get();
+                    await Promise.all(admins.docs.map(adminDoc => firebaseAdmin.db.collection("notifications").add({
+                        userId: adminDoc.id,
+                        type: "payment_request",
+                        title: "Yêu cầu thanh toán mới",
+                        message: `${requestRecord.userName} đã gửi yêu cầu ${packageItem.label}: ${packageItem.price.toLocaleString("vi-VN")}đ. Mã: ${transferReference}`,
+                        link: "/admin/dashboard",
+                        read: false,
+                        createdAt: new Date(),
+                    })));
+                } catch (error) {
+                    console.error("Could not create admin payment notifications:", error);
+                }
+                const emailResult = await sendPaymentRequestEmail({
+                    userName: requestRecord.userName,
+                    userEmail: requestRecord.userEmail,
+                    packageLabel: packageItem.label,
+                    amount: packageItem.price,
+                    coins: packageItem.coins,
+                    transferReference,
+                    requestId: requestRecord._id,
+                });
+                if (!emailResult.success) {
+                    console.error("Payment request was saved but email notification was not sent:", emailResult.error);
+                }
                 return NextResponse.json({ requestId: requestRecord._id, status: requestRecord.status });
             } catch (error) {
                 if (error && typeof error === "object" && "code" in error && error.code === 11000) {
@@ -394,6 +561,53 @@ export async function POST(request: Request) {
                 return NextResponse.json({ error: "PAYMENT_REQUEST_ALREADY_REVIEWED" }, { status: 409 });
             }
 
+            if (requestRecord.tier && requestRecord.durationDays) {
+                const userProfile = await mongoDb.collection<{
+                    _id: string;
+                    role?: string;
+                    membershipExpiresAt?: Date;
+                    membershipTier?: "vip" | "svip";
+                }>("users").findOne({ _id: requestRecord.userId });
+                const existingExpiry = userProfile?.membershipExpiresAt
+                    ? new Date(userProfile.membershipExpiresAt)
+                    : null;
+                const canExtend = (userProfile?.role === requestRecord.tier || userProfile?.membershipTier === requestRecord.tier)
+                    && existingExpiry
+                    && existingExpiry.getTime() > Date.now();
+                const expiresAt = canExtend
+                    ? new Date(existingExpiry.getTime() + requestRecord.durationDays * 24 * 60 * 60 * 1000)
+                    : new Date(Date.now() + requestRecord.durationDays * 24 * 60 * 60 * 1000);
+                const effectiveRole = userProfile?.role === "admin" || requestRecord.isAdminAtRequest === true
+                    ? "admin"
+                    : requestRecord.tier;
+                await mongoDb.collection<{ _id: string; role?: string; membershipExpiresAt?: Date; membershipTier?: "vip" | "svip" }>("users").updateOne(
+                    { _id: requestRecord.userId },
+                    { $set: { role: effectiveRole, membershipTier: requestRecord.tier, membershipExpiresAt: expiresAt, updatedAt: new Date() } },
+                    { upsert: true }
+                );
+                try {
+                    await getFirebaseAdmin().db.collection("users").doc(requestRecord.userId).set(
+                        { role: effectiveRole, membershipTier: requestRecord.tier, membershipExpiresAt: expiresAt },
+                        { merge: true }
+                    );
+                } catch (error) {
+                    console.error("Could not sync membership role to Firestore:", error);
+                }
+                await requests.updateOne(
+                    { _id: requestId },
+                    {
+                        $set: {
+                            status: "approved",
+                            reviewedBy: adminUser.uid,
+                            reviewedAt: new Date(),
+                            updatedAt: new Date(),
+                            membershipExpiresAt: expiresAt,
+                        },
+                    }
+                );
+                return NextResponse.json({ status: "approved" });
+            }
+
             if (requestRecord.status === "pending") {
                 const reserved = await requests.updateOne(
                     { _id: requestId, status: "pending" },
@@ -416,7 +630,7 @@ export async function POST(request: Request) {
                 }
             }
 
-            const packageItem = MONKOIN_TOP_UP_PACKAGES.find(item => item.id === requestRecord.packageId);
+            const packageItem = ALL_MONKOIN_TOP_UP_PACKAGES.find(item => item.id === requestRecord.packageId);
             if (!packageItem || packageItem.price !== requestRecord.amount || packageItem.coins !== requestRecord.coins) {
                 await requests.updateOne(
                     { _id: requestId, status: "processing" },

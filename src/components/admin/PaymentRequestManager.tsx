@@ -44,11 +44,17 @@ export function PaymentRequestManager() {
 
     const reviewRequest = async (item: MonkoinPaymentRequest, decision: "approve" | "reject") => {
         const confirmed = decision === "approve"
-            ? window.confirm(translateUI(
+            ? window.confirm(item.tier
+                ? translateUI(
+                    language,
+                    `Bạn đã đối soát thành công ${item.amount.toLocaleString("vi-VN")}đ và muốn kích hoạt ${item.tier.toUpperCase()} trong ${item.durationDays} ngày cho khách này?`,
+                    `Have you verified the ${item.amount.toLocaleString("vi-VN")}đ transfer and want to activate ${item.tier.toUpperCase()} for ${item.durationDays} days?`
+                )
+                : translateUI(
                 language,
                 `Bạn đã đối soát thành công ${item.amount.toLocaleString("vi-VN")}đ và muốn tạo voucher ${item.coins.toLocaleString("vi-VN")} Monkoins cho khách này?`,
                 `Have you verified the ${item.amount.toLocaleString("vi-VN")}đ transfer and want to issue a ${item.coins.toLocaleString("vi-VN")} Monkoins voucher?`
-            ))
+                ))
             : window.confirm(translateUI(
                 language,
                 "Từ chối yêu cầu thanh toán này?",
@@ -130,7 +136,11 @@ export function PaymentRequestManager() {
                                     </p>
                                     <div className="mt-4 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
                                         <p><span className="text-[rgb(var(--muted-foreground))]">{translateUI(language, "Đã báo chuyển", "Reported transfer")}: </span><strong>{item.amount.toLocaleString("vi-VN")}đ</strong></p>
-                                        <p className="flex items-center gap-1.5"><Coins className="h-4 w-4 text-amber-500" /><strong>{item.coins.toLocaleString("vi-VN")} Monkoins</strong></p>
+                                        {item.tier ? (
+                                            <p className="flex items-center gap-1.5"><BadgeCheck className="h-4 w-4 text-sky-500" /><strong>{item.tier.toUpperCase()} · {item.durationDays} ngày</strong></p>
+                                        ) : (
+                                            <p className="flex items-center gap-1.5"><Coins className="h-4 w-4 text-amber-500" /><strong>{item.coins.toLocaleString("vi-VN")} Monkoins</strong></p>
+                                        )}
                                         <p className="font-mono text-xs"><span className="font-sans text-[rgb(var(--muted-foreground))]">{translateUI(language, "Nội dung", "Reference")}: </span>{item.transferReference}</p>
                                         <p className="flex items-center gap-1.5 text-xs text-[rgb(var(--muted-foreground))]"><Clock3 className="h-3.5 w-3.5" />{item.packageId}</p>
                                     </div>

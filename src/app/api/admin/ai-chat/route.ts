@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { FirebaseAdminConfigError, getFirebaseAdmin } from "@/lib/firebaseAdmin";
+import { FirebaseAdminConfigError, getFirebaseAdmin, isConfiguredAdminEmail } from "@/lib/firebaseAdmin";
 import { getMongoDb } from "@/lib/mongodb";
 import {
     getAIChatSettings,
@@ -16,13 +16,12 @@ async function requireAdmin(request: NextRequest) {
         const admin = getFirebaseAdmin();
         const decoded = await admin.auth.verifyIdToken(token);
         const mongoDb = await getMongoDb();
-        const mongoProfile = await mongoDb.collection<{ _id: string; role?: string }>("users")
-            .findOne({ _id: decoded.uid });
+        const users = mongoDb.collection<{ _id: string; uid?: string; role?: string }>("users");
+        const mongoProfile = await users.findOne({ $or: [{ _id: decoded.uid }, { uid: decoded.uid }] });
         if (mongoProfile?.role === "admin") return { uid: decoded.uid };
 
-        const firestoreProfile = await admin.db.collection("users").doc(decoded.uid).get();
-        if (firestoreProfile.exists && firestoreProfile.data()?.role === "admin") {
-            await mongoDb.collection<{ _id: string; role: string; uid: string; updatedAt: Date }>("users").updateOne(
+        if (isConfiguredAdminEmail(decoded.email, decoded.email_verified === true)) {
+            await users.updateOne(
                 { _id: decoded.uid },
                 { $set: { role: "admin", uid: decoded.uid, updatedAt: new Date() } },
                 { upsert: true }
