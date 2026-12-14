@@ -586,7 +586,7 @@ export async function POST(request: Request) {
 
     const action = body.action;
     let adminUser: AuthenticatedUser | null = null;
-    if (action === "create" || action === "deactivate" || action === "review_payment_request") {
+    if (action === "create" || action === "deactivate" || action === "review_payment_request" || action === "reset_monkoins") {
         const authorized = await requireAdmin(request);
         if (isResponse(authorized)) return authorized;
         adminUser = authorized;
@@ -1096,7 +1096,7 @@ export async function POST(request: Request) {
             const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
             const rewardType = body.rewardType === undefined ? "monkoins" : body.rewardType;
             const membershipTier = body.membershipTier;
-            const rawDurationDays = body.durationDays === undefined ? 365 : body.durationDays;
+            const rawDurationDays = body.durationDays;
             const maxRedemptions = body.maxRedemptions;
             let normalizedMembershipTier: MembershipTier | undefined;
             let normalizedDurationDays: number | undefined;
@@ -1177,6 +1177,108 @@ export async function POST(request: Request) {
             }
 
             return NextResponse.json({ code });
+        }
+
+        if (action === "reset_monkoins") {
+            if (!adminUser) return NextResponse.json({ error: "ADMIN_REQUIRED" }, { status: 403 });
+            const scope = body.scope === "user" ? "user" : body.scope === "all" ? "all" : null;
+            const targetUserId = typeof body.targetUserId === "string" ? body.targetUserId.trim() : "";
+            const resetPromoClaims = body.resetPromoClaims === true;
+
+            if (!scope || (scope === "user" && (!targetUserId || targetUserId.length > 128))) {
+                return NextResponse.json({ error: "INVALID_RESET_REQUEST" }, { status: 400 });
+            }
+
+            const wallets = mongoDb.collection<{
+                _id: string;
+                balance: number;
+                processedTransactionIds?: string[];
+                recentTransactions?: Array<{ id: string; delta: number; type: string; createdAt: Date }>;
+                updatedAt: Date;
+            }>("monkoin_wallets");
+            const usersCol = mongoDb.collection<MongoUserProfile>("users");
+            const promoCol = mongoDb.collection<MongoPromoCode>("monkoin_promo_codes");
+            const now = new Date();
+
+            if (scope === "user") {
+                const walletRes = await wallets.updateOne(
+                    { _id: targetUserId },
+                    {
+                        $set: {
+                            balance: 0,
+                            processedTransactionIds: [],
+                            recentTransactions: [],
+                            updatedAt: now,
+                        },
+                    }
+                );
+                await usersCol.updateOne(
+                    { _id: targetUserId },
+                    { $set: { snowyCoins: 0, updatedAt: now } }
+                );
+                try {
+                    await getFirebaseAdmin().db.collection("users").doc(targetUserId).set(
+                        { snowyCoins: 0 },
+                        { merge: true }
+                    );
+                } catch (error) {
+                    console.error("Could not reset Firestore snowyCoins for user:", error);
+                }
+                if (resetPromoClaims) {
+                    const affectedCodes = await promoCol
+                        .find({ rewardType: { $ne: "membership" }, claimedBy: targetUserId })
+                        .toArray();
+                    await Promise.all(affectedCodes.map(promo => {
+                        const nextClaimed = (promo.claimedBy || []).filter(id => id !== targetUserId);
+                        const nextCredited = (promo.creditedBy || []).filter(id => id !== targetUserId);
+                        return promoCol.updateOne(
+                            { _id: promo._id },
+                            {
+                                $set: {
+                                    claimedBy: nextClaimed,
+                                    creditedBy: nextCredited,
+                                    redemptionCount: nextClaimed.length,
+                                },
+                            }
+                        );
+                    }));
+                }
+                return NextResponse.json({ success: true, scope, affectedWallets: walletRes.matchedCount });
+            }
+
+            const walletRes = await wallets.updateMany(
+                {},
+                {
+                    $set: {
+                        balance: 0,
+                        processedTransactionIds: [],
+                        recentTransactions: [],
+                        updatedAt: now,
+                    },
+                }
+            );
+            await usersCol.updateMany({}, { $set: { snowyCoins: 0, updatedAt: now } });
+            try {
+                const firebaseAdmin = getFirebaseAdmin();
+                const snap = await firebaseAdmin.db.collection("users").get();
+                const docs = snap.docs;
+                for (let i = 0; i < docs.length; i += 400) {
+                    const batch = firebaseAdmin.db.batch();
+                    docs.slice(i, i + 400).forEach(docSnap => {
+                        batch.set(docSnap.ref, { snowyCoins: 0 }, { merge: true });
+                    });
+                    await batch.commit();
+                }
+            } catch (error) {
+                console.error("Could not batch reset Firestore snowyCoins:", error);
+            }
+            if (resetPromoClaims) {
+                await promoCol.updateMany(
+                    { rewardType: { $ne: "membership" } },
+                    { $set: { redemptionCount: 0, claimedBy: [], creditedBy: [] } }
+                );
+            }
+            return NextResponse.json({ success: true, scope, affectedWallets: walletRes.modifiedCount });
         }
 
         return NextResponse.json({ error: "INVALID_ACTION" }, { status: 400 });

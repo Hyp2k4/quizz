@@ -10,6 +10,7 @@ export const MEMBERSHIP_VOUCHER_DURATION_OPTIONS = [
     { days: 60, labelVi: "2 tháng (60 ngày)", labelEn: "2 months (60 days)" },
     { days: 90, labelVi: "3 tháng (90 ngày)", labelEn: "3 months (90 days)" },
     { days: 180, labelVi: "6 tháng (180 ngày)", labelEn: "6 months (180 days)" },
+    { days: 270, labelVi: "9 tháng (270 ngày)", labelEn: "9 months (270 days)" },
     { days: 365, labelVi: "1 năm (365 ngày)", labelEn: "1 year (365 days)" },
 ] as const;
 

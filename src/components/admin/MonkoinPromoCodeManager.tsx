@@ -1,19 +1,21 @@
 "use client";
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
-import { Copy, Gift, RefreshCw, Ticket, XCircle } from "lucide-react";
+import { AlertTriangle, Copy, Gift, RefreshCw, RotateCcw, Ticket, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { translateUI } from "@/i18n/aiTranslation";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import type { UserProfile } from "@/services/adminService";
 import {
     createMonkoinPromoCode,
     deactivateMonkoinPromoCode,
     generateMonkoinPromoCode,
     getMonkoinPromoCodesForAdmin,
+    resetMonkoins,
 } from "@/services/monkoinService";
 import type { MonkoinPromoCode } from "@/services/monkoinService";
 import {
@@ -24,7 +26,7 @@ import {
 } from "@/lib/membershipPackages";
 
 export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
-    const { user } = useAuth();
+    const { user, refreshUserData } = useAuth();
     const { language } = useLanguage();
     const [code, setCode] = useState("");
     const [reward, setReward] = useState("100");
@@ -33,11 +35,16 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
     const [maxRedemptions, setMaxRedemptions] = useState("100");
     const [rewardType, setRewardType] = useState<"monkoins" | "membership">("monkoins");
     const [membershipTier, setMembershipTier] = useState<"vip" | "svip">("vip");
-    const [durationPreset, setDurationPreset] = useState<string>("30");
+    const [durationPreset, setDurationPreset] = useState<string>("");
     const [customDurationDays, setCustomDurationDays] = useState<string>("30");
     const [codes, setCodes] = useState<MonkoinPromoCode[]>([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [resetScope, setResetScope] = useState<"all" | "user">("all");
+    const [resetTargetUserId, setResetTargetUserId] = useState("");
+    const [resetPromoClaims, setResetPromoClaims] = useState(true);
+    const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+    const [resetting, setResetting] = useState(false);
 
     const loadCodes = useCallback(async () => {
         setLoading(true);
@@ -60,6 +67,15 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
         if (!user) return;
         if (distribution === "personal" && !targetUserId) {
             toast.error(translateUI(language, "Hãy chọn người nhận code.", "Choose a recipient for this code."));
+            return;
+        }
+
+        if (rewardType === "membership" && !durationPreset) {
+            toast.error(translateUI(
+                language,
+                "Vui lòng chọn thời hạn voucher VIP/SVIP từ 1 tháng đến 1 năm.",
+                "Please select a VIP/SVIP voucher duration from 1 month to 1 year."
+            ));
             return;
         }
 
@@ -124,6 +140,32 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
         } catch (error) {
             console.error("Could not copy Monkoins promo code:", error);
             toast.error(translateUI(language, "Không thể sao chép code.", "Could not copy the code."));
+        }
+    };
+
+    const handleResetMonkoins = async () => {
+        if (resetScope === "user" && !resetTargetUserId) {
+            toast.error(translateUI(language, "Hãy chọn tài khoản cần reset Monkoins.", "Select an account to reset Monkoins."));
+            return;
+        }
+        setResetting(true);
+        try {
+            const result = await resetMonkoins({
+                scope: resetScope,
+                ...(resetScope === "user" ? { targetUserId: resetTargetUserId } : {}),
+                resetPromoClaims,
+            });
+            await Promise.all([loadCodes(), refreshUserData()]);
+            toast.success(translateUI(
+                language,
+                `Đã reset ${result.affectedWallets} ví Monkoins về 0 và sẵn sàng chạy lại.`,
+                `Reset ${result.affectedWallets} Monkoins wallet(s) to 0 and ready to run again.`
+            ));
+        } catch (error) {
+            console.error("Could not reset Monkoins:", error);
+            toast.error(translateUI(language, "Không thể reset Monkoins. Vui lòng thử lại.", "Could not reset Monkoins. Please try again."));
+        } finally {
+            setResetting(false);
         }
     };
 
@@ -209,12 +251,14 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
                                     </select>
                                 </label>
                                 <label className="space-y-2 text-sm font-bold">
-                                    <span>{translateUI(language, "Thời hạn", "Duration")}</span>
+                                    <span>{translateUI(language, "Thời hạn (1 tháng - 1 năm)", "Duration (1 month - 1 year)")}</span>
                                     <select
                                         value={durationPreset}
                                         onChange={event => setDurationPreset(event.target.value)}
+                                        required
                                         className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
                                     >
+                                        <option value="">{translateUI(language, "-- Chọn thời hạn --", "-- Select duration --")}</option>
                                         {MEMBERSHIP_VOUCHER_DURATION_OPTIONS.map(opt => (
                                             <option key={opt.days} value={String(opt.days)}>
                                                 {translateUI(language, opt.labelVi, opt.labelEn)}
@@ -351,6 +395,127 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
                     </div>
                 )}
             </section>
+
+            <Card className="rounded-3xl border-2 border-red-400/70 bg-red-50/40 dark:border-red-900/60 dark:bg-red-950/15">
+                <CardContent className="space-y-5 p-6 md:p-8">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div className="flex items-start gap-3">
+                            <div className="rounded-2xl bg-red-100 p-3 text-red-600 dark:bg-red-900/40 dark:text-red-300">
+                                <AlertTriangle className="h-6 w-6" />
+                            </div>
+                            <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <h2 className="text-xl font-black text-red-700 dark:text-red-300">
+                                        {translateUI(language, "Reset Monkoins & Chạy lại", "Reset Monkoins & Restart")}
+                                    </h2>
+                                    <span className="rounded-full bg-red-600 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-wider text-white">
+                                        {translateUI(language, "Cảnh báo", "Warning")}
+                                    </span>
+                                </div>
+                                <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
+                                    {translateUI(
+                                        language,
+                                        "Đặt lại số dư ví Monkoins về 0, xóa lịch sử giao dịch và cho phép chạy lại chương trình nhận code Monkoins.",
+                                        "Reset Monkoins wallet balances to 0, clear transaction history, and allow promo codes to run again."
+                                    )}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-2">
+                        <label className="space-y-2 text-sm font-bold">
+                            <span>{translateUI(language, "Phạm vi reset", "Reset scope")}</span>
+                            <select
+                                value={resetScope}
+                                onChange={event => setResetScope(event.target.value as "all" | "user")}
+                                className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
+                            >
+                                <option value="all">{translateUI(language, "Toàn bộ tài khoản (Hệ thống)", "All accounts (System-wide)")}</option>
+                                <option value="user">{translateUI(language, "Một tài khoản cụ thể", "Specific account")}</option>
+                            </select>
+                        </label>
+
+                        {resetScope === "user" && (
+                            <label className="space-y-2 text-sm font-bold">
+                                <span>{translateUI(language, "Tài khoản cần reset", "Account to reset")}</span>
+                                <select
+                                    value={resetTargetUserId}
+                                    onChange={event => setResetTargetUserId(event.target.value)}
+                                    className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
+                                >
+                                    <option value="">{translateUI(language, "Chọn tài khoản", "Select an account")}</option>
+                                    {users.map(item => (
+                                        <option key={item.uid} value={item.uid}>
+                                            {item.displayName || item.email} {item.email ? `(${item.email})` : ""}
+                                        </option>
+                                    ))}
+                                </select>
+                            </label>
+                        )}
+                    </div>
+
+                    <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold">
+                        <input
+                            type="checkbox"
+                            checked={resetPromoClaims}
+                            onChange={event => setResetPromoClaims(event.target.checked)}
+                            className="h-4 w-4 rounded accent-red-600"
+                        />
+                        <span>
+                            {translateUI(
+                                language,
+                                "Cho chạy lại lượt nhận code Monkoins (xóa lịch sử đã đổi để tài khoản nhận lại từ đầu)",
+                                "Re-enable Monkoins promo claims (reset redemption history so accounts can redeem again)"
+                            )}
+                        </span>
+                    </label>
+
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-red-200/70 pt-4 dark:border-red-900/40">
+                        <p className="flex items-center gap-2 text-xs font-bold text-red-700 dark:text-red-300">
+                            <AlertTriangle className="h-4 w-4 shrink-0" />
+                            {translateUI(
+                                language,
+                                "Thao tác này sẽ đưa số dư Monkoins về 0 và không thể hoàn tác.",
+                                "This action sets Monkoins balances to 0 and cannot be undone."
+                            )}
+                        </p>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={resetting || (resetScope === "user" && !resetTargetUserId)}
+                            onClick={() => setConfirmResetOpen(true)}
+                            className="gap-2"
+                        >
+                            <RotateCcw className={`h-4 w-4 ${resetting ? "animate-spin" : ""}`} />
+                            {resetting
+                                ? translateUI(language, "Đang reset...", "Resetting...")
+                                : translateUI(language, "Cảnh báo: Reset Monkoins & Chạy lại", "Warning: Reset Monkoins & Restart")}
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+
+            <ConfirmDialog
+                isOpen={confirmResetOpen}
+                variant="danger"
+                title={translateUI(language, "Xác nhận Reset Monkoins?", "Confirm Monkoins Reset?")}
+                description={resetScope === "all"
+                    ? translateUI(
+                        language,
+                        "CẢNH BÁO: Toàn bộ ví Monkoins của tất cả người dùng sẽ bị đặt về 0 và xóa lịch sử giao dịch. Bạn có chắc chắn muốn reset và chạy lại?",
+                        "WARNING: All user Monkoins wallets will be reset to 0 and transaction history cleared. Are you sure you want to reset and restart?"
+                    )
+                    : translateUI(
+                        language,
+                        `CẢNH BÁO: Ví Monkoins của ${getRecipientName(resetTargetUserId)} sẽ bị đặt về 0. Bạn có chắc chắn muốn tiếp tục?`,
+                        `WARNING: The Monkoins wallet for ${getRecipientName(resetTargetUserId)} will be set to 0. Continue?`
+                    )}
+                confirmText={translateUI(language, "Xác nhận Reset ngay", "Confirm Reset")}
+                cancelText={translateUI(language, "Hủy", "Cancel")}
+                onConfirm={() => void handleResetMonkoins()}
+                onCancel={() => setConfirmResetOpen(false)}
+            />
         </div>
     );
 }

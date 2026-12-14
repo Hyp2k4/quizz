@@ -252,3 +252,19 @@ export async function earnMonkoins(amount: number, eventId: string): Promise<num
     return result.balance;
 }
 
+export async function resetMonkoins(input: {
+    scope: "all" | "user";
+    targetUserId?: string;
+    resetPromoClaims?: boolean;
+}): Promise<{ success: boolean; scope: "all" | "user"; affectedWallets: number }> {
+    return requestMonkoinApi<{
+        success: boolean;
+        scope: "all" | "user";
+        affectedWallets: number;
+    } & ApiResponse>(
+        "/api/monkoins",
+        "POST",
+        { action: "reset_monkoins", ...input }
+    );
+}
+
