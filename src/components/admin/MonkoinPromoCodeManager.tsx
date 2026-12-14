@@ -16,6 +16,12 @@ import {
     getMonkoinPromoCodesForAdmin,
 } from "@/services/monkoinService";
 import type { MonkoinPromoCode } from "@/services/monkoinService";
+import {
+    formatMembershipDuration,
+    MAX_MEMBERSHIP_VOUCHER_DAYS,
+    MEMBERSHIP_VOUCHER_DURATION_OPTIONS,
+    MIN_MEMBERSHIP_VOUCHER_DAYS,
+} from "@/lib/membershipPackages";
 
 export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
     const { user } = useAuth();
@@ -27,6 +33,8 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
     const [maxRedemptions, setMaxRedemptions] = useState("100");
     const [rewardType, setRewardType] = useState<"monkoins" | "membership">("monkoins");
     const [membershipTier, setMembershipTier] = useState<"vip" | "svip">("vip");
+    const [durationPreset, setDurationPreset] = useState<string>("30");
+    const [customDurationDays, setCustomDurationDays] = useState<string>("30");
     const [codes, setCodes] = useState<MonkoinPromoCode[]>([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -55,15 +63,28 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
             return;
         }
 
+        const parsedDurationDays = durationPreset === "custom" ? Number(customDurationDays) : Number(durationPreset);
+        if (
+            rewardType === "membership"
+            && (!Number.isSafeInteger(parsedDurationDays) || parsedDurationDays < MIN_MEMBERSHIP_VOUCHER_DAYS || parsedDurationDays > MAX_MEMBERSHIP_VOUCHER_DAYS)
+        ) {
+            toast.error(translateUI(
+                language,
+                `Thời hạn voucher VIP/SVIP phải từ ${MIN_MEMBERSHIP_VOUCHER_DAYS} đến ${MAX_MEMBERSHIP_VOUCHER_DAYS} ngày (1 tháng - 1 năm).`,
+                `Membership voucher duration must be between ${MIN_MEMBERSHIP_VOUCHER_DAYS} and ${MAX_MEMBERSHIP_VOUCHER_DAYS} days.`
+            ));
+            return;
+        }
+
         setSaving(true);
         try {
             const createdCode = await createMonkoinPromoCode({
                 code,
                 reward: rewardType === "membership" ? 0 : Number(reward),
-                maxRedemptions: rewardType === "membership" || distribution === "personal" ? 1 : Number(maxRedemptions),
-                targetUserId: rewardType === "membership" || distribution === "personal" ? targetUserId : null,
+                maxRedemptions: distribution === "personal" ? 1 : Number(maxRedemptions),
+                targetUserId: distribution === "personal" ? targetUserId : null,
                 rewardType,
-                ...(rewardType === "membership" ? { membershipTier } : {}),
+                ...(rewardType === "membership" ? { membershipTier, durationDays: parsedDurationDays } : {}),
             });
             setCode("");
             toast.success(translateUI(
@@ -77,7 +98,9 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
             const codeError = error instanceof Error ? error.message : "";
             toast.error(codeError === "PROMO_CODE_ALREADY_EXISTS"
                 ? translateUI(language, "Code này đã tồn tại, hãy chọn code khác.", "That code already exists. Choose another.")
-                : translateUI(language, "Không thể tạo code Monkoins.", "Could not create the Monkoins code."));
+                : codeError === "INVALID_MEMBERSHIP_VOUCHER"
+                    ? translateUI(language, "Gói hoặc thời hạn VIP/SVIP không hợp lệ (30 - 365 ngày).", "Invalid VIP/SVIP tier or duration (30 - 365 days).")
+                    : translateUI(language, "Không thể tạo voucher.", "Could not create the voucher."));
         } finally {
             setSaving(false);
         }
@@ -132,14 +155,12 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
                             <select
                                 value={rewardType}
                                 onChange={event => {
-                                    const nextType = event.target.value as "monkoins" | "membership";
-                                    setRewardType(nextType);
-                                    if (nextType === "membership") setDistribution("personal");
+                                    setRewardType(event.target.value as "monkoins" | "membership");
                                 }}
                                 className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
                             >
                                 <option value="monkoins">{translateUI(language, "Monkoins", "Monkoins")}</option>
-                                <option value="membership">{translateUI(language, "VIP/SVIP 1 năm", "VIP/SVIP for 1 year")}</option>
+                                <option value="membership">{translateUI(language, "Gói VIP / SVIP (1 tháng - 1 năm)", "VIP / SVIP (1 month - 1 year)")}</option>
                             </select>
                         </label>
 
@@ -175,17 +196,49 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
                                 />
                             </label>
                         ) : (
-                            <label className="space-y-2 text-sm font-bold">
-                                <span>{translateUI(language, "Gói tặng", "Membership gift")}</span>
-                                <select
-                                    value={membershipTier}
-                                    onChange={event => setMembershipTier(event.target.value as "vip" | "svip")}
-                                    className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
-                                >
-                                    <option value="vip">VIP · 1 năm</option>
-                                    <option value="svip">SVIP · 1 năm</option>
-                                </select>
-                            </label>
+                            <div className="grid gap-3 sm:grid-cols-2">
+                                <label className="space-y-2 text-sm font-bold">
+                                    <span>{translateUI(language, "Gói tặng", "Membership tier")}</span>
+                                    <select
+                                        value={membershipTier}
+                                        onChange={event => setMembershipTier(event.target.value as "vip" | "svip")}
+                                        className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
+                                    >
+                                        <option value="vip">VIP</option>
+                                        <option value="svip">SVIP</option>
+                                    </select>
+                                </label>
+                                <label className="space-y-2 text-sm font-bold">
+                                    <span>{translateUI(language, "Thời hạn", "Duration")}</span>
+                                    <select
+                                        value={durationPreset}
+                                        onChange={event => setDurationPreset(event.target.value)}
+                                        className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
+                                    >
+                                        {MEMBERSHIP_VOUCHER_DURATION_OPTIONS.map(opt => (
+                                            <option key={opt.days} value={String(opt.days)}>
+                                                {translateUI(language, opt.labelVi, opt.labelEn)}
+                                            </option>
+                                        ))}
+                                        <option value="custom">{translateUI(language, "Tùy chỉnh (30 - 365 ngày)", "Custom (30 - 365 days)")}</option>
+                                    </select>
+                                </label>
+                                {durationPreset === "custom" && (
+                                    <label className="space-y-2 text-sm font-bold sm:col-span-2">
+                                        <span>{translateUI(language, "Số ngày hiệu lực (30 - 365)", "Duration in days (30 - 365)")}</span>
+                                        <input
+                                            type="number"
+                                            min={MIN_MEMBERSHIP_VOUCHER_DAYS}
+                                            max={MAX_MEMBERSHIP_VOUCHER_DAYS}
+                                            step="1"
+                                            required
+                                            value={customDurationDays}
+                                            onChange={event => setCustomDurationDays(event.target.value)}
+                                            className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
+                                        />
+                                    </label>
+                                )}
+                            </div>
                         )}
 
                         <label className="space-y-2 text-sm font-bold">
@@ -193,7 +246,6 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
                             <select
                                 value={distribution}
                                 onChange={event => setDistribution(event.target.value as "shared" | "personal")}
-                                disabled={rewardType === "membership"}
                                 className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
                             >
                                 <option value="shared">{translateUI(language, "Code dùng chung", "Shared code")}</option>
@@ -201,7 +253,7 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
                             </select>
                         </label>
 
-                        {distribution === "personal" || rewardType === "membership" ? (
+                        {distribution === "personal" ? (
                             <label className="space-y-2 text-sm font-bold">
                                 <span>{translateUI(language, "Người nhận", "Recipient")}</span>
                                 <select
@@ -269,10 +321,15 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
                                             <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${item.active ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300" : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800"}`}>
                                                 {item.active ? translateUI(language, "Đang hoạt động", "Active") : translateUI(language, "Đã tắt", "Inactive")}
                                             </span>
+                                            {item.rewardType === "membership" && (
+                                                <span className={`rounded-full px-2 py-0.5 text-xs font-black uppercase ${item.membershipTier === "svip" ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200" : "bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-200"}`}>
+                                                    {item.membershipTier || "VIP"}
+                                                </span>
+                                            )}
                                         </div>
                                         <p className="text-sm text-[rgb(var(--muted-foreground))]">
                                             {item.rewardType === "membership"
-                                                ? `${item.membershipTier?.toUpperCase() || "VIP"} · 1 năm`
+                                                ? `${(item.membershipTier || "vip").toUpperCase()} · ${formatMembershipDuration(item.durationDays, language)}${item.durationDays && item.durationDays !== 365 && item.durationDays % 30 !== 0 ? ` (${item.durationDays}d)` : ""}`
                                                 : `${item.reward} Monkoins`}
                                             {" · "}{item.redemptionCount}/{item.maxRedemptions} · {getRecipientName(item.targetUserId)}
                                         </p>

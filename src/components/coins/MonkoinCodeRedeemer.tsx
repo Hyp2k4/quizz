@@ -8,6 +8,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { translateUI } from "@/i18n/aiTranslation";
 import { Button } from "@/components/ui/Button";
 import { redeemMonkoinPromoCode } from "@/services/monkoinService";
+import { formatMembershipDuration } from "@/lib/membershipPackages";
 
 export function MonkoinCodeRedeemer({ compact = false }: { compact?: boolean }) {
     const { user, refreshUserData } = useAuth();
@@ -32,10 +33,27 @@ export function MonkoinCodeRedeemer({ compact = false }: { compact?: boolean }) 
             const result = await redeemMonkoinPromoCode(code);
             setCode("");
             if (result.alreadyRedeemed) {
-                toast.info(translateUI(
+                toast.info(result.membershipTier
+                    ? translateUI(
+                        language,
+                        `Voucher ${result.membershipTier.toUpperCase()} này đã được nhận trước đó.`,
+                        `This ${result.membershipTier.toUpperCase()} voucher was already redeemed.`
+                    )
+                    : translateUI(
+                        language,
+                        "Code này đã được nhận trước đó. Monkoins không bị cộng thêm lần nữa.",
+                        "This code was already redeemed. No additional Monkoins were added."
+                    ));
+            } else if (result.membershipTier) {
+                const tierLabel = result.membershipTier.toUpperCase();
+                const durationLabel = formatMembershipDuration(result.durationDays, language);
+                const expirySuffix = !result.perpetual && result.membershipExpiresAt
+                    ? ` (${translateUI(language, "đến", "until")} ${new Date(result.membershipExpiresAt).toLocaleDateString(language === "vi" ? "vi-VN" : "en-US")})`
+                    : "";
+                toast.success(translateUI(
                     language,
-                    "Code này đã được nhận trước đó. Monkoins không bị cộng thêm lần nữa.",
-                    "This code was already redeemed. No additional Monkoins were added."
+                    `Chúc mừng! Đã kích hoạt ${tierLabel} ${durationLabel}${expirySuffix}!`,
+                    `Activated ${tierLabel} for ${durationLabel}${expirySuffix}!`
                 ));
             } else {
                 toast.success(translateUI(language, `Bạn đã nhận được ${result.reward} Monkoins!`, `You received ${result.reward} Monkoins!`));
@@ -71,8 +89,12 @@ export function MonkoinCodeRedeemer({ compact = false }: { compact?: boolean }) 
                     : errorCode === "PROMO_CODE_NOT_FOR_YOU"
                         ? translateUI(language, "Code này không dành cho tài khoản của bạn.", "This code is not assigned to your account.")
                         : errorCode === "PROMO_CODE_INACTIVE"
-                            ? translateUI(language, "Code đã bị vô hiệu hóa.", "This code is no longer active.")
-                            : translateUI(language, "Không thể đổi code. Vui lòng kiểm tra lại.", "Could not redeem this code. Please check it and try again.");
+                        ? translateUI(language, "Code đã bị vô hiệu hóa.", "This code is no longer active.")
+                        : errorCode === "PROMO_CODE_HIGHER_TIER_ACTIVE"
+                            ? translateUI(language, "Tài khoản của bạn đang có gói SVIP còn hạn, không thể áp dụng voucher VIP thấp hơn.", "Your account already has an active SVIP membership.")
+                            : errorCode === "PROMO_CODE_INVALID_REWARD"
+                                ? translateUI(language, "Cấu hình phần thưởng của voucher không hợp lệ.", "This voucher has an invalid reward configuration.")
+                                : translateUI(language, "Không thể đổi code. Vui lòng kiểm tra lại.", "Could not redeem this code. Please check it and try again.");
             toast.error(message);
         } finally {
             redeemingRef.current = false;
@@ -87,7 +109,7 @@ export function MonkoinCodeRedeemer({ compact = false }: { compact?: boolean }) 
             <div className="min-w-0 flex-1">
                 <label htmlFor={inputId} className={`mb-2 flex items-center gap-2 font-black ${compact ? "text-xs" : "text-sm"}`}>
                     <Gift className="h-4 w-4 text-amber-500" />
-                    {translateUI(language, "Nhập code nhận Monkoins", "Redeem a Monkoins code")}
+                    {translateUI(language, "Nhập mã voucher / code quà tặng", "Redeem voucher / promo code")}
                 </label>
                 <input
                     id={inputId}

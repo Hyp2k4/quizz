@@ -32,13 +32,18 @@ function createTransferReference(userId: string) {
     return `MQ${userId.slice(0, 6).toUpperCase()}${suffix}`;
 }
 
-function getRemainingMembershipLabel(expiry: string | Date | { toDate: () => Date } | null | undefined) {
+function toExpiryDate(expiry: string | Date | { toDate: () => Date } | null | undefined): Date | null {
     if (!expiry) return null;
-    const expiryTime = typeof expiry === "object" && "toDate" in expiry
-        ? expiry.toDate().getTime()
-        : new Date(expiry).getTime();
-    if (!Number.isFinite(expiryTime) || expiryTime <= Date.now()) return null;
-    const remainingDays = Math.max(1, Math.ceil((expiryTime - Date.now()) / (24 * 60 * 60 * 1000)));
+    const date = typeof expiry === "object" && "toDate" in expiry
+        ? expiry.toDate()
+        : new Date(expiry);
+    return Number.isFinite(date.getTime()) ? date : null;
+}
+
+function getRemainingMembershipLabel(expiry: string | Date | { toDate: () => Date } | null | undefined) {
+    const expiryDate = toExpiryDate(expiry);
+    if (!expiryDate || expiryDate.getTime() <= Date.now()) return null;
+    const remainingDays = Math.max(1, Math.ceil((expiryDate.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
     return `${remainingDays} ngày`;
 }
 
@@ -51,7 +56,6 @@ export default function ShopPage() {
     const [requestState, setRequestState] = useState<"idle" | "sending" | "submitted">("idle");
     const [paymentRequestId, setPaymentRequestId] = useState("");
     const [membershipPackages, setMembershipPackages] = useState<(MembershipPackage & { active: boolean })[]>([]);
-    const [membershipTier, setMembershipTier] = useState<"vip" | "svip">("vip");
     const [membershipPeriod, setMembershipPeriod] = useState<MembershipPeriod>("day");
     const [selectedMembership, setSelectedMembership] = useState<(MembershipPackage & { active: boolean }) | null>(null);
     const [membershipRequestState, setMembershipRequestState] = useState<"idle" | "sending" | "submitted">("idle");
@@ -116,6 +120,8 @@ export default function ShopPage() {
     const selectPackage = (packageId: MonkoinTopUpPackageId) => {
         if (!user) return;
         setSelectedPackageId(packageId);
+        setSelectedMembership(null);
+        setMembershipQrExpiresAt(null);
         setTransferReference(createTransferReference(user.uid));
         setCopied(false);
         setRequestState("idle");
@@ -233,9 +239,9 @@ export default function ShopPage() {
                                 </p>
                             </div>
                         </div>
-                        {userData.role !== "admin" && userData.membershipExpiresAt && (
+                        {userData.role !== "admin" && toExpiryDate(userData.membershipExpiresAt) && (
                             <span className="hidden text-xs text-[rgb(var(--muted-foreground))] sm:block">
-                                Đến {new Date(userData.membershipExpiresAt).toLocaleDateString("vi-VN")}
+                                Đến {toExpiryDate(userData.membershipExpiresAt)!.toLocaleDateString("vi-VN")}
                             </span>
                         )}
                     </section>
@@ -343,7 +349,7 @@ export default function ShopPage() {
                                 className={`rounded-xl px-4 py-2 text-sm font-bold transition ${packagePeriod === period
                                     ? "bg-sky-600 text-white shadow-md"
                                     : "text-[rgb(var(--muted-foreground))] hover:bg-sky-50 hover:text-sky-700 dark:hover:bg-sky-950/40"
-                                }`}
+                                    }`}
                                 aria-pressed={packagePeriod === period}
                             >
                                 {label}
@@ -364,7 +370,7 @@ export default function ShopPage() {
                                     className={`group relative flex min-h-64 flex-col rounded-[2rem] border p-7 text-left transition duration-200 hover:-translate-y-1 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400/30 disabled:cursor-not-allowed disabled:opacity-60 ${selected
                                         ? "border-sky-500 bg-gradient-to-br from-sky-50 to-white shadow-[0_14px_36px_rgba(14,165,233,0.16)] ring-2 ring-sky-400/20 dark:from-sky-950/50 dark:to-[rgb(var(--card))]"
                                         : "border-[rgba(var(--border),0.18)] bg-[rgb(var(--card))]/80 shadow-[0_8px_24px_rgba(var(--shadow-rgb),0.06)] hover:border-sky-400/60"
-                                    } ${popular ? "md:scale-[1.025] md:shadow-[0_14px_36px_rgba(14,165,233,0.12)]" : ""}`}
+                                        } ${popular ? "md:scale-[1.025] md:shadow-[0_14px_36px_rgba(14,165,233,0.12)]" : ""}`}
                                 >
                                     {popular && (
                                         <span className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-gradient-to-r from-amber-400 to-orange-400 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-amber-950 shadow-md">

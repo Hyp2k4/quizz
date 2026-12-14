@@ -65,7 +65,7 @@ function getEffectiveMembershipRole(profile: { role?: string; membershipExpiresA
     const role = profile?.role || "user";
     if (role === "admin") return role;
     if (role !== "vip" && role !== "svip") return role;
-    const expiresAt = profile.membershipExpiresAt ? new Date(profile.membershipExpiresAt).getTime() : Number.NaN;
+    const expiresAt = profile?.membershipExpiresAt ? new Date(profile.membershipExpiresAt).getTime() : Number.NaN;
     return Number.isFinite(expiresAt) && expiresAt > Date.now() ? role : "user";
 }
 

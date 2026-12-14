@@ -6,7 +6,6 @@ import {
     ALL_MONKOIN_TOP_UP_PACKAGES,
     isMonkoinTopUpPackageId,
     MONKOIN_TOP_UP_PACKAGES,
-    type MonkoinTopUpPackageId,
 } from "@/lib/monkoinShop";
 import {
     changeMonkoinBalance,
@@ -264,6 +263,8 @@ async function redeemMembershipVoucher(
     ) {
         throw new Error("PROMO_CODE_INVALID_REWARD");
     }
+    const durationDays = promo.durationDays;
+    const membershipTier = promo.membershipTier;
     if (promo.targetUserId && promo.targetUserId !== user.uid) {
         throw new Error("PROMO_CODE_NOT_FOR_YOU");
     }
@@ -342,16 +343,22 @@ async function redeemMembershipVoucher(
         const plannedExpiry = isAdmin
             ? null
             : canExtend
-                ? new Date(existingExpiry.getTime() + promo.durationDays * 24 * 60 * 60 * 1000)
-                : new Date(Date.now() + promo.durationDays * 24 * 60 * 60 * 1000);
+                ? new Date(existingExpiry.getTime() + durationDays * 24 * 60 * 60 * 1000)
+                : new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
         const now = new Date();
+        function isMongoDuplicateKeyError(error: unknown): boolean {
+            return typeof error === "object"
+                && error !== null
+                && "code" in error
+                && (error as { code?: unknown }).code === 11000;
+        }
         try {
             await redemptions.insertOne({
                 _id: redemptionKey,
                 userId: user.uid,
                 code,
-                tier: promo.membershipTier,
-                durationDays: promo.durationDays,
+                tier: membershipTier,
+                durationDays,
                 membershipExpiresAt: plannedExpiry,
                 perpetual: isAdmin,
                 status: "processing",
@@ -359,7 +366,7 @@ async function redeemMembershipVoucher(
                 updatedAt: now,
             });
         } catch (error) {
-            if (!(error && typeof error === "object" && "code" in error && error.code === 11000)) {
+            if (!isMongoDuplicateKeyError(error)) {
                 throw error;
             }
         }
@@ -370,8 +377,8 @@ async function redeemMembershipVoucher(
     const entitlement = await applyMembershipEntitlement(
         mongoDb,
         user.uid,
-        promo.membershipTier,
-        promo.durationDays,
+        membershipTier,
+        durationDays,
         redemptionRecord.perpetual === true,
         redemptionRecord.membershipExpiresAt ?? null
     );
@@ -682,7 +689,10 @@ export async function POST(request: Request) {
                     requestId: requestRecord._id,
                 });
                 if (!emailResult.success) {
-                    console.error("Payment request was saved but email notification was not sent:", emailResult.error);
+                    console.error(
+                        "Payment request was saved but email notification was not sent:",
+                        "error" in emailResult ? emailResult.error : undefined
+                    );
                 }
                 return NextResponse.json({ requestId: requestRecord._id, status: requestRecord.status });
             } catch (error) {
@@ -1182,7 +1192,7 @@ export async function POST(request: Request) {
                     || errorCode === "PROMO_CODE_RETRY" ? 409
                     : errorCode.startsWith("PROMO_CODE_") || errorCode.startsWith("INVALID_")
                         || errorCode === "MONKOIN_BALANCE_LIMIT" ? 400
-                    : 503;
+                        : 503;
         if (status === 503) console.error("Monkoins operation failed:", error);
         const knownError = status === 503 ? "MONKOINS_OPERATION_FAILED" : errorCode;
         return NextResponse.json({ error: knownError }, { status });
