@@ -39,18 +39,26 @@ export const getAllQuizzesAdmin = async (): Promise<QuizData[]> => {
 
 export const updateUserRole = async (uid: string, role: 'user' | 'vip' | 'svip' | 'admin') => {
     const userRef = doc(db, "users", uid);
-    await updateDoc(userRef, { role });
+    const membershipExpiresAt = role === "vip" || role === "svip"
+        ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
+        : null;
+    await updateDoc(userRef, {
+        role,
+        membershipTier: role === "vip" || role === "svip" ? role : null,
+        membershipExpiresAt,
+    });
     const currentUser = auth.currentUser;
     if (currentUser) {
         const idToken = await currentUser.getIdToken();
-        await fetch("/api/admin/ai-chat", {
+        const response = await fetch("/api/admin/ai-chat", {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json",
                 Authorization: `Bearer ${idToken}`,
             },
-            body: JSON.stringify({ uid, role }),
+            body: JSON.stringify({ uid, role, membershipExpiresAt }),
         });
+        if (!response.ok) throw new Error("USER_ROLE_SYNC_FAILED");
     }
 };
 

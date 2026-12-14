@@ -1,27 +1,38 @@
 import { NextResponse } from "next/server";
 import { getFirebaseAdmin, FirebaseAdminConfigError, isConfiguredAdminEmail } from "@/lib/firebaseAdmin";
 import { getMongoDb } from "@/lib/mongodb";
-import { DEFAULT_MEMBERSHIP_PACKAGES, MembershipPackage } from "@/lib/membershipPackages";
+import {
+    DEFAULT_MEMBERSHIP_PACKAGES,
+    DEFAULT_MONKOINS_PER_1000_VND,
+    MembershipPackage,
+} from "@/lib/membershipPackages";
 
 export const runtime = "nodejs";
 
-async function getPackages() {
+async function getPackageConfig() {
     const db = await getMongoDb();
-    const config = await db.collection<{ _id: string; packages: Record<string, { price: number; active: boolean }> }>("membership_package_config")
+    const config = await db.collection<{
+        _id: string;
+        packages: Record<string, { price: number; active: boolean }>;
+        monkoinsPer1000Vnd?: number;
+    }>("membership_package_config")
         .findOne({ _id: "current" });
-    return DEFAULT_MEMBERSHIP_PACKAGES.map(item => {
+    return {
+        packages: DEFAULT_MEMBERSHIP_PACKAGES.map(item => {
         const override = config?.packages[item.id];
         return {
             ...item,
             price: override?.price ?? item.price,
             active: override?.active ?? true,
         };
-    });
+        }),
+        monkoinsPer1000Vnd: config?.monkoinsPer1000Vnd ?? DEFAULT_MONKOINS_PER_1000_VND,
+    };
 }
 
 export async function GET(request: Request) {
     try {
-        const packages = await getPackages();
+        const packageConfig = await getPackageConfig();
         const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
         if (token) {
             try {
@@ -30,20 +41,23 @@ export async function GET(request: Request) {
                 const db = await getMongoDb();
                 const profile = await db.collection<{ _id: string; uid?: string; role?: string }>("users")
                     .findOne({ $or: [{ _id: decoded.uid }, { uid: decoded.uid }] });
-                if (profile?.role === "admin") return NextResponse.json({ packages });
+                if (profile?.role === "admin") return NextResponse.json(packageConfig);
                 if (isConfiguredAdminEmail(decoded.email, decoded.email_verified === true)) {
                     await db.collection<{ _id: string; uid?: string; role?: string }>("users").updateOne(
                         { _id: decoded.uid },
                         { $set: { role: "admin", uid: decoded.uid, updatedAt: new Date() } },
                         { upsert: true }
                     );
-                    return NextResponse.json({ packages });
+                    return NextResponse.json(packageConfig);
                 }
             } catch {
                 // Public package loading remains available to unauthenticated users.
             }
         }
-        return NextResponse.json({ packages: packages.filter(item => item.active) });
+        return NextResponse.json({
+            ...packageConfig,
+            packages: packageConfig.packages.filter(item => item.active),
+        });
     } catch (error) {
         console.error("Could not load membership packages:", error);
         return NextResponse.json({ error: "MEMBERSHIP_PACKAGES_UNAVAILABLE" }, { status: 503 });
@@ -71,9 +85,17 @@ export async function PUT(request: Request) {
             );
         }
 
-        const body = await request.json() as { packages?: unknown };
+        const body = await request.json() as { packages?: unknown; monkoinsPer1000Vnd?: unknown };
         if (!body.packages || typeof body.packages !== "object" || Array.isArray(body.packages)) {
             return NextResponse.json({ error: "INVALID_MEMBERSHIP_PACKAGE_CONFIG" }, { status: 400 });
+        }
+        if (
+            typeof body.monkoinsPer1000Vnd !== "number"
+            || !Number.isSafeInteger(body.monkoinsPer1000Vnd)
+            || body.monkoinsPer1000Vnd < 1
+            || body.monkoinsPer1000Vnd > 100_000
+        ) {
+            return NextResponse.json({ error: "INVALID_MEMBERSHIP_MONKOIN_RATE" }, { status: 400 });
         }
 
         const incoming = body.packages as Record<string, unknown>;
@@ -94,9 +116,13 @@ export async function PUT(request: Request) {
             packages[item.id] = { price: record.price, active: record.active };
         }
 
-        await db.collection<{ _id: string; packages: Record<string, { price: number; active: boolean }> }>("membership_package_config").updateOne(
+        await db.collection<{
+            _id: string;
+            packages: Record<string, { price: number; active: boolean }>;
+            monkoinsPer1000Vnd?: number;
+        }>("membership_package_config").updateOne(
             { _id: "current" },
-            { $set: { packages, updatedAt: new Date(), updatedBy: decoded.uid } },
+            { $set: { packages, monkoinsPer1000Vnd: body.monkoinsPer1000Vnd, updatedAt: new Date(), updatedBy: decoded.uid } },
             { upsert: true }
         );
         return NextResponse.json({ success: true });

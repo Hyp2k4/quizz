@@ -25,6 +25,8 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
     const [distribution, setDistribution] = useState<"shared" | "personal">("shared");
     const [targetUserId, setTargetUserId] = useState("");
     const [maxRedemptions, setMaxRedemptions] = useState("100");
+    const [rewardType, setRewardType] = useState<"monkoins" | "membership">("monkoins");
+    const [membershipTier, setMembershipTier] = useState<"vip" | "svip">("vip");
     const [codes, setCodes] = useState<MonkoinPromoCode[]>([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -57,9 +59,11 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
         try {
             const createdCode = await createMonkoinPromoCode({
                 code,
-                reward: Number(reward),
-                maxRedemptions: distribution === "personal" ? 1 : Number(maxRedemptions),
-                targetUserId: distribution === "personal" ? targetUserId : null,
+                reward: rewardType === "membership" ? 0 : Number(reward),
+                maxRedemptions: rewardType === "membership" || distribution === "personal" ? 1 : Number(maxRedemptions),
+                targetUserId: rewardType === "membership" || distribution === "personal" ? targetUserId : null,
+                rewardType,
+                ...(rewardType === "membership" ? { membershipTier } : {}),
             });
             setCode("");
             toast.success(translateUI(
@@ -115,7 +119,7 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
                             <Gift className="h-6 w-6" />
                         </div>
                         <div>
-                            <h2 className="text-2xl font-black">{translateUI(language, "Tạo code Monkoins", "Create a Monkoins code")}</h2>
+                            <h2 className="text-2xl font-black">{translateUI(language, "Tạo voucher Monkoins / VIP / SVIP", "Create a Monkoins / VIP / SVIP voucher")}</h2>
                             <p className="text-sm text-[rgb(var(--muted-foreground))]">
                                 {translateUI(language, "Mỗi tài khoản chỉ nhận mỗi code một lần. Code riêng chỉ dùng được một lần.", "Each account can redeem a code once. Personal codes can be used once.")}
                             </p>
@@ -123,6 +127,22 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
                     </div>
 
                     <form onSubmit={handleCreate} className="grid gap-5 md:grid-cols-2">
+                        <label className="space-y-2 text-sm font-bold">
+                            <span>{translateUI(language, "Quyền lợi voucher", "Voucher reward")}</span>
+                            <select
+                                value={rewardType}
+                                onChange={event => {
+                                    const nextType = event.target.value as "monkoins" | "membership";
+                                    setRewardType(nextType);
+                                    if (nextType === "membership") setDistribution("personal");
+                                }}
+                                className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
+                            >
+                                <option value="monkoins">{translateUI(language, "Monkoins", "Monkoins")}</option>
+                                <option value="membership">{translateUI(language, "VIP/SVIP 1 năm", "VIP/SVIP for 1 year")}</option>
+                            </select>
+                        </label>
+
                         <label className="space-y-2 text-sm font-bold">
                             <span>{translateUI(language, "Code", "Code")}</span>
                             <div className="flex gap-2">
@@ -140,25 +160,40 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
                             </div>
                         </label>
 
-                        <label className="space-y-2 text-sm font-bold">
-                            <span>{translateUI(language, "Số Monkoins thưởng", "Monkoins reward")}</span>
-                            <input
-                                type="number"
-                                min="1"
-                                max="1000000"
-                                step="1"
-                                required
-                                value={reward}
-                                onChange={event => setReward(event.target.value)}
-                                className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
-                            />
-                        </label>
+                        {rewardType === "monkoins" ? (
+                            <label className="space-y-2 text-sm font-bold">
+                                <span>{translateUI(language, "Số Monkoins thưởng", "Monkoins reward")}</span>
+                                <input
+                                    type="number"
+                                    min="1"
+                                    max="1000000"
+                                    step="1"
+                                    required
+                                    value={reward}
+                                    onChange={event => setReward(event.target.value)}
+                                    className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
+                                />
+                            </label>
+                        ) : (
+                            <label className="space-y-2 text-sm font-bold">
+                                <span>{translateUI(language, "Gói tặng", "Membership gift")}</span>
+                                <select
+                                    value={membershipTier}
+                                    onChange={event => setMembershipTier(event.target.value as "vip" | "svip")}
+                                    className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
+                                >
+                                    <option value="vip">VIP · 1 năm</option>
+                                    <option value="svip">SVIP · 1 năm</option>
+                                </select>
+                            </label>
+                        )}
 
                         <label className="space-y-2 text-sm font-bold">
                             <span>{translateUI(language, "Loại code", "Code type")}</span>
                             <select
                                 value={distribution}
                                 onChange={event => setDistribution(event.target.value as "shared" | "personal")}
+                                disabled={rewardType === "membership"}
                                 className="w-full rounded-xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] px-4 py-3"
                             >
                                 <option value="shared">{translateUI(language, "Code dùng chung", "Shared code")}</option>
@@ -166,7 +201,7 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
                             </select>
                         </label>
 
-                        {distribution === "personal" ? (
+                        {distribution === "personal" || rewardType === "membership" ? (
                             <label className="space-y-2 text-sm font-bold">
                                 <span>{translateUI(language, "Người nhận", "Recipient")}</span>
                                 <select
@@ -236,7 +271,10 @@ export function MonkoinPromoCodeManager({ users }: { users: UserProfile[] }) {
                                             </span>
                                         </div>
                                         <p className="text-sm text-[rgb(var(--muted-foreground))]">
-                                            {item.reward} Monkoins · {item.redemptionCount}/{item.maxRedemptions} · {getRecipientName(item.targetUserId)}
+                                            {item.rewardType === "membership"
+                                                ? `${item.membershipTier?.toUpperCase() || "VIP"} · 1 năm`
+                                                : `${item.reward} Monkoins`}
+                                            {" · "}{item.redemptionCount}/{item.maxRedemptions} · {getRecipientName(item.targetUserId)}
                                         </p>
                                     </div>
                                     <div className="flex shrink-0 gap-2">

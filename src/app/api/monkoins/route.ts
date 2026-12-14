@@ -14,7 +14,16 @@ import {
     redeemMonkoinCode,
 } from "@/services/monkoinMongoService";
 import { sendPaymentRequestEmail } from "@/lib/mail";
-import { DEFAULT_MEMBERSHIP_PACKAGES, MembershipPackage } from "@/lib/membershipPackages";
+import {
+    DEFAULT_MEMBERSHIP_PACKAGES,
+    DEFAULT_MONKOINS_PER_1000_VND,
+    formatMembershipDuration,
+    getMembershipMonkoinCost,
+    isValidMembershipVoucherDurationDays,
+    MAX_MEMBERSHIP_VOUCHER_DAYS,
+    MembershipPackage,
+    MembershipTier,
+} from "@/lib/membershipPackages";
 
 export const runtime = "nodejs";
 
@@ -32,6 +41,12 @@ interface MongoPromoCode {
     creditedBy?: string[];
     notificationRead?: boolean;
     paymentRequestId?: string;
+    rewardType?: "monkoins" | "membership";
+    membershipTier?: MembershipTier;
+    durationDays?: number;
+    membershipExpiresAt?: Date | null;
+    membershipPerpetual?: boolean;
+    membershipEntitlementPrepared?: boolean;
 }
 
 type AuthenticatedUser = {
@@ -55,7 +70,8 @@ interface MongoPaymentRequest {
     coins: number;
     tier?: "vip" | "svip";
     durationDays?: number;
-    membershipExpiresAt?: Date;
+    membershipExpiresAt?: Date | null;
+    membershipPerpetual?: boolean;
     membershipTier?: "vip" | "svip";
     transferReference: string;
     voucherCode: string;
@@ -71,6 +87,35 @@ interface MongoUserProfile {
     uid?: string;
     role?: string;
     snowyCoins?: number;
+    membershipTier?: MembershipTier;
+    membershipExpiresAt?: Date | null;
+}
+
+interface MongoMembershipPurchase {
+    _id: string;
+    userId: string;
+    packageId: string;
+    tier: MembershipTier;
+    coinsCharged: number;
+    status: "processing" | "complete";
+    membershipExpiresAt?: Date | null;
+    perpetual?: boolean;
+    expiryPrepared?: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+interface MongoMembershipRedemption {
+    _id: string;
+    userId: string;
+    code: string;
+    tier: MembershipTier;
+    durationDays: number;
+    membershipExpiresAt?: Date | null;
+    perpetual?: boolean;
+    status: "processing" | "complete";
+    createdAt: Date;
+    updatedAt: Date;
 }
 
 async function authenticate(request: Request): Promise<AuthenticatedUser | NextResponse> {
@@ -152,6 +197,200 @@ function generatePaymentVoucherCode() {
     const bytes = randomBytes(10);
     const suffix = Array.from(bytes, value => alphabet[value % alphabet.length]).join("");
     return `MONKO-${suffix}`;
+}
+
+async function applyMembershipEntitlement(
+    mongoDb: Awaited<ReturnType<typeof getMongoDb>>,
+    userId: string,
+    tier: MembershipTier,
+    durationDays: number,
+    isPermanentAdmin: boolean,
+    fixedExpiry?: Date | null
+) {
+    const users = mongoDb.collection<MongoUserProfile>("users");
+    const profile = await users.findOne({ $or: [{ _id: userId }, { uid: userId }] });
+    const permanent = isPermanentAdmin || profile?.role === "admin";
+    const existingExpiry = profile?.membershipExpiresAt
+        ? new Date(profile.membershipExpiresAt)
+        : null;
+    const canExtend = !permanent
+        && (profile?.membershipTier === tier || profile?.role === tier)
+        && existingExpiry
+        && existingExpiry.getTime() > Date.now();
+    const expiresAt = permanent
+        ? null
+        : fixedExpiry !== undefined
+            ? fixedExpiry
+            : canExtend
+                ? new Date(existingExpiry.getTime() + durationDays * 24 * 60 * 60 * 1000)
+                : new Date(Date.now() + durationDays * 24 * 60 * 60 * 1000);
+    const role = permanent ? "admin" : tier;
+
+    await users.updateOne(
+        { _id: userId },
+        { $set: { role, membershipTier: tier, membershipExpiresAt: expiresAt, updatedAt: new Date() } },
+        { upsert: true }
+    );
+    try {
+        await getFirebaseAdmin().db.collection("users").doc(userId).set(
+            { role, membershipTier: tier, membershipExpiresAt: expiresAt },
+            { merge: true }
+        );
+    } catch (error) {
+        console.error("Could not sync membership entitlement to Firestore:", error);
+    }
+
+    return { role, membershipTier: tier, membershipExpiresAt: expiresAt, perpetual: permanent };
+}
+
+async function redeemMembershipVoucher(
+    mongoDb: Awaited<ReturnType<typeof getMongoDb>>,
+    user: AuthenticatedUser,
+    code: string
+) {
+    const promoCodes = mongoDb.collection<MongoPromoCode>("monkoin_promo_codes");
+    const redemptions = mongoDb.collection<MongoMembershipRedemption>("monkoin_membership_redemptions");
+    const redemptionKey = `${user.uid}:${code}`;
+
+    let promo = await promoCodes.findOne({ _id: code });
+    if (!promo) throw new Error("PROMO_CODE_NOT_FOUND");
+    if (
+        promo.rewardType !== "membership"
+        || (promo.membershipTier !== "vip" && promo.membershipTier !== "svip")
+        || typeof promo.durationDays !== "number"
+        || !Number.isSafeInteger(promo.durationDays)
+        || promo.durationDays < 1
+        || promo.durationDays > MAX_MEMBERSHIP_VOUCHER_DAYS
+    ) {
+        throw new Error("PROMO_CODE_INVALID_REWARD");
+    }
+    if (promo.targetUserId && promo.targetUserId !== user.uid) {
+        throw new Error("PROMO_CODE_NOT_FOR_YOU");
+    }
+
+    const existingRedemption = await redemptions.findOne({ _id: redemptionKey });
+    if (existingRedemption?.status === "complete" || promo.creditedBy?.includes(user.uid)) {
+        if (existingRedemption?.status === "complete" && !promo.creditedBy?.includes(user.uid)) {
+            await promoCodes.updateOne({ _id: code }, { $addToSet: { creditedBy: user.uid } });
+        }
+        return {
+            reward: 0,
+            alreadyRedeemed: true,
+            membershipTier: promo.membershipTier,
+            durationDays: promo.durationDays,
+            perpetual: existingRedemption?.perpetual ?? promo.membershipPerpetual === true,
+            membershipExpiresAt: existingRedemption?.membershipExpiresAt ?? promo.membershipExpiresAt ?? null,
+        };
+    }
+
+    const userProfile = await mongoDb.collection<MongoUserProfile>("users")
+        .findOne({ $or: [{ _id: user.uid }, { uid: user.uid }] });
+    const isAdmin = userProfile?.role === "admin" || isConfiguredAdminEmail(user.email, user.emailVerified);
+    const existingExpiry = userProfile?.membershipExpiresAt
+        ? new Date(userProfile.membershipExpiresAt)
+        : null;
+    const hasActiveSvip = !isAdmin
+        && (userProfile?.role === "svip" || userProfile?.membershipTier === "svip")
+        && (!existingExpiry || existingExpiry.getTime() > Date.now());
+    if (promo.membershipTier === "vip" && hasActiveSvip && !promo.claimedBy?.includes(user.uid)) {
+        throw new Error("PROMO_CODE_HIGHER_TIER_ACTIVE");
+    }
+
+    if (!promo.claimedBy?.includes(user.uid)) {
+        if (promo.active !== true) throw new Error("PROMO_CODE_INACTIVE");
+        if (
+            !Number.isSafeInteger(promo.maxRedemptions)
+            || promo.maxRedemptions < 1
+            || !Number.isSafeInteger(promo.redemptionCount)
+            || promo.redemptionCount < 0
+        ) {
+            throw new Error("INVALID_PROMO_CODE");
+        }
+        if (promo.redemptionCount >= promo.maxRedemptions) {
+            throw new Error("PROMO_CODE_EXHAUSTED");
+        }
+
+        const claimed = await promoCodes.updateOne(
+            {
+                _id: code,
+                active: true,
+                ...(promo.targetUserId ? { targetUserId: user.uid } : {}),
+                redemptionCount: promo.redemptionCount,
+                claimedBy: { $ne: user.uid },
+            },
+            { $inc: { redemptionCount: 1 }, $addToSet: { claimedBy: user.uid } }
+        );
+        if (claimed.modifiedCount !== 1) {
+            promo = await promoCodes.findOne({ _id: code });
+            if (!promo) throw new Error("PROMO_CODE_NOT_FOUND");
+            if (!promo.claimedBy?.includes(user.uid)) {
+                if (!promo.active) throw new Error("PROMO_CODE_INACTIVE");
+                if (promo.redemptionCount >= promo.maxRedemptions) {
+                    throw new Error("PROMO_CODE_EXHAUSTED");
+                }
+                throw new Error("PROMO_CODE_RETRY");
+            }
+        }
+    }
+
+    let redemptionRecord = existingRedemption;
+    if (!redemptionRecord) {
+        const canExtend = !isAdmin
+            && (userProfile?.membershipTier === promo.membershipTier || userProfile?.role === promo.membershipTier)
+            && existingExpiry
+            && existingExpiry.getTime() > Date.now();
+        const plannedExpiry = isAdmin
+            ? null
+            : canExtend
+                ? new Date(existingExpiry.getTime() + promo.durationDays * 24 * 60 * 60 * 1000)
+                : new Date(Date.now() + promo.durationDays * 24 * 60 * 60 * 1000);
+        const now = new Date();
+        try {
+            await redemptions.insertOne({
+                _id: redemptionKey,
+                userId: user.uid,
+                code,
+                tier: promo.membershipTier,
+                durationDays: promo.durationDays,
+                membershipExpiresAt: plannedExpiry,
+                perpetual: isAdmin,
+                status: "processing",
+                createdAt: now,
+                updatedAt: now,
+            });
+        } catch (error) {
+            if (!(error && typeof error === "object" && "code" in error && error.code === 11000)) {
+                throw error;
+            }
+        }
+        redemptionRecord = await redemptions.findOne({ _id: redemptionKey });
+    }
+    if (!redemptionRecord) throw new Error("PROMO_CODE_RETRY");
+
+    const entitlement = await applyMembershipEntitlement(
+        mongoDb,
+        user.uid,
+        promo.membershipTier,
+        promo.durationDays,
+        redemptionRecord.perpetual === true,
+        redemptionRecord.membershipExpiresAt ?? null
+    );
+    await redemptions.updateOne(
+        { _id: redemptionKey },
+        { $set: { status: "complete", updatedAt: new Date() } }
+    );
+    await promoCodes.updateOne(
+        { _id: code, claimedBy: user.uid },
+        { $addToSet: { creditedBy: user.uid } }
+    );
+    return {
+        reward: 0,
+        alreadyRedeemed: false,
+        membershipTier: promo.membershipTier,
+        durationDays: promo.durationDays,
+        perpetual: entitlement.perpetual,
+        membershipExpiresAt: entitlement.membershipExpiresAt,
+    };
 }
 
 export async function GET(request: Request) {
@@ -280,7 +519,9 @@ export async function GET(request: Request) {
                     userId: user.uid,
                     type: "monkoin_gift",
                     title: "Bạn đã nhận được quà từ hệ thống",
-                    message: `Nhập code ${code.code} để nhận ${code.reward} Monkoins.`,
+                    message: code.rewardType === "membership"
+                        ? `Nhập code ${code.code} để nhận ${code.membershipTier?.toUpperCase()} ${formatMembershipDuration(code.durationDays, "vi")}.`
+                        : `Nhập code ${code.code} để nhận ${code.reward} Monkoins.`,
                     link: `/?code=${encodeURIComponent(code.code)}`,
                     promoCode: code.code,
                     read: code.notificationRead === true,
@@ -479,6 +720,134 @@ export async function POST(request: Request) {
             return NextResponse.json({ success: true });
         }
 
+        if (action === "purchase_membership_with_monkoins") {
+            const packageId = typeof body.packageId === "string" ? body.packageId : "";
+            const purchaseId = typeof body.purchaseId === "string" ? body.purchaseId : "";
+            const membershipPackage = DEFAULT_MEMBERSHIP_PACKAGES.find(item => item.id === packageId);
+            if (!membershipPackage || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(purchaseId)) {
+                return NextResponse.json({ error: "INVALID_MEMBERSHIP_PURCHASE" }, { status: 400 });
+            }
+
+            const config = await mongoDb.collection<{
+                _id: string;
+                packages?: Record<string, { price: number; active: boolean }>;
+                monkoinsPer1000Vnd?: number;
+            }>("membership_package_config").findOne({ _id: "current" });
+            const override = config?.packages?.[membershipPackage.id];
+            if (override?.active === false) {
+                return NextResponse.json({ error: "MEMBERSHIP_PACKAGE_INACTIVE" }, { status: 409 });
+            }
+            const price = override?.price ?? membershipPackage.price;
+            const rate = config?.monkoinsPer1000Vnd ?? DEFAULT_MONKOINS_PER_1000_VND;
+            const coinsCost = getMembershipMonkoinCost(price, rate);
+            if (!Number.isSafeInteger(coinsCost) || coinsCost < 1) {
+                return NextResponse.json({ error: "INVALID_MEMBERSHIP_MONKOIN_RATE" }, { status: 503 });
+            }
+
+            const users = mongoDb.collection<MongoUserProfile>("users");
+            let profile = await users.findOne({ $or: [{ _id: user.uid }, { uid: user.uid }] });
+            const isPermanentAdmin = profile?.role === "admin" || isConfiguredAdminEmail(user.email, user.emailVerified);
+            if (isConfiguredAdminEmail(user.email, user.emailVerified) && profile?.role !== "admin") {
+                await users.updateOne(
+                    { _id: user.uid },
+                    { $set: { role: "admin", uid: user.uid, updatedAt: new Date() } },
+                    { upsert: true }
+                );
+                profile = { ...profile, _id: user.uid, role: "admin" };
+            }
+
+            const purchaseKey = `${user.uid}:${purchaseId}`;
+            const purchases = mongoDb.collection<MongoMembershipPurchase>("monkoin_membership_purchases");
+            let purchase = await purchases.findOne({ _id: purchaseKey });
+            if (purchase) {
+                if (purchase.packageId !== packageId || purchase.coinsCharged !== coinsCost) {
+                    return NextResponse.json({ error: "PURCHASE_ID_CONFLICT" }, { status: 409 });
+                }
+                if (purchase.status === "complete") {
+                    const wallet = await ensureWallet(user);
+                    return NextResponse.json({
+                        balance: wallet.balance,
+                        membershipExpiresAt: purchase.membershipExpiresAt ?? null,
+                        perpetual: purchase.perpetual === true,
+                    });
+                }
+                return NextResponse.json({ error: "PURCHASE_IN_PROGRESS" }, { status: 409 });
+            }
+
+            purchase = {
+                _id: purchaseKey,
+                userId: user.uid,
+                packageId,
+                tier: membershipPackage.tier,
+                coinsCharged: coinsCost,
+                status: "processing",
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            };
+            try {
+                await purchases.insertOne(purchase);
+            } catch (error) {
+                if (error && typeof error === "object" && "code" in error && error.code === 11000) {
+                    return NextResponse.json({ error: "PURCHASE_IN_PROGRESS" }, { status: 409 });
+                }
+                throw error;
+            }
+
+            let wallet: Awaited<ReturnType<typeof changeMonkoinBalance>>;
+            try {
+                await ensureWallet(user);
+                wallet = await changeMonkoinBalance(
+                    mongoDb,
+                    user.uid,
+                    -coinsCost,
+                    `MEMBERSHIP_PURCHASE:${purchaseKey}`,
+                    "membership_purchase"
+                );
+            } catch (error) {
+                await purchases.deleteOne({ _id: purchaseKey, status: "processing" });
+                throw error;
+            }
+
+            const currentProfile = await users.findOne({ $or: [{ _id: user.uid }, { uid: user.uid }] });
+            const isAdmin = isPermanentAdmin || currentProfile?.role === "admin";
+            const existingExpiry = currentProfile?.membershipExpiresAt
+                ? new Date(currentProfile.membershipExpiresAt)
+                : null;
+            const canExtend = !isAdmin
+                && (currentProfile?.membershipTier === membershipPackage.tier || currentProfile?.role === membershipPackage.tier)
+                && existingExpiry
+                && existingExpiry.getTime() > Date.now();
+            const plannedExpiry = isAdmin
+                ? null
+                : canExtend
+                    ? new Date(existingExpiry.getTime() + membershipPackage.durationDays * 86400000)
+                    : new Date(Date.now() + membershipPackage.durationDays * 86400000);
+            await purchases.updateOne(
+                { _id: purchaseKey, status: "processing", expiryPrepared: { $ne: true } },
+                { $set: { membershipExpiresAt: plannedExpiry, perpetual: isAdmin, expiryPrepared: true, updatedAt: new Date() } }
+            );
+            purchase = await purchases.findOne({ _id: purchaseKey });
+            if (!purchase?.expiryPrepared) throw new Error("MEMBERSHIP_PURCHASE_STATE_UNAVAILABLE");
+
+            const entitlement = await applyMembershipEntitlement(
+                mongoDb,
+                user.uid,
+                membershipPackage.tier,
+                membershipPackage.durationDays,
+                purchase.perpetual === true,
+                purchase.membershipExpiresAt ?? null
+            );
+            await purchases.updateOne(
+                { _id: purchaseKey, status: "processing" },
+                { $set: { status: "complete", updatedAt: new Date() } }
+            );
+            return NextResponse.json({
+                balance: wallet.balance,
+                membershipExpiresAt: entitlement.membershipExpiresAt,
+                perpetual: entitlement.perpetual,
+            });
+        }
+
         if (action === "redeem") {
             if (typeof body.code !== "string") {
                 return NextResponse.json({ error: "INVALID_PROMO_CODE_FORMAT" }, { status: 400 });
@@ -486,6 +855,11 @@ export async function POST(request: Request) {
             const code = body.code.trim().toUpperCase();
             if (!/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(code)) {
                 return NextResponse.json({ error: "INVALID_PROMO_CODE_FORMAT" }, { status: 400 });
+            }
+            const promoCode = await mongoDb.collection<MongoPromoCode>("monkoin_promo_codes").findOne({ _id: code });
+            if (promoCode?.rewardType === "membership") {
+                const redemption = await redeemMembershipVoucher(mongoDb, user, code);
+                return NextResponse.json(redemption);
             }
             await ensureWallet(user);
             const redemption = await redeemMonkoinCode(mongoDb, user.uid, code);
@@ -562,37 +936,13 @@ export async function POST(request: Request) {
             }
 
             if (requestRecord.tier && requestRecord.durationDays) {
-                const userProfile = await mongoDb.collection<{
-                    _id: string;
-                    role?: string;
-                    membershipExpiresAt?: Date;
-                    membershipTier?: "vip" | "svip";
-                }>("users").findOne({ _id: requestRecord.userId });
-                const existingExpiry = userProfile?.membershipExpiresAt
-                    ? new Date(userProfile.membershipExpiresAt)
-                    : null;
-                const canExtend = (userProfile?.role === requestRecord.tier || userProfile?.membershipTier === requestRecord.tier)
-                    && existingExpiry
-                    && existingExpiry.getTime() > Date.now();
-                const expiresAt = canExtend
-                    ? new Date(existingExpiry.getTime() + requestRecord.durationDays * 24 * 60 * 60 * 1000)
-                    : new Date(Date.now() + requestRecord.durationDays * 24 * 60 * 60 * 1000);
-                const effectiveRole = userProfile?.role === "admin" || requestRecord.isAdminAtRequest === true
-                    ? "admin"
-                    : requestRecord.tier;
-                await mongoDb.collection<{ _id: string; role?: string; membershipExpiresAt?: Date; membershipTier?: "vip" | "svip" }>("users").updateOne(
-                    { _id: requestRecord.userId },
-                    { $set: { role: effectiveRole, membershipTier: requestRecord.tier, membershipExpiresAt: expiresAt, updatedAt: new Date() } },
-                    { upsert: true }
+                const entitlement = await applyMembershipEntitlement(
+                    mongoDb,
+                    requestRecord.userId,
+                    requestRecord.tier,
+                    requestRecord.durationDays,
+                    requestRecord.isAdminAtRequest === true
                 );
-                try {
-                    await getFirebaseAdmin().db.collection("users").doc(requestRecord.userId).set(
-                        { role: effectiveRole, membershipTier: requestRecord.tier, membershipExpiresAt: expiresAt },
-                        { merge: true }
-                    );
-                } catch (error) {
-                    console.error("Could not sync membership role to Firestore:", error);
-                }
                 await requests.updateOne(
                     { _id: requestId },
                     {
@@ -601,7 +951,8 @@ export async function POST(request: Request) {
                             reviewedBy: adminUser.uid,
                             reviewedAt: new Date(),
                             updatedAt: new Date(),
-                            membershipExpiresAt: expiresAt,
+                            membershipExpiresAt: entitlement.membershipExpiresAt,
+                            membershipPerpetual: entitlement.perpetual,
                         },
                     }
                 );
@@ -733,25 +1084,61 @@ export async function POST(request: Request) {
             }
 
             const code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
-            const reward = body.reward;
+            const rewardType = body.rewardType === undefined ? "monkoins" : body.rewardType;
+            const membershipTier = body.membershipTier;
+            const rawDurationDays = body.durationDays === undefined ? 365 : body.durationDays;
             const maxRedemptions = body.maxRedemptions;
-            const targetUserId = body.targetUserId === null ? null : body.targetUserId;
+            let normalizedMembershipTier: MembershipTier | undefined;
+            let normalizedDurationDays: number | undefined;
+            const targetUserId = body.targetUserId === null || body.targetUserId === undefined
+                ? null
+                : typeof body.targetUserId === "string" && body.targetUserId.length <= 128
+                    ? body.targetUserId
+                    : undefined;
             if (!/^[A-Z0-9]+(?:-[A-Z0-9]+)*$/.test(code) || code.length < 5 || code.length > 32) {
                 return NextResponse.json({ error: "INVALID_PROMO_CODE_FORMAT" }, { status: 400 });
             }
-            if (typeof reward !== "number" || !Number.isSafeInteger(reward) || reward < 1 || reward > 1_000_000) {
-                return NextResponse.json({ error: "INVALID_MONKOIN_REWARD" }, { status: 400 });
+            if (rewardType !== "monkoins" && rewardType !== "membership") {
+                return NextResponse.json({ error: "INVALID_PROMO_REWARD_TYPE" }, { status: 400 });
             }
-            if (
-                typeof maxRedemptions !== "number"
-                || !Number.isSafeInteger(maxRedemptions)
-                || maxRedemptions < 1
-                || maxRedemptions > 100_000
-            ) {
-                return NextResponse.json({ error: "INVALID_REDEMPTION_LIMIT" }, { status: 400 });
-            }
-            if (targetUserId !== null && (typeof targetUserId !== "string" || !targetUserId)) {
+            if (targetUserId === undefined || (targetUserId !== null && !targetUserId)) {
                 return NextResponse.json({ error: "INVALID_RECIPIENT" }, { status: 400 });
+            }
+            let reward = 0;
+            if (rewardType === "membership") {
+                if (
+                    (membershipTier !== "vip" && membershipTier !== "svip")
+                    || !isValidMembershipVoucherDurationDays(rawDurationDays)
+                ) {
+                    return NextResponse.json({ error: "INVALID_MEMBERSHIP_VOUCHER" }, { status: 400 });
+                }
+                if (!targetUserId) {
+                    if (
+                        typeof maxRedemptions !== "number"
+                        || !Number.isSafeInteger(maxRedemptions)
+                        || maxRedemptions < 1
+                        || maxRedemptions > 100_000
+                    ) {
+                        return NextResponse.json({ error: "INVALID_REDEMPTION_LIMIT" }, { status: 400 });
+                    }
+                }
+                normalizedMembershipTier = membershipTier;
+                normalizedDurationDays = rawDurationDays;
+            } else {
+                if (typeof body.reward !== "number" || !Number.isSafeInteger(body.reward) || body.reward < 1 || body.reward > 1_000_000) {
+                    return NextResponse.json({ error: "INVALID_MONKOIN_REWARD" }, { status: 400 });
+                }
+                if (
+                    !targetUserId && (
+                        typeof maxRedemptions !== "number"
+                        || !Number.isSafeInteger(maxRedemptions)
+                        || maxRedemptions < 1
+                        || maxRedemptions > 100_000
+                    )
+                ) {
+                    return NextResponse.json({ error: "INVALID_REDEMPTION_LIMIT" }, { status: 400 });
+                }
+                reward = body.reward;
             }
 
             const createdAt = new Date();
@@ -760,14 +1147,16 @@ export async function POST(request: Request) {
                     _id: code,
                     code,
                     reward,
+                    rewardType,
                     targetUserId,
-                    maxRedemptions: targetUserId ? 1 : maxRedemptions,
+                    maxRedemptions: targetUserId ? 1 : maxRedemptions as number,
                     redemptionCount: 0,
                     active: true,
                     createdBy: adminUser.uid,
                     createdAt,
                     claimedBy: [],
                     creditedBy: [],
+                    ...(normalizedMembershipTier ? { membershipTier: normalizedMembershipTier, durationDays: normalizedDurationDays } : {}),
                     ...(targetUserId ? { notificationRead: false } : {}),
                 });
             } catch (error) {

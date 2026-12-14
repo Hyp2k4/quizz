@@ -4,7 +4,11 @@ import { useEffect, useState } from "react";
 import { Crown, Save } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
-import { DEFAULT_MEMBERSHIP_PACKAGES, type MembershipPackage } from "@/lib/membershipPackages";
+import {
+    DEFAULT_MEMBERSHIP_PACKAGES,
+    DEFAULT_MONKOINS_PER_1000_VND,
+    type MembershipPackage,
+} from "@/lib/membershipPackages";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import type { UserProfile } from "@/services/adminService";
@@ -16,6 +20,7 @@ export function MembershipPackageManager({ users }: { users: UserProfile[] }) {
         DEFAULT_MEMBERSHIP_PACKAGES.map(item => ({ ...item, active: true }))
     );
     const [saving, setSaving] = useState(false);
+    const [monkoinsPer1000Vnd, setMonkoinsPer1000Vnd] = useState(DEFAULT_MONKOINS_PER_1000_VND);
     const [paymentStats, setPaymentStats] = useState<MonkoinPaymentRevenueStats | null>(null);
 
     useEffect(() => {
@@ -27,6 +32,7 @@ export function MembershipPackageManager({ users }: { users: UserProfile[] }) {
             .then(response => response?.json())
             .then(result => {
                 if (Array.isArray(result.packages)) setPackages(result.packages.map((item: MembershipPackage & { active?: boolean }) => ({ ...item, active: item.active !== false })));
+                if (typeof result.monkoinsPer1000Vnd === "number") setMonkoinsPer1000Vnd(result.monkoinsPer1000Vnd);
             })
             .catch(error => console.error("Could not load membership package settings:", error));
         void getMonkoinPaymentStatsForAdmin()
@@ -44,11 +50,12 @@ export function MembershipPackageManager({ users }: { users: UserProfile[] }) {
                 headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
                 body: JSON.stringify({
                     packages: Object.fromEntries(packages.map(item => [item.id, { price: item.price, active: item.active }])),
+                    monkoinsPer1000Vnd,
                 }),
             });
             const result = await response.json();
             if (!response.ok || !result.success) throw new Error(result.error || "SAVE_FAILED");
-            toast.success("Đã lưu giá gói VIP/SVIP.");
+            toast.success("Đã lưu giá và tỷ lệ quy đổi Monkoins.");
         } catch (error) {
             console.error("Could not save membership package settings:", error);
             toast.error("Không thể lưu cấu hình gói.");
@@ -154,6 +161,25 @@ export function MembershipPackageManager({ users }: { users: UserProfile[] }) {
                             </div>
                         </label>
                     ))}
+                </div>
+                <div className="mt-5 max-w-md rounded-2xl border border-sky-200 bg-sky-50/70 p-4 dark:border-sky-900/50 dark:bg-sky-950/20">
+                    <label className="block text-sm font-bold" htmlFor="membership-monkoin-rate">
+                        Tỷ lệ đổi Monkoins
+                    </label>
+                    <p className="mt-1 text-xs text-[rgb(var(--muted-foreground))]">Số Monkoins cần đổi cho mỗi 1.000đ giá gói VIP/SVIP.</p>
+                    <div className="mt-3 flex items-center gap-2">
+                        <input
+                            id="membership-monkoin-rate"
+                            type="number"
+                            min={1}
+                            max={100000}
+                            step={1}
+                            value={monkoinsPer1000Vnd}
+                            onChange={event => setMonkoinsPer1000Vnd(Number(event.target.value) || 0)}
+                            className="w-36 rounded-xl border border-[rgba(var(--border),0.25)] bg-[rgb(var(--background))] px-3 py-2 font-bold"
+                        />
+                        <span className="text-sm font-semibold">Monkoins / 1.000đ</span>
+                    </div>
                 </div>
                 <div className="mt-5 flex justify-end">
                     <Button type="button" onClick={() => void save()} disabled={saving} className="gap-2 rounded-xl">

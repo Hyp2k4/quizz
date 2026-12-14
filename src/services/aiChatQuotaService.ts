@@ -61,6 +61,14 @@ interface AIChatMongoQuota {
     updatedAt: Date;
 }
 
+function getEffectiveMembershipRole(profile: { role?: string; membershipExpiresAt?: Date | string | null } | null) {
+    const role = profile?.role || "user";
+    if (role === "admin") return role;
+    if (role !== "vip" && role !== "svip") return role;
+    const expiresAt = profile.membershipExpiresAt ? new Date(profile.membershipExpiresAt).getTime() : Number.NaN;
+    return Number.isFinite(expiresAt) && expiresAt > Date.now() ? role : "user";
+}
+
 interface AIChatMongoSettings {
     _id: "ai_chat";
     enabled: boolean;
@@ -195,9 +203,9 @@ export async function getAIChatQuota(
         mongoDb.collection<AIChatMongoQuota>("ai_chat_quotas").findOne({
             _id: mongoQuotaId(userId, month),
         }),
-        mongoDb.collection<{ _id: string; role?: string }>("users").findOne({ _id: userId }),
+        mongoDb.collection<{ _id: string; role?: string; membershipExpiresAt?: Date | string | null }>("users").findOne({ _id: userId }),
     ]);
-    const role = String(profile?.role || "user");
+    const role = getEffectiveMembershipRole(profile);
     if (role === "vip") {
         return {
             enabled: false,
@@ -246,9 +254,9 @@ export async function reserveAIChatQuestion(
         getAIChatSettings(mongoDb),
         getAIChatUserSettings(mongoDb, userId),
         getOrCreateMonkoinWallet(mongoDb, userId),
-        mongoDb.collection<{ _id: string; role?: string }>("users").findOne({ _id: userId }),
+        mongoDb.collection<{ _id: string; role?: string; membershipExpiresAt?: Date | string | null }>("users").findOne({ _id: userId }),
     ]);
-    const role = String(profile?.role || "user");
+    const role = getEffectiveMembershipRole(profile);
     if (role === "vip") throw new Error("AI_CHAT_VIP_RESTRICTED");
     if (role === "svip" || role === "admin") {
         return {

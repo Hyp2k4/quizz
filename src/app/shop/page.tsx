@@ -8,9 +8,18 @@ import { MonkoinCodeRedeemer } from "@/components/coins/MonkoinCodeRedeemer";
 import { Button } from "@/components/ui/Button";
 import { useAuth } from "@/contexts/AuthContext";
 import { MONKOIN_TOP_UP_PACKAGES, type MonkoinTopUpPackageId } from "@/lib/monkoinShop";
-import { createMonkoinPaymentRequest } from "@/services/monkoinService";
+import {
+    createMonkoinPaymentRequest,
+    getMonkoinBalance,
+    purchaseMembershipWithMonkoins,
+} from "@/services/monkoinService";
 import { toast } from "sonner";
-import type { MembershipPackage, MembershipPeriod } from "@/lib/membershipPackages";
+import {
+    DEFAULT_MONKOINS_PER_1000_VND,
+    getMembershipMonkoinCost,
+    type MembershipPackage,
+    type MembershipPeriod,
+} from "@/lib/membershipPackages";
 
 const bankId = process.env.NEXT_PUBLIC_VIETQR_BANK_ID || "";
 const accountNumber = process.env.NEXT_PUBLIC_VIETQR_ACCOUNT_NO || "";
@@ -23,16 +32,18 @@ function createTransferReference(userId: string) {
     return `MQ${userId.slice(0, 6).toUpperCase()}${suffix}`;
 }
 
-function getRemainingMembershipLabel(expiry: string | Date | null | undefined) {
+function getRemainingMembershipLabel(expiry: string | Date | { toDate: () => Date } | null | undefined) {
     if (!expiry) return null;
-    const expiryTime = new Date(expiry).getTime();
+    const expiryTime = typeof expiry === "object" && "toDate" in expiry
+        ? expiry.toDate().getTime()
+        : new Date(expiry).getTime();
     if (!Number.isFinite(expiryTime) || expiryTime <= Date.now()) return null;
     const remainingDays = Math.max(1, Math.ceil((expiryTime - Date.now()) / (24 * 60 * 60 * 1000)));
     return `${remainingDays} ngày`;
 }
 
 export default function ShopPage() {
-    const { user, userData, loading, login } = useAuth();
+    const { user, userData, loading, login, refreshUserData } = useAuth();
     const [selectedPackageId, setSelectedPackageId] = useState<MonkoinTopUpPackageId | null>(null);
     const [packagePeriod, setPackagePeriod] = useState<"day" | "month" | "year">("day");
     const [transferReference, setTransferReference] = useState("");
@@ -46,6 +57,9 @@ export default function ShopPage() {
     const [membershipRequestState, setMembershipRequestState] = useState<"idle" | "sending" | "submitted">("idle");
     const [membershipQrExpiresAt, setMembershipQrExpiresAt] = useState<number | null>(null);
     const [membershipQrRemaining, setMembershipQrRemaining] = useState(0);
+    const [monkoinsPer1000Vnd, setMonkoinsPer1000Vnd] = useState(DEFAULT_MONKOINS_PER_1000_VND);
+    const [monkoinBalance, setMonkoinBalance] = useState(0);
+    const [membershipPurchaseState, setMembershipPurchaseState] = useState<"idle" | "purchasing">("idle");
 
     const selectedPackage = MONKOIN_TOP_UP_PACKAGES.find(item => item.id === selectedPackageId);
     useEffect(() => {
@@ -53,9 +67,20 @@ export default function ShopPage() {
             .then(response => response.json())
             .then(result => {
                 if (Array.isArray(result.packages)) setMembershipPackages(result.packages.map((item: MembershipPackage & { active?: boolean }) => ({ ...item, active: item.active !== false })));
+                if (typeof result.monkoinsPer1000Vnd === "number") setMonkoinsPer1000Vnd(result.monkoinsPer1000Vnd);
             })
             .catch(error => console.error("Could not load membership packages:", error));
     }, []);
+
+    useEffect(() => {
+        if (!user) {
+            setMonkoinBalance(0);
+            return;
+        }
+        void getMonkoinBalance()
+            .then(setMonkoinBalance)
+            .catch(error => console.error("Could not load Monkoins balance:", error));
+    }, [user]);
 
     useEffect(() => {
         if (!membershipQrExpiresAt) return;
@@ -148,6 +173,30 @@ export default function ShopPage() {
         }
     };
 
+    const purchaseMembership = async () => {
+        if (!selectedMembership || membershipPurchaseState === "purchasing") return;
+        const coinsCost = getMembershipMonkoinCost(selectedMembership.price, monkoinsPer1000Vnd);
+        if (monkoinBalance < coinsCost) {
+            toast.error(`Bạn cần ${coinsCost.toLocaleString("vi-VN")} Monkoins cho gói này.`);
+            return;
+        }
+        setMembershipPurchaseState("purchasing");
+        try {
+            const result = await purchaseMembershipWithMonkoins(selectedMembership.id, crypto.randomUUID());
+            setMonkoinBalance(result.balance);
+            await refreshUserData();
+            toast.success(`${selectedMembership.label} đã được kích hoạt bằng Monkoins.`);
+        } catch (error) {
+            console.error("Could not purchase membership with Monkoins:", error);
+            const errorCode = error instanceof Error ? error.message : "";
+            toast.error(errorCode === "NOT_ENOUGH_MONKOINS"
+                ? "Số dư Monkoins không đủ cho gói này."
+                : "Không thể đổi Monkoins sang gói VIP/SVIP. Vui lòng thử lại.");
+        } finally {
+            setMembershipPurchaseState("idle");
+        }
+    };
+
     return (
         <main className="relative min-h-screen bg-[rgb(var(--background))] text-[rgb(var(--foreground))]">
             <Navbar />
@@ -173,18 +222,18 @@ export default function ShopPage() {
                     </div>
                 </header>
 
-                {userData && (userData.role === "vip" || userData.role === "svip" || (userData.role === "admin" && userData.membershipExpiresAt)) && (
+                {userData && (userData.role === "admin" || userData.role === "vip" || userData.role === "svip") && (
                     <section className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-amber-200/70 bg-amber-50/80 px-5 py-4 dark:border-amber-900/50 dark:bg-amber-950/25">
                         <div className="flex items-center gap-3">
                             <Crown className="h-5 w-5 text-amber-600 dark:text-amber-300" />
                             <div>
-                                <p className="text-sm font-black uppercase">{userData.role === "admin" ? `Admin · ${userData.membershipTier?.toUpperCase() || "VIP/SVIP"}` : userData.role}</p>
+                                <p className="text-sm font-black uppercase">{userData.role === "admin" ? "Admin · VIP + SVIP" : userData.role}</p>
                                 <p className="text-xs text-[rgb(var(--muted-foreground))]">
-                                    Thời hạn còn lại: <strong>{getRemainingMembershipLabel(userData.membershipExpiresAt) || "Đã hết hạn"}</strong>
+                                    Thời hạn: <strong>{userData.role === "admin" ? "Vĩnh viễn" : getRemainingMembershipLabel(userData.membershipExpiresAt) || "Đã hết hạn"}</strong>
                                 </p>
                             </div>
                         </div>
-                        {userData.membershipExpiresAt && (
+                        {userData.role !== "admin" && userData.membershipExpiresAt && (
                             <span className="hidden text-xs text-[rgb(var(--muted-foreground))] sm:block">
                                 Đến {new Date(userData.membershipExpiresAt).toLocaleDateString("vi-VN")}
                             </span>
@@ -195,7 +244,9 @@ export default function ShopPage() {
                 <section aria-labelledby="membership-title" className="mb-10">
                     <div className="mb-5">
                         <h2 id="membership-title" className="text-xl font-black sm:text-2xl">Gói VIP / SVIP</h2>
-                        <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">Chọn cấp thành viên và thời hạn sử dụng.</p>
+                        <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
+                            Chọn gói để thanh toán bằng QR hoặc đổi Monkoins{user ? ` · Số dư ${monkoinBalance.toLocaleString("vi-VN")} Monkoins` : ""}.
+                        </p>
                     </div>
                     <div className="mb-4 flex flex-wrap gap-2">
                         {(["day", "month", "year"] as const).map(period => (
@@ -215,11 +266,13 @@ export default function ShopPage() {
                                 <div className="grid gap-3 sm:grid-cols-3 md:grid-cols-1 lg:grid-cols-3">
                                     {membershipPackages.filter(item => item.tier === tier && item.period === membershipPeriod).map(item => {
                                         const selected = selectedMembership?.id === item.id;
+                                        const coinsCost = getMembershipMonkoinCost(item.price, monkoinsPer1000Vnd);
                                         return (
                                             <button key={item.id} type="button" onClick={() => selectMembership(item)} disabled={!user || loading}
                                                 className={`min-h-44 rounded-2xl border p-5 text-left transition hover:-translate-y-1 hover:shadow-lg ${selected ? "border-amber-500 bg-amber-50 ring-2 ring-amber-400/20 dark:bg-amber-950/30" : "border-[rgba(var(--border),0.18)] bg-[rgb(var(--background))]/60"}`}>
                                                 <span className="block text-sm font-black">{item.label.replace(`${tier.toUpperCase()} `, "")}</span>
                                                 <span className="mt-3 block text-xl font-black text-sky-700 dark:text-sky-300">{item.price.toLocaleString("vi-VN")}đ</span>
+                                                <span className="mt-2 block text-sm font-bold text-amber-700 dark:text-amber-300">{coinsCost.toLocaleString("vi-VN")} Monkoins</span>
                                             </button>
                                         );
                                     })}
@@ -250,6 +303,16 @@ export default function ShopPage() {
                                     <Button type="button" onClick={() => void submitMembershipRequest()} disabled={membershipRequestState === "sending"} className="gap-2 rounded-xl">
                                         <ShieldCheck className="h-4 w-4" />
                                         {membershipRequestState === "sending" ? "Đang gửi..." : "Tôi đã chuyển khoản"}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => void purchaseMembership()}
+                                        disabled={membershipPurchaseState === "purchasing" || monkoinBalance < getMembershipMonkoinCost(selectedMembership.price, monkoinsPer1000Vnd)}
+                                        className="gap-2 rounded-xl"
+                                    >
+                                        <Coins className="h-4 w-4" />
+                                        {membershipPurchaseState === "purchasing" ? "Đang đổi..." : `Đổi ${getMembershipMonkoinCost(selectedMembership.price, monkoinsPer1000Vnd).toLocaleString("vi-VN")} Monkoins`}
                                     </Button>
                                 </div>
                             )}

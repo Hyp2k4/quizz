@@ -76,12 +76,30 @@ export async function PUT(request: NextRequest) {
         }
         try {
             const mongoDb = await getMongoDb();
-            await mongoDb.collection<{ _id: string; role: string; uid: string; updatedAt: Date }>("users").updateOne(
+            const membershipExpiresAt = body.role === "vip" || body.role === "svip"
+                ? new Date(Date.now() + 365 * 24 * 60 * 60 * 1000)
+                : null;
+            await mongoDb.collection<{
+                _id: string;
+                role: string;
+                uid: string;
+                membershipTier?: string | null;
+                membershipExpiresAt?: Date | null;
+                updatedAt: Date;
+            }>("users").updateOne(
                 { _id: body.uid },
-                { $set: { role: body.role, uid: body.uid, updatedAt: new Date() } },
+                {
+                    $set: {
+                        role: body.role,
+                        uid: body.uid,
+                        membershipTier: body.role === "vip" || body.role === "svip" ? body.role : null,
+                        membershipExpiresAt,
+                        updatedAt: new Date(),
+                    },
+                },
                 { upsert: true }
             );
-            return NextResponse.json({ uid: body.uid, role: body.role });
+            return NextResponse.json({ uid: body.uid, role: body.role, membershipExpiresAt });
         } catch (error) {
             console.error("Could not sync AI chat role:", error);
             return NextResponse.json({ error: "AI_CHAT_ROLE_UPDATE_FAILED" }, { status: 500 });

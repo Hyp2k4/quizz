@@ -1,5 +1,6 @@
 import { auth } from "@/lib/firebase";
 import type { MonkoinTopUpPackageId } from "@/lib/monkoinShop";
+import type { MembershipTier } from "@/lib/membershipPackages";
 
 export interface MonkoinPromoCode {
     id: string;
@@ -10,6 +11,9 @@ export interface MonkoinPromoCode {
     redemptionCount: number;
     active: boolean;
     createdAt: unknown;
+    rewardType?: "monkoins" | "membership";
+    membershipTier?: MembershipTier;
+    durationDays?: number;
 }
 
 export interface MonkoinGiftNotification {
@@ -57,6 +61,9 @@ interface CreateMonkoinPromoCodeInput {
     reward: number;
     maxRedemptions: number;
     targetUserId: string | null;
+    rewardType?: "monkoins" | "membership";
+    membershipTier?: MembershipTier;
+    durationDays?: number;
 }
 
 interface ApiResponse {
@@ -129,6 +136,21 @@ export async function createMonkoinPaymentRequest(
     );
 }
 
+export async function purchaseMembershipWithMonkoins(
+    packageId: string,
+    purchaseId: string
+): Promise<{ balance: number; membershipExpiresAt: string | null; perpetual: boolean }> {
+    return requestMonkoinApi<{
+        balance: number;
+        membershipExpiresAt: string | null;
+        perpetual: boolean;
+    } & ApiResponse>(
+        "/api/monkoins",
+        "POST",
+        { action: "purchase_membership_with_monkoins", packageId, purchaseId }
+    );
+}
+
 export async function getMonkoinPaymentRequestsForAdmin(): Promise<MonkoinPaymentRequest[]> {
     const result = await requestMonkoinApi<{ requests: MonkoinPaymentRequest[] } & ApiResponse>(
         "/api/monkoins?scope=payment_requests",
@@ -191,13 +213,34 @@ export async function deactivateMonkoinPromoCode(code: string): Promise<void> {
     );
 }
 
-export async function redeemMonkoinPromoCode(codeInput: string): Promise<{ reward: number; alreadyRedeemed: boolean }> {
-    const result = await requestMonkoinApi<{ reward: number; alreadyRedeemed: boolean } & ApiResponse>(
+export async function redeemMonkoinPromoCode(codeInput: string): Promise<{
+    reward: number;
+    alreadyRedeemed: boolean;
+    membershipTier?: MembershipTier;
+    durationDays?: number;
+    perpetual?: boolean;
+    membershipExpiresAt?: string | null;
+}> {
+    const result = await requestMonkoinApi<{
+        reward: number;
+        alreadyRedeemed: boolean;
+        membershipTier?: MembershipTier;
+        durationDays?: number;
+        perpetual?: boolean;
+        membershipExpiresAt?: string | null;
+    } & ApiResponse>(
         "/api/monkoins",
         "POST",
         { action: "redeem", code: normalizeMonkoinPromoCode(codeInput) }
     );
-    return { reward: result.reward, alreadyRedeemed: result.alreadyRedeemed };
+    return {
+        reward: result.reward,
+        alreadyRedeemed: result.alreadyRedeemed,
+        membershipTier: result.membershipTier,
+        durationDays: result.durationDays,
+        perpetual: result.perpetual,
+        membershipExpiresAt: result.membershipExpiresAt,
+    };
 }
 
 export async function earnMonkoins(amount: number, eventId: string): Promise<number> {

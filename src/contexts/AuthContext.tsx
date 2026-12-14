@@ -17,7 +17,7 @@ export interface UserData {
     displayName: string;
     photoURL: string;
     role: string;
-    membershipExpiresAt?: string | Date | null;
+    membershipExpiresAt?: string | Date | { toDate: () => Date } | null;
     membershipTier?: "vip" | "svip";
     gender?: 'male' | 'female';
     snowyCoins?: number;
@@ -160,7 +160,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                             lastLogin: null,
                         } as UserData);
                     } else {
-                        const uData = userSnap.data() as UserData;
+                        const profile = userSnap.data() as UserData;
+                        const expiry = profile.membershipExpiresAt && typeof profile.membershipExpiresAt === "object" && "toDate" in profile.membershipExpiresAt
+                            ? profile.membershipExpiresAt.toDate().getTime()
+                            : profile.membershipExpiresAt
+                                ? new Date(profile.membershipExpiresAt).getTime()
+                                : Number.NaN;
+                        const membershipExpired = (profile.role === "vip" || profile.role === "svip")
+                            && (!Number.isFinite(expiry) || expiry <= Date.now());
+                        const uData = membershipExpired
+                            ? { ...profile, role: "user", membershipTier: undefined, membershipExpiresAt: null }
+                            : profile;
                         setIsAdmin(uData.role === 'admin');
                         if (uData.role === 'admin') {
                             void (async () => {
