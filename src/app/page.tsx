@@ -7,7 +7,12 @@ import { useRouter } from "next/navigation";
 import {
     ArrowRight,
     BookOpen,
+    Brain,
+    Coins,
+    Flame,
     GraduationCap,
+    Layers,
+    Mic,
     PauseCircle,
     PlayCircle,
     Quote,
@@ -91,7 +96,7 @@ function SmoothReviewStream({
         reviews.map((item: AppRating, idx) => (
             <article
                 key={`${prefix}-${item.userId}-${idx}`}
-                className="relative flex w-80 shrink-0 flex-col justify-between overflow-hidden rounded-2xl border border-[rgb(var(--border))] bg-[rgb(var(--background))] p-5 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-sky-400/50 hover:shadow-md sm:w-[22.5rem] sm:p-6"
+                className="relative flex w-80 shrink-0 flex-col justify-between overflow-hidden rounded-2xl border-[1.5px] border-[rgba(var(--border),0.22)] bg-[rgb(var(--background))] p-5 shadow-[0_4px_0_rgba(var(--shadow-rgb),0.07),0_12px_26px_-10px_rgba(var(--shadow-rgb),0.12)] transition-all duration-300 hover:-translate-y-0.5 hover:border-[rgba(var(--primary),0.55)] hover:shadow-[0_6px_0_rgba(var(--shadow-rgb),0.1),0_18px_32px_-12px_rgba(var(--shadow-rgb),0.18)] sm:w-[22.5rem] sm:p-6"
             >
                 <div className={`pointer-events-none absolute inset-0 bg-gradient-to-br ${REVIEW_GLOW_CLASSES[idx % REVIEW_GLOW_CLASSES.length]}`} />
 
@@ -106,7 +111,7 @@ function SmoothReviewStream({
                     </p>
                 </div>
 
-                <div className="relative z-10 mt-6 flex items-center gap-3 border-t border-[rgb(var(--border))]/80 pt-4">
+                <div className="relative z-10 mt-6 flex items-center gap-3 border-t border-[rgba(var(--border),0.16)] pt-4">
                     <div
                         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-black tracking-wide ${REVIEW_AVATAR_CLASSES[idx % REVIEW_AVATAR_CLASSES.length]}`}
                     >
@@ -221,7 +226,7 @@ function SmoothReviewStream({
             aria-label={translateUI(language, "Đánh giá từ người học", "Learner reviews")}
             className="px-4 pb-16 sm:px-6"
         >
-            <div className="mx-auto max-w-7xl rounded-[1.85rem] border border-[rgb(var(--border))] bg-gradient-to-b from-[rgb(var(--card))] to-[rgb(var(--card))]/75 p-5 shadow-[0_14px_40px_rgba(15,23,42,0.05)] backdrop-blur sm:p-8">
+            <div className="mx-auto max-w-7xl rounded-[1.85rem] border-[1.5px] border-[rgba(var(--border),0.22)] bg-gradient-to-b from-[rgb(var(--card))] to-[rgb(var(--card))]/80 p-5 shadow-[0_6px_0_rgba(var(--shadow-rgb),0.08),0_18px_40px_-12px_rgba(var(--shadow-rgb),0.12)] backdrop-blur sm:p-8">
                 <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                     <div>
                         <div className="inline-flex items-center gap-2 rounded-full border border-sky-500/20 bg-sky-500/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-sky-700 dark:text-sky-300">
@@ -356,10 +361,31 @@ export default function LandingPage() {
 
             <main>
                 <section className="px-4 pb-12 pt-28 sm:px-6 sm:pt-32">
-                    <div className="winter-hero relative mx-auto max-w-7xl overflow-hidden rounded-[2rem] shadow-[0_28px_70px_rgba(19,53,82,0.22)]">
+                    <div className="winter-hero relative mx-auto max-w-7xl overflow-hidden rounded-[2rem]">
                         <div className="winter-hero-stars pointer-events-none absolute inset-0" />
-                        <div className="absolute bottom-2 right-6 hidden h-[70%] w-[34%] items-end justify-center lg:flex">
-                            <LustioMascot className="h-full w-full drop-shadow-[8px_8px_0_rgba(49,55,91,0.28)]" mood="curious" />
+                        {/* Decorative pixel-arcade clouds & twinkling stars */}
+                        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+                            <div className="hero-cloud animate-float-gentle absolute right-[24%] top-8 hidden h-9 w-24 rounded-full lg:block" />
+                            <div className="hero-cloud animate-float-gentle absolute right-[8%] top-16 hidden h-7 w-16 rounded-full lg:block" style={{ animationDelay: "1.5s" }} />
+                            <span className="animate-twinkle absolute right-[36%] top-12 hidden h-3 w-3 rotate-45 bg-yellow-300/90 shadow-[0_0_12px_rgba(253,224,71,0.7)] sm:block" />
+                            <span className="animate-twinkle absolute right-[16%] top-10 hidden h-2.5 w-2.5 rotate-45 bg-white/85 sm:block" style={{ animationDelay: "1.1s" }} />
+                            <span className="animate-twinkle absolute left-[52%] bottom-20 hidden h-2 w-2 rotate-45 bg-sky-200/85 md:block" style={{ animationDelay: "0.7s" }} />
+                        </div>
+
+                        {/* Decorative Mascot Stage */}
+                        <div className="pointer-events-none absolute bottom-5 right-6 hidden h-[74%] w-[34%] items-end justify-center lg:flex">
+                            <div className="mascot-aura absolute inset-4 rounded-full blur-2xl" />
+                            <div className="animate-float-gentle relative flex h-full w-full items-end justify-center">
+                                <div className="absolute left-2 top-8 flex items-center gap-1.5 rounded-full border border-white/30 bg-white/15 px-3 py-1.5 text-xs font-extrabold text-white shadow-lg backdrop-blur-md">
+                                    <Flame className="h-3.5 w-3.5 text-amber-300" />
+                                    <span>{translateUI(language, "Chuỗi học tập", "Daily Streak")}</span>
+                                </div>
+                                <div className="retro-coin absolute bottom-16 right-2 flex items-center gap-1.5 rounded-full border-2 border-amber-200/80 bg-amber-400 px-3 py-1.5 text-xs font-black text-indigo-950">
+                                    <Coins className="h-3.5 w-3.5" />
+                                    <span>+Monkoins</span>
+                                </div>
+                                <LustioMascot className="pixel-art h-full w-full drop-shadow-[6px_6px_0_rgba(var(--shadow-rgb),0.28)]" mood="curious" />
+                            </div>
                         </div>
                         <div className="relative z-10 max-w-3xl px-6 py-12 sm:px-10 sm:py-16 lg:px-14 lg:py-20">
                             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-sky-50 backdrop-blur">
@@ -407,7 +433,7 @@ export default function LandingPage() {
                     </div>
                 </section>
 
-                <section className="px-4 pb-14 sm:px-6">
+                <section className="px-4 pb-10 sm:px-6">
                     <div className="mx-auto grid max-w-7xl gap-4 md:grid-cols-2">
                         <Link href="/community" className="feature-banner group flex items-center gap-4 rounded-2xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-5 transition-all hover:-translate-y-0.5 hover:shadow-lg sm:p-6">
                             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700 dark:bg-sky-900/50 dark:text-sky-200">
@@ -433,6 +459,49 @@ export default function LandingPage() {
                             </div>
                             <ArrowRight className="h-5 w-5 shrink-0 text-[rgb(var(--muted-foreground))] transition-transform group-hover:translate-x-1 group-hover:text-[rgb(var(--primary))]" />
                         </Link>
+                    </div>
+
+                    {/* Decorative learning mode highlights strip */}
+                    <div className="mx-auto mt-5 grid max-w-7xl grid-cols-2 gap-3 sm:grid-cols-4">
+                        {[
+                            {
+                                icon: Layers,
+                                label: translateUI(language, "Thẻ ghi nhớ", "Flashcards"),
+                                sub: translateUI(language, "Ôn nhanh mỗi ngày", "Quick daily review"),
+                                tone: "bg-amber-500/12 text-amber-600 dark:text-amber-300",
+                            },
+                            {
+                                icon: Trophy,
+                                label: translateUI(language, "Thi thử đề tổng hợp", "Mock Exams"),
+                                sub: translateUI(language, "Bấm giờ chuẩn thi", "Timed test mode"),
+                                tone: "bg-rose-500/12 text-rose-600 dark:text-rose-300",
+                            },
+                            {
+                                icon: Mic,
+                                label: translateUI(language, "Phòng học Voice", "Voice Study"),
+                                sub: translateUI(language, "Thảo luận trực tiếp", "Live group audio"),
+                                tone: "bg-emerald-500/12 text-emerald-600 dark:text-emerald-300",
+                            },
+                            {
+                                icon: Brain,
+                                label: translateUI(language, "Trợ lý AI Tutor", "AI Study Buddy"),
+                                sub: translateUI(language, "Giải thích tức thì", "Instant explanations"),
+                                tone: "bg-violet-500/12 text-violet-600 dark:text-violet-300",
+                            },
+                        ].map((mode) => (
+                            <div
+                                key={mode.label}
+                                className="flex items-center gap-3 rounded-2xl border border-[rgba(var(--border),0.18)] bg-[rgb(var(--card))]/85 px-4 py-3 shadow-[0_3px_0_rgba(var(--shadow-rgb),0.06)] transition-transform hover:-translate-y-0.5"
+                            >
+                                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${mode.tone}`}>
+                                    <mode.icon className="h-4 w-4" />
+                                </span>
+                                <div className="min-w-0">
+                                    <p className="truncate text-xs font-black text-[rgb(var(--foreground))]">{mode.label}</p>
+                                    <p className="truncate text-[11px] text-[rgb(var(--muted-foreground))]">{mode.sub}</p>
+                                </div>
+                            </div>
+                        ))}
                     </div>
                 </section>
 
@@ -475,7 +544,7 @@ export default function LandingPage() {
                             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                 {featured.map((quiz, index) => (
                                     <Link key={quiz.id} href={`/courses/${quiz.id}`} className="group">
-                                        <article className="h-full overflow-hidden rounded-2xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] shadow-sm transition-all group-hover:-translate-y-1 group-hover:shadow-xl">
+                                        <article className="h-full overflow-hidden rounded-2xl border-[1.5px] border-[rgba(var(--border),0.24)] bg-[rgb(var(--card))] shadow-[0_4px_0_rgba(var(--shadow-rgb),0.08),0_12px_26px_-10px_rgba(var(--shadow-rgb),0.12)] transition-all group-hover:-translate-y-1 group-hover:border-[rgba(var(--primary),0.55)] group-hover:shadow-[0_8px_0_rgba(var(--shadow-rgb),0.12),0_20px_36px_-12px_rgba(var(--shadow-rgb),0.18)]">
                                             <div className={`relative flex h-28 items-end overflow-hidden p-5 ${index === 0 ? "bg-gradient-to-br from-sky-700 to-blue-500" : index === 1 ? "bg-gradient-to-br from-indigo-800 to-sky-600" : "bg-gradient-to-br from-cyan-700 to-blue-500"}`}>
                                                 <div className="absolute -right-4 -top-10 h-40 w-40 rounded-full border-[18px] border-white/10" />
                                                 <div className="absolute right-8 top-5 h-16 w-16 rounded-full bg-white/10" />
@@ -488,7 +557,7 @@ export default function LandingPage() {
                                                 <p className="mt-2 line-clamp-2 min-h-10 text-sm text-[rgb(var(--muted-foreground))]">
                                                     {quiz.description || (translateUI(language, "Bài trắc nghiệm do cộng đồng chia sẻ.", "A quiz shared by the community."))}
                                                 </p>
-                                                <div className="mt-5 flex items-center justify-between border-t border-[rgb(var(--border))] pt-4 text-xs text-[rgb(var(--muted-foreground))]">
+                                                <div className="mt-5 flex items-center justify-between border-t border-[rgba(var(--border),0.16)] pt-4 text-xs text-[rgb(var(--muted-foreground))]">
                                                     <span className="inline-flex items-center gap-1.5"><BookOpen className="h-3.5 w-3.5" />{quiz.questions.length} {translateUI(language, "câu hỏi", "questions")}</span>
                                                     <span>{quiz.views || 0} {translateUI(language, "lượt xem", "views")}</span>
                                                 </div>
@@ -507,6 +576,7 @@ export default function LandingPage() {
                     </div>
                 </section>
             </main>
+
         </div>
     );
 }

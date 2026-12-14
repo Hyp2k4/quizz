@@ -161,6 +161,7 @@ export function NotificationInbox() {
             case 'missing_answer': return <AlertTriangle className="h-4 w-4 text-amber-500" />;
             case 'report': return <Flag className="h-4 w-4 text-red-500" />;
             case 'admin_announcement': return <Megaphone className="h-4 w-4 text-violet-500" />;
+            case 'admin_message': return <MessageSquare className="h-4 w-4 text-emerald-500" />;
             default: return <Bell className="h-4 w-4 text-sky-500" />;
         }
     };

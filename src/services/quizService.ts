@@ -100,7 +100,7 @@ export interface UserPresence {
 export interface Notification {
   id?: string;
   userId: string; // The person receiving the notification (course owner)
-  type: 'quiz_complete' | 'comment' | 'missing_answer' | 'invitation' | 'report' | 'monkoin_gift';
+  type: 'quiz_complete' | 'comment' | 'missing_answer' | 'invitation' | 'report' | 'monkoin_gift' | 'admin_message';
   title: string;
   message: string;
   link: string;

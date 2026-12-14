@@ -228,7 +228,7 @@ function CoursesContent() {
                                             <div
                                                 key={subject}
                                                 onClick={() => setModalSubject({ subject, quizzes: rawQuizzes })}
-                                                className="group relative h-[260px] w-full cursor-pointer overflow-hidden rounded-[20px] border-3 border-[rgb(var(--border))]/75 shadow-[6px_7px_0_rgba(49,55,91,0.14)] transition-all hover:-translate-y-1.5 hover:shadow-[8px_10px_0_rgba(49,55,91,0.18)] sm:h-[280px]"
+                                                className="group relative h-[260px] w-full cursor-pointer overflow-hidden rounded-[20px] border-2 border-[rgba(var(--border),0.32)] shadow-[0_5px_0_rgba(var(--shadow-rgb),0.14),0_14px_28px_-10px_rgba(var(--shadow-rgb),0.18)] transition-all hover:-translate-y-1.5 hover:border-[rgba(var(--primary),0.6)] hover:shadow-[0_8px_0_rgba(var(--shadow-rgb),0.18),0_20px_34px_-10px_rgba(var(--shadow-rgb),0.24)] sm:h-[280px]"
                                             >
                                                 <div 
                                                     className={`absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105 ${imageUrl ? "" : "bg-gradient-to-br from-sky-800 via-blue-700 to-cyan-600"}`}
@@ -239,23 +239,23 @@ function CoursesContent() {
                                                 {/* Content */}
                                                 <div className="absolute inset-0 z-10 flex flex-col items-start p-5 text-left">
                                                     <div className="flex w-full items-start justify-between">
-                                                        <div className="flex h-14 w-14 items-center justify-center border-3 border-white/80 bg-[rgb(var(--card))]/95 shadow-[4px_4px_0_rgba(49,55,91,0.22)]">
-                                                            <LustioMascot className="h-12 w-12" mood="happy" />
+                                                        <div className="flex h-14 w-14 items-center justify-center rounded-xl border-2 border-white/80 bg-[rgb(var(--card))]/95 shadow-[0_3px_0_rgba(var(--shadow-rgb),0.24)]">
+                                                            <LustioMascot className="pixel-art h-12 w-12" mood="happy" />
                                                         </div>
-                                                        <span className="border-2 border-white/80 bg-yellow-400 px-3 py-1.5 text-sm font-black text-indigo-950 shadow-[3px_3px_0_rgba(49,55,91,0.25)]">
+                                                        <span className="rounded-xl border-2 border-white/80 bg-yellow-400 px-3 py-1 text-sm font-black text-indigo-950 shadow-[0_3px_0_rgba(var(--shadow-rgb),0.26)]">
                                                             LV.{rawQuizzes.length}
                                                         </span>
                                                     </div>
                                                     
-                                                    <h3 className="mt-auto text-[26px] font-black leading-[1.08] text-white line-clamp-2 drop-shadow-[3px_3px_0_rgba(49,55,91,0.85)]">
+                                                    <h3 className="mt-auto text-[26px] font-black leading-[1.08] text-white line-clamp-2 drop-shadow-[2px_3px_0_rgba(15,23,42,0.85)]">
                                                         {subject}
                                                     </h3>
                                                     <div className="mt-3 flex items-center gap-2">
-                                                        <span className="border-2 border-white/70 bg-sky-600 px-3 py-1.5 text-sm font-black text-white shadow-[3px_3px_0_rgba(49,55,91,0.35)]">
+                                                        <span className="rounded-lg border border-white/60 bg-sky-600/95 px-3 py-1 text-xs font-black text-white shadow-[0_2px_0_rgba(0,0,0,0.28)]">
                                                             {rawQuizzes.length} {translateUI(language, 'chương/đề', 'chapters')}
                                                         </span>
                                                         {subjectAverages[subject] !== undefined && (
-                                                            <span className="border-2 border-white/70 bg-amber-400 px-3 py-1.5 text-sm font-black text-indigo-950 shadow-[3px_3px_0_rgba(49,55,91,0.35)]">
+                                                            <span className="rounded-lg border border-white/60 bg-amber-400 px-3 py-1 text-xs font-black text-indigo-950 shadow-[0_2px_0_rgba(0,0,0,0.28)]">
                                                                 {subjectAverages[subject]}% TB
                                                             </span>
                                                         )}
@@ -276,7 +276,7 @@ function CoursesContent() {
                                             onClick={() => setModalSubject(null)}
                                         >
                                             <motion.div
-                                                className="relative flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden border-3 border-[rgb(var(--border))] bg-[rgb(var(--card))] shadow-[8px_8px_0_rgba(49,55,91,0.18)]"
+                                                className="relative flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border-2 border-[rgba(var(--border),0.34)] bg-[rgb(var(--card))] shadow-[0_8px_0_rgba(var(--shadow-rgb),0.15),0_24px_56px_rgba(var(--shadow-rgb),0.28)]"
                                                 initial={{ scale: 0.95, y: 20 }}
                                                 animate={{ scale: 1, y: 0 }}
                                                 exit={{ scale: 0.95, y: 20 }}
@@ -341,20 +341,20 @@ function CoursesContent() {
                                                             if (aVal === bVal) return (a.title || "").localeCompare(b.title || "");
                                                             return aVal - bVal;
                                                         }).map(quiz => (
-                                                            <Card key={quiz.id} className="relative flex flex-col overflow-hidden border-3 border-[rgb(var(--border))]/75 bg-[rgb(var(--card))] shadow-[6px_7px_0_rgba(49,55,91,0.13)] transition-all duration-300 group hover:-translate-y-1 hover:shadow-[8px_10px_0_rgba(49,55,91,0.18)]">
+                                                            <Card key={quiz.id} className="relative flex flex-col overflow-hidden border-2 border-[rgba(var(--border),0.26)] bg-[rgb(var(--card))] shadow-[0_4px_0_rgba(var(--shadow-rgb),0.1),0_12px_26px_-10px_rgba(var(--shadow-rgb),0.14)] transition-all duration-300 group hover:-translate-y-1 hover:border-[rgba(var(--primary),0.55)] hover:shadow-[0_7px_0_rgba(var(--shadow-rgb),0.14),0_18px_32px_-12px_rgba(var(--shadow-rgb),0.2)]">
                                                                 {/* Course Thumbnail */}
                                                                 <div 
-                                                                    className={`relative h-40 w-full border-b-3 border-[rgb(var(--border))]/70 bg-cover bg-center ${quiz.imageUrl ? "" : "bg-gradient-to-br from-sky-700 via-blue-600 to-cyan-500"}`}
+                                                                    className={`relative h-40 w-full border-b-2 border-[rgba(var(--border),0.2)] bg-cover bg-center ${quiz.imageUrl ? "" : "bg-gradient-to-br from-sky-700 via-blue-600 to-cyan-500"}`}
                                                                     style={quiz.imageUrl ? { backgroundImage: `url('${quiz.imageUrl}')` } : undefined}
                                                                 >
                                                                     <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent" />
                                                                     <div className="absolute bottom-3 left-4 right-4 flex justify-between items-end">
                                                                         {quiz.chapter !== undefined && quiz.chapter !== null && (quiz.chapter as any) !== "" && (
-                                                                            <span className="border-2 border-white/80 bg-sky-600 px-3 py-1.5 text-sm font-black text-white shadow-[3px_3px_0_rgba(49,55,91,0.45)]">
+                                                                            <span className="rounded-lg border border-white/70 bg-sky-600 px-3 py-1 text-xs font-black text-white shadow-[0_2px_0_rgba(0,0,0,0.3)]">
                                                                                 {translateUI(language, 'CHƯƠNG', 'CH')} {quiz.chapter}
                                                                             </span>
                                                                         )}
-                                                                        <span className="ml-auto border-2 border-white/80 bg-indigo-950 px-3 py-1.5 text-sm font-black text-yellow-300 shadow-[3px_3px_0_rgba(49,55,91,0.45)]">
+                                                                        <span className="ml-auto rounded-lg border border-white/70 bg-indigo-950 px-3 py-1 text-xs font-black text-yellow-300 shadow-[0_2px_0_rgba(0,0,0,0.3)]">
                                                                             {quiz.questions?.length || 0} {translateUI(language, 'CÂU', 'QS')}
                                                                         </span>
                                                                     </div>

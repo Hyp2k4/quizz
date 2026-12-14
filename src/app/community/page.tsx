@@ -54,9 +54,16 @@ export default function CommunityPage() {
         <div className="min-h-screen bg-[rgb(var(--background))]">
             <Navbar />
             <main className="mx-auto max-w-7xl px-4 pb-20 pt-32 md:px-6">
-                <section className="winter-hero relative mb-10 overflow-hidden rounded-[2rem] p-6 shadow-[0_20px_54px_rgba(19,53,82,0.16)] md:p-10">
-                    <div className="pointer-events-none absolute bottom-0 right-4 hidden h-[92%] w-[36%] items-end justify-center lg:flex">
-                        <LustioMascot className="h-full w-full drop-shadow-[8px_8px_0_rgba(49,55,91,0.25)]" mood="happy" />
+                <section className="winter-hero relative mb-10 overflow-hidden rounded-[2rem] p-6 md:p-10">
+                    <div className="winter-hero-stars pointer-events-none absolute inset-0" />
+                    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+                        <div className="hero-cloud animate-float-gentle absolute right-[24%] top-6 hidden h-8 w-20 rounded-full lg:block" />
+                        <span className="animate-twinkle absolute right-[34%] top-12 hidden h-2.5 w-2.5 rotate-45 bg-yellow-300/90 sm:block" />
+                        <span className="animate-twinkle absolute right-[12%] top-10 hidden h-2 w-2 rotate-45 bg-white/80 sm:block" style={{ animationDelay: "1.2s" }} />
+                    </div>
+                    <div className="pointer-events-none absolute bottom-2 right-4 hidden h-[90%] w-[36%] items-end justify-center lg:flex">
+                        <div className="mascot-aura absolute inset-4 rounded-full blur-2xl" />
+                        <LustioMascot className="pixel-art animate-float-gentle relative h-full w-full drop-shadow-[6px_6px_0_rgba(var(--shadow-rgb),0.25)]" mood="happy" />
                     </div>
                     <div className="relative z-10 max-w-3xl">
                         <div className="mb-3 inline-flex items-center gap-2 text-sm font-bold uppercase tracking-wider text-sky-200">

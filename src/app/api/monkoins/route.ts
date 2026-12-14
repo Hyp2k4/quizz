@@ -1,6 +1,12 @@
+import { randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { FirebaseAdminConfigError, getFirebaseAdmin } from "@/lib/firebaseAdmin";
 import { getMongoDb } from "@/lib/mongodb";
+import {
+    isMonkoinTopUpPackageId,
+    MONKOIN_TOP_UP_PACKAGES,
+    type MonkoinTopUpPackageId,
+} from "@/lib/monkoinShop";
 import {
     changeMonkoinBalance,
     getOrCreateMonkoinWallet,
@@ -22,10 +28,32 @@ interface MongoPromoCode {
     claimedBy?: string[];
     creditedBy?: string[];
     notificationRead?: boolean;
+    paymentRequestId?: string;
 }
 
 type AuthenticatedUser = {
     uid: string;
+    email?: string;
+    displayName?: string;
+};
+
+type PaymentRequestStatus = "pending" | "processing" | "approved" | "rejected";
+
+interface MongoPaymentRequest {
+    _id: string;
+    userId: string;
+    userEmail: string;
+    userName: string;
+    packageId: MonkoinTopUpPackageId;
+    amount: number;
+    coins: number;
+    transferReference: string;
+    voucherCode: string;
+    status: PaymentRequestStatus;
+    createdAt: Date;
+    updatedAt: Date;
+    reviewedAt?: Date;
+    reviewedBy?: string;
 };
 
 interface MongoUserProfile {
@@ -43,7 +71,11 @@ async function authenticate(request: Request): Promise<AuthenticatedUser | NextR
         const admin = getFirebaseAdmin();
         try {
             const decoded = await admin.auth.verifyIdToken(token);
-            return { uid: decoded.uid };
+            return {
+                uid: decoded.uid,
+                email: decoded.email,
+                displayName: decoded.name,
+            };
         } catch {
             return NextResponse.json({ error: "AUTH_REQUIRED" }, { status: 401 });
         }
@@ -95,8 +127,39 @@ async function ensureWallet(user: AuthenticatedUser) {
     );
 }
 
+function generatePaymentVoucherCode() {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const bytes = randomBytes(10);
+    const suffix = Array.from(bytes, value => alphabet[value % alphabet.length]).join("");
+    return `MONKO-${suffix}`;
+}
+
 export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
+    if (searchParams.get("scope") === "payment_requests") {
+        const user = await requireAdmin(request);
+        if (isResponse(user)) return user;
+
+        try {
+            const db = await getMongoDb();
+            const requests = await db.collection<MongoPaymentRequest>("monkoin_payment_requests")
+                .find({})
+                .sort({ createdAt: -1 })
+                .limit(100)
+                .toArray();
+            return NextResponse.json({
+                requests: requests.map(({ _id, voucherCode, ...paymentRequest }) => ({
+                    id: _id,
+                    ...paymentRequest,
+                    ...(paymentRequest.status === "approved" ? { promoCode: voucherCode } : {}),
+                })),
+            });
+        } catch (error) {
+            console.error("Could not load Monkoins payment requests:", error);
+            return NextResponse.json({ error: "MONKOINS_UNAVAILABLE" }, { status: 503 });
+        }
+    }
+
     if (searchParams.get("scope") === "gifts") {
         const user = await authenticate(request);
         if (isResponse(user)) return user;
@@ -172,7 +235,7 @@ export async function POST(request: Request) {
 
     const action = body.action;
     let adminUser: AuthenticatedUser | null = null;
-    if (action === "create" || action === "deactivate") {
+    if (action === "create" || action === "deactivate" || action === "review_payment_request") {
         const authorized = await requireAdmin(request);
         if (isResponse(authorized)) return authorized;
         adminUser = authorized;
@@ -180,6 +243,59 @@ export async function POST(request: Request) {
 
     try {
         const mongoDb = await getMongoDb();
+
+        if (action === "request_payment") {
+            const transferReference = typeof body.transferReference === "string"
+                ? body.transferReference.trim().toUpperCase()
+                : "";
+            const packageItem = isMonkoinTopUpPackageId(body.packageId)
+                ? MONKOIN_TOP_UP_PACKAGES.find(item => item.id === body.packageId)
+                : undefined;
+            const referencePrefix = `MQ${user.uid.slice(0, 6).toUpperCase()}`;
+            const referenceSuffix = transferReference.startsWith(referencePrefix)
+                ? transferReference.slice(referencePrefix.length)
+                : "";
+            if (!packageItem || !/^[A-F0-9]{10}$/.test(referenceSuffix)) {
+                return NextResponse.json({ error: "INVALID_PAYMENT_REQUEST" }, { status: 400 });
+            }
+
+            const requests = mongoDb.collection<MongoPaymentRequest>("monkoin_payment_requests");
+            const requestRecord: MongoPaymentRequest = {
+                _id: transferReference,
+                userId: user.uid,
+                userEmail: user.email || "",
+                userName: user.displayName || user.email || "Học viên",
+                packageId: packageItem.id,
+                amount: packageItem.price,
+                coins: packageItem.coins,
+                transferReference,
+                voucherCode: generatePaymentVoucherCode(),
+                status: "pending",
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            };
+            try {
+                await requests.insertOne(requestRecord);
+                return NextResponse.json({ requestId: requestRecord._id, status: requestRecord.status });
+            } catch (error) {
+                if (error && typeof error === "object" && "code" in error && error.code === 11000) {
+                    const existing = await requests.findOne({ _id: transferReference });
+                    if (
+                        existing?.userId === user.uid
+                        && existing.packageId === packageItem.id
+                        && (existing.status === "pending" || existing.status === "processing")
+                    ) {
+                        return NextResponse.json({
+                            requestId: existing._id,
+                            status: existing.status,
+                            alreadySubmitted: true,
+                        });
+                    }
+                    return NextResponse.json({ error: "PAYMENT_REQUEST_ALREADY_EXISTS" }, { status: 409 });
+                }
+                throw error;
+            }
+        }
 
         if (action === "mark_gift_read") {
             if (typeof body.notificationId !== "string" || !/^gift_[A-Z0-9-]{5,32}$/.test(body.notificationId)) {
@@ -230,6 +346,158 @@ export async function POST(request: Request) {
                 "quiz_reward"
             );
             return NextResponse.json({ balance: change.balance });
+        }
+
+        if (action === "review_payment_request") {
+            if (!adminUser) return NextResponse.json({ error: "ADMIN_REQUIRED" }, { status: 403 });
+            const requestId = typeof body.requestId === "string" ? body.requestId : "";
+            const decision = body.decision;
+            if (!/^[A-Z0-9_-]{8,64}$/.test(requestId) || (decision !== "approve" && decision !== "reject")) {
+                return NextResponse.json({ error: "INVALID_PAYMENT_REVIEW" }, { status: 400 });
+            }
+
+            const requests = mongoDb.collection<MongoPaymentRequest>("monkoin_payment_requests");
+            const requestRecord = await requests.findOne({ _id: requestId });
+            if (!requestRecord) {
+                return NextResponse.json({ error: "PAYMENT_REQUEST_NOT_FOUND" }, { status: 404 });
+            }
+
+            if (decision === "reject") {
+                if (requestRecord.status === "rejected") {
+                    return NextResponse.json({ status: "rejected" });
+                }
+                const rejected = await requests.updateOne(
+                    { _id: requestId, status: "pending" },
+                    {
+                        $set: {
+                            status: "rejected",
+                            reviewedBy: adminUser.uid,
+                            reviewedAt: new Date(),
+                            updatedAt: new Date(),
+                        },
+                    }
+                );
+                if (rejected.modifiedCount !== 1) {
+                    return NextResponse.json({ error: "PAYMENT_REQUEST_ALREADY_REVIEWED" }, { status: 409 });
+                }
+                return NextResponse.json({ status: "rejected" });
+            }
+
+            if (requestRecord.status === "approved") {
+                await mongoDb.collection<MongoPromoCode>("monkoin_promo_codes").updateOne(
+                    { _id: requestRecord.voucherCode, paymentRequestId: requestId },
+                    { $set: { active: true } }
+                );
+                return NextResponse.json({ status: "approved", promoCode: requestRecord.voucherCode });
+            }
+            if (requestRecord.status === "rejected") {
+                return NextResponse.json({ error: "PAYMENT_REQUEST_ALREADY_REVIEWED" }, { status: 409 });
+            }
+
+            if (requestRecord.status === "pending") {
+                const reserved = await requests.updateOne(
+                    { _id: requestId, status: "pending" },
+                    {
+                        $set: {
+                            status: "processing",
+                            reviewedBy: adminUser.uid,
+                            updatedAt: new Date(),
+                        },
+                    }
+                );
+                if (reserved.modifiedCount !== 1) {
+                    const latest = await requests.findOne({ _id: requestId });
+                    if (latest?.status === "approved" && latest.voucherCode) {
+                        return NextResponse.json({ status: "approved", promoCode: latest.voucherCode });
+                    }
+                    if (latest?.status !== "processing") {
+                        return NextResponse.json({ error: "PAYMENT_REQUEST_ALREADY_REVIEWED" }, { status: 409 });
+                    }
+                }
+            }
+
+            const packageItem = MONKOIN_TOP_UP_PACKAGES.find(item => item.id === requestRecord.packageId);
+            if (!packageItem || packageItem.price !== requestRecord.amount || packageItem.coins !== requestRecord.coins) {
+                await requests.updateOne(
+                    { _id: requestId, status: "processing" },
+                    { $set: { status: "pending", updatedAt: new Date() }, $unset: { reviewedBy: "", reviewedAt: "" } }
+                );
+                return NextResponse.json({ error: "PAYMENT_REQUEST_PACKAGE_MISMATCH" }, { status: 409 });
+            }
+
+            const promoCodes = mongoDb.collection<MongoPromoCode>("monkoin_promo_codes");
+            try {
+                let promoCode = await promoCodes.findOne({ _id: requestRecord.voucherCode });
+                if (!promoCode) {
+                    const createdAt = new Date();
+                    const newPromoCode: MongoPromoCode = {
+                        _id: requestRecord.voucherCode,
+                        code: requestRecord.voucherCode,
+                        reward: packageItem.coins,
+                        targetUserId: requestRecord.userId,
+                        maxRedemptions: 1,
+                        redemptionCount: 0,
+                        active: true,
+                        createdBy: adminUser.uid,
+                        createdAt,
+                        claimedBy: [],
+                        creditedBy: [],
+                        notificationRead: false,
+                        paymentRequestId: requestId,
+                    };
+                    try {
+                        await promoCodes.insertOne(newPromoCode);
+                        promoCode = newPromoCode;
+                    } catch (error) {
+                        if (!(error && typeof error === "object" && "code" in error && error.code === 11000)) {
+                            throw error;
+                        }
+                        promoCode = await promoCodes.findOne({ _id: requestRecord.voucherCode });
+                    }
+                }
+
+                if (
+                    !promoCode
+                    || promoCode.paymentRequestId !== requestId
+                    || promoCode.targetUserId !== requestRecord.userId
+                    || promoCode.reward !== packageItem.coins
+                ) {
+                    await requests.updateOne(
+                        { _id: requestId, status: "processing" },
+                        { $set: { status: "pending", updatedAt: new Date() }, $unset: { reviewedBy: "" } }
+                    );
+                    return NextResponse.json({ error: "PAYMENT_VOUCHER_CONFLICT" }, { status: 409 });
+                }
+
+                await requests.updateOne(
+                    { _id: requestId, status: "processing" },
+                    {
+                        $set: {
+                            status: "approved",
+                            reviewedBy: adminUser.uid,
+                            reviewedAt: new Date(),
+                            updatedAt: new Date(),
+                        },
+                    }
+                );
+                await promoCodes.updateOne(
+                    { _id: requestRecord.voucherCode, paymentRequestId: requestId },
+                    { $set: { active: true } }
+                );
+                return NextResponse.json({ status: "approved", promoCode: requestRecord.voucherCode });
+            } catch (error) {
+                const existingPromo = await promoCodes.findOne({
+                    _id: requestRecord.voucherCode,
+                    paymentRequestId: requestId,
+                });
+                if (!existingPromo) {
+                    await requests.updateOne(
+                        { _id: requestId, status: "processing" },
+                        { $set: { status: "pending", updatedAt: new Date() }, $unset: { reviewedBy: "" } }
+                    );
+                }
+                throw error;
+            }
         }
 
         if (action === "create" || action === "deactivate") {

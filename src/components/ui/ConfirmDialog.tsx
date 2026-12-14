@@ -49,17 +49,17 @@ export function ConfirmDialog({
             />
 
             {/* Modal */}
-            <div className="relative w-full max-w-sm overflow-hidden rounded-2xl bg-white dark:bg-zinc-900 p-6 shadow-2xl ring-1 ring-zinc-900/5 transition-all transform scale-100 opacity-100 animate-in fade-in zoom-in-95 duration-200">
+            <div className="relative w-full max-w-sm overflow-hidden rounded-2xl border-2 border-[rgba(var(--border),0.3)] bg-[rgb(var(--card))] p-6 text-[rgb(var(--card-foreground))] shadow-[0_6px_0_rgba(var(--shadow-rgb),0.14),0_24px_50px_rgba(var(--shadow-rgb),0.28)] transition-all transform scale-100 opacity-100 animate-in fade-in zoom-in-95 duration-200">
                 <div className="flex flex-col items-center text-center gap-4">
-                    <div className={`h-12 w-12 rounded-full flex items-center justify-center ${variant === 'danger' ? 'bg-red-100 text-red-600' : 'bg-sky-100 text-sky-600'}`}>
+                    <div className={`h-12 w-12 rounded-full flex items-center justify-center border border-current/15 ${variant === 'danger' ? 'bg-red-100 text-red-600 dark:bg-red-950/50 dark:text-red-400' : 'bg-sky-100 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400'}`}>
                         <AlertTriangle className="h-6 w-6" />
                     </div>
 
                     <div className="space-y-2">
-                        <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+                        <h3 className="text-lg font-bold text-[rgb(var(--foreground))]">
                             {title}
                         </h3>
-                        <p className="text-sm text-zinc-500 dark:text-zinc-400">
+                        <p className="text-sm text-[rgb(var(--muted-foreground))]">
                             {description}
                         </p>
                     </div>
@@ -73,8 +73,9 @@ export function ConfirmDialog({
                             {cancelText}
                         </Button>
                         <Button
+                            variant={variant === 'danger' ? 'destructive' : 'primary'}
                             onClick={() => { onConfirm(); onCancel(); }}
-                            className={`flex-1 rounded-xl shadow-lg border-0 ${variant === 'danger' ? 'bg-red-500 hover:bg-red-600 text-white' : 'bg-sky-600 hover:bg-sky-700 text-white'}`}
+                            className="flex-1 rounded-xl"
                         >
                             {confirmText}
                         </Button>

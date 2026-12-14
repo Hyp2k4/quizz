@@ -233,11 +233,11 @@ export function AIChatWidget() {
                         exit={{ opacity: 0, y: 16, scale: 0.97 }}
                         transition={{ duration: 0.18 }}
                         aria-label={translateUI(language, "Chat với AI", "AI chat")}
-                        className="mb-4 flex h-[min(580px,calc(100vh-150px))] w-[380px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-[18px] border-3 border-[rgb(var(--border))]/70 bg-[rgb(var(--card))] shadow-[5px_6px_0_rgba(49,55,91,0.14),0_18px_40px_rgba(49,55,91,0.16)]"
+                        className="mb-4 flex h-[min(580px,calc(100vh-150px))] w-[380px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-2xl border-2 border-[rgba(var(--border),0.3)] bg-[rgb(var(--card))] shadow-[0_6px_0_rgba(var(--shadow-rgb),0.14),0_20px_44px_rgba(var(--shadow-rgb),0.24)]"
                     >
-                        <div className="flex items-center justify-between border-b-4 border-[rgb(var(--border))] bg-violet-700 p-4 text-white">
+                        <div className="flex items-center justify-between border-b-2 border-[rgba(var(--border),0.26)] bg-violet-700 p-4 text-white">
                             <div className="flex items-center gap-3">
-                                <span className="flex h-12 w-12 items-center justify-center border-2 border-white/70 bg-white/15">
+                                <span className="flex h-12 w-12 items-center justify-center rounded-xl border-2 border-white/70 bg-white/15">
                                     <LustioMascot className="h-11 w-11" mood="curious" />
                                 </span>
                                 <div>
@@ -323,7 +323,7 @@ export function AIChatWidget() {
                     ? translateUI(language, "Đóng chat AI", "Close AI chat")
                     : translateUI(language, "Mở chat AI", "Open AI chat")}
                 aria-expanded={isOpen}
-                className="flex h-16 w-16 items-center justify-center overflow-hidden bg-violet-700 p-1 text-white hover:bg-violet-600"
+                className="floating-fab flex h-16 w-16 items-center justify-center overflow-hidden bg-violet-700 p-1 text-white hover:bg-violet-600"
             >
                 {isOpen ? <X className="h-6 w-6" /> : <LustioMascot className="h-14 w-14" mood="curious" />}
             </motion.button>

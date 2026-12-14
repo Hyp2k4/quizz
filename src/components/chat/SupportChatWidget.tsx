@@ -88,12 +88,12 @@ export function SupportChatWidget() {
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 20, scale: 0.95 }}
                         transition={{ duration: 0.2 }}
-                        className="bg-[rgb(var(--card))] rounded-[18px] shadow-[5px_6px_0_rgba(49,55,91,0.14),0_18px_40px_rgba(49,55,91,0.16)] w-[350px] max-w-[calc(100vw-32px)] h-[500px] max-h-[calc(100vh-100px)] flex flex-col mb-4 overflow-hidden border-3 border-[rgb(var(--border))]/70"
+                        className="bg-[rgb(var(--card))] rounded-2xl shadow-[0_6px_0_rgba(var(--shadow-rgb),0.14),0_20px_44px_rgba(var(--shadow-rgb),0.24)] w-[350px] max-w-[calc(100vw-32px)] h-[500px] max-h-[calc(100vh-100px)] flex flex-col mb-4 overflow-hidden border-2 border-[rgba(var(--border),0.3)]"
                     >
                         {/* Header */}
-                        <div className="bg-sky-600 text-white p-4 flex justify-between items-center border-b-4 border-[rgb(var(--border))]">
+                        <div className="bg-sky-600 text-white p-4 flex justify-between items-center border-b-2 border-[rgba(var(--border),0.26)]">
                             <div className="flex items-center gap-3">
-                                <LustioMascot className="h-12 w-12" mood="support" />
+                                <LustioMascot className="pixel-art h-12 w-12" mood="support" />
                                 <div>
                                     <h3 className="font-bold text-lg">{translateUI(language, 'Hỗ trợ & Thông báo', 'Support & Announcements')}</h3>
                                     <p className="text-xs text-sky-100">{translateUI(language, 'Trực tiếp với Quản trị viên', 'Directly with Admin')}</p>
@@ -159,9 +159,9 @@ export function SupportChatWidget() {
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setIsOpen(!isOpen)}
-                className="h-16 w-16 bg-sky-600 text-white flex items-center justify-center relative p-1"
+                className="floating-fab h-16 w-16 bg-sky-600 text-white flex items-center justify-center relative p-1"
             >
-                {isOpen ? <X className="h-6 w-6" /> : <LustioMascot className="h-14 w-14" mood="support" />}
+                {isOpen ? <X className="h-6 w-6" /> : <LustioMascot className="pixel-art h-14 w-14" mood="support" />}
                 
                 {!isOpen && unreadCount > 0 && (
                     <motion.div 

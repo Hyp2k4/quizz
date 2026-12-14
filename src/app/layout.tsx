@@ -58,6 +58,9 @@ export default function RootLayout({
               } else {
                 document.documentElement.classList.remove('dark');
               }
+              var tpl = localStorage.getItem('themeTemplate');
+              var validThemes = ['lustio','anonymous','ocean','catppuccin','tokyo-night','nord','rose-pine','dracula','shadcn'];
+              document.documentElement.dataset.themeTemplate = validThemes.indexOf(tpl) !== -1 ? tpl : 'lustio';
               var font = localStorage.getItem('fontFamily');
               if (font) document.documentElement.dataset.fontFamily = font;
             } catch (e) {}

@@ -10,6 +10,8 @@ import { MaintenanceModeControl } from "@/components/admin/MaintenanceModeContro
 import { AIChatManager } from "@/components/admin/AIChatManager";
 import { AnnouncementManager } from "@/components/admin/AnnouncementManager";
 import { MonkoinPromoCodeManager } from "@/components/admin/MonkoinPromoCodeManager";
+import { PaymentNotificationDemo } from "@/components/admin/PaymentNotificationDemo";
+import { PaymentRequestManager } from "@/components/admin/PaymentRequestManager";
 import {
     getAllUsers,
     getAllQuizzesAdmin,
@@ -47,6 +49,8 @@ import {
     Star,
     Coins,
     Bot,
+    CreditCard,
+    FileCheck2,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -55,7 +59,7 @@ export default function AdminDashboardPage() {
     const { t, language } = useLanguage();
     const router = useRouter();
 
-    const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'quizzes' | 'reviews' | 'monkoins' | 'announcements' | 'ai'>('stats');
+    const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'quizzes' | 'reviews' | 'monkoins' | 'payment-requests' | 'payment-demo' | 'announcements' | 'ai'>('stats');
     const [stats, setStats] = useState<any>(null);
     const [users, setUsers] = useState<UserProfile[]>([]);
     const [quizzes, setQuizzes] = useState<QuizData[]>([]);
@@ -219,6 +223,20 @@ export default function AdminDashboardPage() {
                             Monkoins
                         </button>
                         <button
+                            onClick={() => setActiveTab('payment-requests')}
+                            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'payment-requests' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
+                        >
+                            <FileCheck2 className="h-4 w-4" />
+                            {translateUI(language, 'Yêu cầu thanh toán', 'Payment requests')}
+                        </button>
+                        <button
+                            onClick={() => setActiveTab('payment-demo')}
+                            className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'payment-demo' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
+                        >
+                            <CreditCard className="h-4 w-4" />
+                            {translateUI(language, 'Demo thanh toán', 'Payment demo')}
+                        </button>
+                        <button
                             onClick={() => setActiveTab('ai')}
                             className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'ai' ? 'bg-sky-500 text-white shadow-lg shadow-sky-500/20' : 'text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'}`}
                         >
@@ -251,6 +269,12 @@ export default function AdminDashboardPage() {
                 )}
                 {activeTab === 'monkoins' && (
                     <MonkoinPromoCodeManager users={users} />
+                )}
+                {activeTab === 'payment-demo' && (
+                    <PaymentNotificationDemo users={users} />
+                )}
+                {activeTab === 'payment-requests' && (
+                    <PaymentRequestManager />
                 )}
 
                 {activeTab === 'stats' && stats && (

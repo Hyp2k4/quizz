@@ -2,35 +2,47 @@
 
 import { useEffect, useState } from "react";
 
+interface Flake {
+  id: number;
+  left: string;
+  size: number;
+  animationDuration: string;
+  animationDelay: string;
+  opacity: number;
+}
+
+const DETERMINISTIC_FLAKES: Flake[] = Array.from({ length: 24 }, (_, i) => ({
+  id: i,
+  left: `${(i * 4.17 + (i % 3) * 1.8) % 98}%`,
+  size: 4 + (i % 4),
+  animationDuration: `${5 + (i % 5) * 1.1}s`,
+  animationDelay: `-${((i * 1.37) % 5).toFixed(2)}s`,
+  opacity: 0.25 + (i % 5) * 0.1,
+}));
+
 export function Snowflakes() {
-  const [snowflakes, setSnowflakes] = useState<Array<{ id: number; left: string; animationDuration: string; opacity: number }>>([]);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    // Generate snowflakes only on the client side to avoid hydration mismatch
-    const flakes = Array.from({ length: 30 }).map((_, i) => ({
-      id: i,
-      left: `${Math.random() * 100}%`,
-      animationDuration: `${Math.random() * 3 + 4}s`, // 4-7s
-      opacity: Math.random() * 0.5 + 0.3, // 0.3-0.8
-    }));
-    setSnowflakes(flakes);
+    const id = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(id);
   }, []);
 
-  if (snowflakes.length === 0) return null;
+  if (!mounted) return null;
 
   return (
-    <div className="fixed inset-0 pointer-events-none z-50 overflow-hidden" aria-hidden="true">
-      {snowflakes.map((flake) => (
+    <div className="fixed inset-0 pointer-events-none z-40 overflow-hidden" aria-hidden="true">
+      {DETERMINISTIC_FLAKES.map((flake) => (
         <div
           key={flake.id}
           className="absolute top-[-10%] rounded-full bg-white blur-[1px] animate-snow"
           style={{
             left: flake.left,
-            width: `${Math.random() * 4 + 4}px`, // 4-8px
-            height: `${Math.random() * 4 + 4}px`, // 4-8px
+            width: `${flake.size}px`,
+            height: `${flake.size}px`,
             opacity: flake.opacity,
             animationDuration: flake.animationDuration,
-            animationDelay: `-${Math.random() * 5}s`,
+            animationDelay: flake.animationDelay,
           }}
         />
       ))}

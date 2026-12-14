@@ -1,4 +1,5 @@
 import { auth } from "@/lib/firebase";
+import type { MonkoinTopUpPackageId } from "@/lib/monkoinShop";
 
 export interface MonkoinPromoCode {
     id: string;
@@ -22,6 +23,21 @@ export interface MonkoinGiftNotification {
     read: boolean;
     createdAt: string;
     source: "mongodb";
+}
+
+export interface MonkoinPaymentRequest {
+    id: string;
+    userId: string;
+    userEmail: string;
+    userName: string;
+    packageId: MonkoinTopUpPackageId;
+    amount: number;
+    coins: number;
+    transferReference: string;
+    status: "pending" | "processing" | "approved" | "rejected";
+    createdAt: string | Date;
+    reviewedAt?: string | Date;
+    promoCode?: string;
 }
 
 interface CreateMonkoinPromoCodeInput {
@@ -84,6 +100,43 @@ export async function getMonkoinGiftNotifications(): Promise<MonkoinGiftNotifica
         notifications: MonkoinGiftNotification[];
     } & ApiResponse>("/api/monkoins?scope=gifts", "GET");
     return result.notifications;
+}
+
+export async function createMonkoinPaymentRequest(
+    packageId: MonkoinTopUpPackageId,
+    transferReference: string
+): Promise<{ requestId: string; status: MonkoinPaymentRequest["status"]; alreadySubmitted?: boolean }> {
+    return requestMonkoinApi<{
+        requestId: string;
+        status: MonkoinPaymentRequest["status"];
+        alreadySubmitted?: boolean;
+    } & ApiResponse>(
+        "/api/monkoins",
+        "POST",
+        { action: "request_payment", packageId, transferReference }
+    );
+}
+
+export async function getMonkoinPaymentRequestsForAdmin(): Promise<MonkoinPaymentRequest[]> {
+    const result = await requestMonkoinApi<{ requests: MonkoinPaymentRequest[] } & ApiResponse>(
+        "/api/monkoins?scope=payment_requests",
+        "GET"
+    );
+    return result.requests;
+}
+
+export async function reviewMonkoinPaymentRequest(
+    requestId: string,
+    decision: "approve" | "reject"
+): Promise<{ status: MonkoinPaymentRequest["status"]; promoCode?: string }> {
+    return requestMonkoinApi<{
+        status: MonkoinPaymentRequest["status"];
+        promoCode?: string;
+    } & ApiResponse>(
+        "/api/monkoins",
+        "POST",
+        { action: "review_payment_request", requestId, decision }
+    );
 }
 
 export async function markMonkoinGiftAsRead(notificationId: string): Promise<void> {

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
     User,
     signInWithPopup,
@@ -9,6 +9,7 @@ import {
 } from "firebase/auth";
 import { auth, googleProvider } from "@/lib/firebase";
 import { getMonkoinBalance } from "@/services/monkoinService";
+import { DEFAULT_THEME_TEMPLATE, isThemeTemplateId, type ThemeTemplateId } from "@/lib/themes";
 
 export interface UserData {
     uid: string;
@@ -22,7 +23,7 @@ export interface UserData {
     equippedCostume?: string;
     equippedCostumeUrl?: string;
     equippedCostumeItem?: any;
-    themeTemplate?: 'lustio' | 'anonymous' | 'ocean';
+    themeTemplate?: ThemeTemplateId;
     fontFamily?: 'geist' | 'times' | 'mono' | 'arial' | 'georgia';
     mascotStyle?: 'lustio' | 'anonymous';
     equippedMascotCostume?: 'crown' | 'scarf' | 'wizard' | 'ninja' | null;
@@ -56,12 +57,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [loading, setLoading] = useState(true);
     const [guestName, setGuestNameState] = useState<string | null>(null);
     const [sessionExpired, setSessionExpired] = useState(false);
+    const loginInProgress = useRef(false);
 
     useEffect(() => {
         const storedFont = localStorage.getItem("fontFamily");
         if (storedFont) {
             document.documentElement.dataset.fontFamily = storedFont;
         }
+        const storedThemeTemplate = localStorage.getItem("themeTemplate");
+        document.documentElement.dataset.themeTemplate = isThemeTemplateId(storedThemeTemplate)
+            ? storedThemeTemplate
+            : DEFAULT_THEME_TEMPLATE;
     }, []);
 
     useEffect(() => {
@@ -70,6 +76,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             localStorage.setItem("fontFamily", userData.fontFamily);
         }
     }, [userData?.fontFamily]);
+
+    useEffect(() => {
+        if (userData?.themeTemplate) {
+            const activeTheme = isThemeTemplateId(userData.themeTemplate)
+                ? userData.themeTemplate
+                : DEFAULT_THEME_TEMPLATE;
+            document.documentElement.dataset.themeTemplate = activeTheme;
+            localStorage.setItem("themeTemplate", activeTheme);
+        }
+    }, [userData?.themeTemplate]);
 
     useEffect(() => {
         if (!user) return;
@@ -185,12 +201,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     const login = async () => {
+        if (loginInProgress.current) return;
+        loginInProgress.current = true;
         try {
             await signInWithPopup(auth, googleProvider);
             localStorage.setItem(SESSION_STARTED_KEY, String(Date.now()));
             setSessionExpired(false);
         } catch (error) {
-            console.error("Login failed", error);
+            const errorCode = error && typeof error === "object" && "code" in error
+                ? error.code
+                : undefined;
+            if (errorCode !== "auth/cancelled-popup-request") {
+                console.error("Login failed", error);
+            }
+        } finally {
+            loginInProgress.current = false;
         }
     };
 

@@ -3,34 +3,161 @@ import { translateUI } from "@/i18n/aiTranslation";
 
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
-import { Zap, LogIn, LogOut, User as UserIcon, Menu, X, PlusCircle, LayoutDashboard, BookOpen, Shield, Sun, Moon, Settings } from "lucide-react";
+import { Zap, LogIn, LogOut, User as UserIcon, Menu, X, PlusCircle, LayoutDashboard, BookOpen, Shield, Sun, Moon, Settings, Palette, Check, ShoppingBag, Languages, Home } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter, usePathname } from "next/navigation";
 import { toast } from "sonner";
-import { useState, useEffect } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { NotificationInbox } from "@/components/quiz/NotificationInbox";
 import { MonkoinCodeRedeemer } from "@/components/coins/MonkoinCodeRedeemer";
 import { ChevronDown, History } from "lucide-react";
 import { LustioMascot } from "@/components/character/LustioMascot";
+import { DEFAULT_THEME_TEMPLATE, THEME_DEFINITIONS, isThemeTemplateId, type ThemeTemplateId } from "@/lib/themes";
+import { doc, updateDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import type { Language } from "@/i18n/translations";
+
+const subscribeThemeAttrs = (onStoreChange: () => void) => {
+    const observer = new MutationObserver(onStoreChange);
+    observer.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class", "data-theme-template"],
+    });
+    return () => observer.disconnect();
+};
+
+const getIsDarkSnapshot = () => document.documentElement.classList.contains("dark");
+const getThemeTemplateSnapshot = (): ThemeTemplateId => {
+    const tpl = document.documentElement.getAttribute("data-theme-template") || localStorage.getItem("themeTemplate");
+    return isThemeTemplateId(tpl) ? tpl : DEFAULT_THEME_TEMPLATE;
+};
+
+interface ProfilePreferencesProps {
+    language: Language;
+    setLanguage: (language: Language) => void;
+    theme: "light" | "dark";
+    toggleTheme: () => void;
+    themeTemplate: ThemeTemplateId;
+    selectThemeTemplate: (themeTemplate: ThemeTemplateId) => void;
+}
+
+function ProfilePreferences({
+    language,
+    setLanguage,
+    theme,
+    toggleTheme,
+    themeTemplate,
+    selectThemeTemplate,
+}: ProfilePreferencesProps) {
+    return (
+        <div className="space-y-3">
+            <section>
+                <p className="mb-2 flex items-center gap-2 px-1 text-[11px] font-black uppercase tracking-wider text-[rgb(var(--muted-foreground))]">
+                    <Languages className="h-3.5 w-3.5" />
+                    {translateUI(language, "Ngôn ngữ", "Language")}
+                </p>
+                <div className="grid grid-cols-2 gap-1 rounded-xl bg-[rgb(var(--muted))]/45 p-1">
+                    {([
+                        { value: "vi", label: "Tiếng Việt", shortLabel: "VN" },
+                        { value: "en", label: "English", shortLabel: "EN" },
+                    ] as const).map(option => (
+                        <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => setLanguage(option.value)}
+                            aria-label={option.label}
+                            aria-pressed={language === option.value}
+                            className={`rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                                language === option.value
+                                    ? "bg-[rgb(var(--card))] text-[rgb(var(--foreground))] shadow-sm"
+                                    : "text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]"
+                            }`}
+                        >
+                            {option.shortLabel}
+                        </button>
+                    ))}
+                </div>
+            </section>
+
+            <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={translateUI(language, "Đổi giao diện sáng/tối", "Toggle light and dark mode")}
+                className="flex w-full items-center justify-between rounded-xl border border-[rgba(var(--border),0.16)] px-3 py-2.5 text-left transition-colors hover:bg-[rgb(var(--muted))]/45"
+            >
+                <span className="flex items-center gap-2.5">
+                    {theme === "dark"
+                        ? <Moon className="h-4 w-4 text-sky-400" />
+                        : <Sun className="h-4 w-4 text-amber-500" />}
+                    <span className="text-xs font-semibold">
+                        {translateUI(language, "Giao diện", "Appearance")}
+                        <span className="ml-1 text-[rgb(var(--muted-foreground))]">
+                            · {theme === "dark" ? translateUI(language, "Tối", "Dark") : translateUI(language, "Sáng", "Light")}
+                        </span>
+                    </span>
+                </span>
+                <span className={`flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${theme === "dark" ? "justify-end bg-sky-600" : "justify-start bg-[rgb(var(--muted))]"}`}>
+                    <span className="h-4 w-4 rounded-full bg-white shadow-sm" />
+                </span>
+            </button>
+
+            <details className="group rounded-xl border border-[rgba(var(--border),0.16)] p-2.5">
+                <summary className="flex cursor-pointer list-none items-center gap-2 text-xs font-bold [&::-webkit-details-marker]:hidden">
+                    <Palette className="h-4 w-4 text-[rgb(var(--primary))]" />
+                    <span className="flex-1">{translateUI(language, "Bộ giao diện", "Color theme")}</span>
+                    <span className="text-[10px] font-medium text-[rgb(var(--muted-foreground))]">
+                        {THEME_DEFINITIONS.find(item => item.id === themeTemplate)?.name}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-[rgb(var(--muted-foreground))] transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="mt-2 grid max-h-52 grid-cols-2 gap-1.5 overflow-y-auto border-t border-[rgba(var(--border),0.12)] pt-2">
+                    {THEME_DEFINITIONS.map(item => {
+                        const [background, , primary] = theme === "dark" ? item.swatchesDark : item.swatchesLight;
+                        const selected = themeTemplate === item.id;
+                        return (
+                            <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => selectThemeTemplate(item.id)}
+                                aria-pressed={selected}
+                                className={`flex min-w-0 items-center gap-2 rounded-lg border px-2 py-2 text-left text-[11px] font-semibold transition-colors ${
+                                    selected
+                                        ? "border-[rgb(var(--primary))] bg-[rgba(var(--primary),0.1)] text-[rgb(var(--foreground))]"
+                                        : "border-transparent text-[rgb(var(--muted-foreground))] hover:bg-[rgb(var(--muted))]/50"
+                                }`}
+                            >
+                                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-black/10" style={{ backgroundColor: background }}>
+                                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: primary }} />
+                                </span>
+                                <span className="truncate">{item.name}</span>
+                                {selected && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-[rgb(var(--primary))]" />}
+                            </button>
+                        );
+                    })}
+                </div>
+            </details>
+        </div>
+    );
+}
+
 export function Navbar() {
     const { t, language, setLanguage } = useLanguage();
-    const { user, userData, login, logout, isAdmin } = useAuth();
+    const { user, userData, login, logout, isAdmin, refreshUserData } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [menuOpenPathname, setMenuOpenPathname] = useState<string | null>(null);
+    const isMenuOpen = menuOpenPathname === pathname;
+    const setIsMenuOpen = (open: boolean) => setMenuOpenPathname(open ? pathname : null);
     const [isProfileOpen, setIsProfileOpen] = useState(false);
-    const [theme, setTheme] = useState<'light' | 'dark'>('light');
-
-    useEffect(() => {
-        const activeTheme = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
-        setTheme(activeTheme);
-    }, []);
+    const [isFeaturesOpen, setIsFeaturesOpen] = useState(false);
+    const isDark = useSyncExternalStore(subscribeThemeAttrs, getIsDarkSnapshot, () => false);
+    const theme = isDark ? "dark" : "light";
+    const themeTemplate = useSyncExternalStore(subscribeThemeAttrs, getThemeTemplateSnapshot, () => DEFAULT_THEME_TEMPLATE);
 
     const toggleTheme = () => {
         const nextTheme = theme === 'light' ? 'dark' : 'light';
-        setTheme(nextTheme);
         if (nextTheme === 'dark') {
             document.documentElement.classList.add('dark');
             localStorage.setItem('theme', 'dark');
@@ -40,10 +167,18 @@ export function Navbar() {
         }
     };
 
-    // Close menu when route changes
-    useEffect(() => {
-        setIsMenuOpen(false);
-    }, [pathname]);
+    const selectThemeTemplate = async (nextTemplate: ThemeTemplateId) => {
+        document.documentElement.setAttribute("data-theme-template", nextTemplate);
+        localStorage.setItem('themeTemplate', nextTemplate);
+        if (user) {
+            try {
+                await updateDoc(doc(db, "users", user.uid), { themeTemplate: nextTemplate });
+                await refreshUserData();
+            } catch (error) {
+                console.error("Could not persist theme template:", error);
+            }
+        }
+    };
 
     const handleCreateClick = () => {
         if (!user) {
@@ -60,27 +195,36 @@ export function Navbar() {
     };
 
     const navLinks = [
-        { name: t.navbar.allCourses, href: "/courses", icon: LayoutDashboard },
-        { name: t.navbar.features, href: "/#features", icon: Zap },
-        { name: t.navbar.community, href: "/community", icon: UserIcon },
+        { name: translateUI(language, "Trang chủ", "Home"), href: "/", icon: Home },
+        { name: "Monkoins", href: "/shop", icon: ShoppingBag },
     ];
 
     const isLinkActive = (href: string) => {
-        if (href === "/#features") return pathname === "/";
+        if (href === "/") return pathname === "/";
         return pathname === href || pathname.startsWith(`${href}/`);
     };
 
     if (isAdmin) {
-        navLinks.push({ name: t.admin.title, href: "/admin/dashboard", icon: Shield });
+        navLinks.push({
+            name: translateUI(language, "Quản trị hệ thống", "Admin System"),
+            href: "/admin/dashboard",
+            icon: Shield,
+        });
     }
+
+    const featureLinks = [
+        { name: t.navbar.allCourses, href: "/courses", icon: LayoutDashboard },
+        { name: t.navbar.community, href: "/community", icon: UserIcon },
+    ];
+    const isFeatureActive = featureLinks.some(link => isLinkActive(link.href));
 
     return (
         <>
             <nav aria-label={translateUI(language, "Điều hướng chính", "Main navigation")} className="fixed left-0 right-0 top-0 z-[60] px-3 py-3 md:px-6">
-                <div className="glass mx-auto flex h-16 max-w-7xl items-center justify-between rounded-full px-3 shadow-[0_8px_28px_rgba(20,54,86,0.1)] md:px-5">
+                <div className="glass mx-auto flex h-16 max-w-7xl items-center justify-between rounded-full px-3 md:px-5">
                     <Link href="/" className="flex items-center gap-2 md:gap-3 shrink-0">
-                        <span className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[rgb(var(--border))] bg-[rgb(var(--secondary))] p-0.5 shadow-[3px_3px_0_rgba(49,55,91,0.16)]">
-                            <LustioMascot className="h-full w-full" mood="happy" />
+                        <span className="flex h-11 w-11 items-center justify-center rounded-xl border-[1.5px] border-[rgba(var(--border),0.34)] bg-[rgb(var(--secondary))] p-0.5 shadow-[0_3px_0_rgba(var(--shadow-rgb),0.16)]">
+                            <LustioMascot className="pixel-art h-full w-full" mood="happy" />
                         </span>
                         <span className="hidden text-lg font-extrabold tracking-tight text-[rgb(var(--foreground))] sm:block md:text-xl">
                             Monkey Quizzes
@@ -88,73 +232,77 @@ export function Navbar() {
                     </Link>
 
                     {/* Desktop Navigation */}
-                    <div className="hidden items-center gap-1 rounded-full bg-[rgb(var(--secondary))]/70 p-1 lg:flex">
+                    <div className="hidden items-center gap-1 rounded-full border border-[rgba(var(--border),0.14)] bg-[rgb(var(--secondary))]/55 p-1 lg:flex">
                         {navLinks.map((link) => (
                             <Link
                                 key={link.name}
                                 href={link.href}
                                 aria-current={isLinkActive(link.href) ? "page" : undefined}
-                                className={`rounded-full px-3 py-2 text-sm font-semibold transition-colors ${isLinkActive(link.href)
-                                    ? "bg-white text-sky-800 shadow-sm dark:bg-slate-800 dark:text-sky-200"
-                                    : "text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]"
+                                className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${link.href === "/shop"
+                                    ? isLinkActive(link.href)
+                                        ? "bg-gradient-to-r from-amber-400 to-orange-400 text-amber-950 shadow-[0_3px_10px_rgba(251,146,60,0.28)] hover:brightness-105"
+                                        : "bg-amber-100/80 text-amber-900 hover:bg-amber-200 dark:bg-amber-400/15 dark:text-amber-200 dark:hover:bg-amber-400/25"
+                                    : isLinkActive(link.href)
+                                        ? "bg-[rgb(var(--card))] text-[rgb(var(--foreground))] shadow-[0_2px_8px_rgba(var(--shadow-rgb),0.12)]"
+                                        : "text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]"
                                     }`}
                             >
+                                {link.href === "/shop" && <link.icon aria-hidden="true" className="mr-1.5 inline h-4 w-4 align-[-3px]" />}
                                 {link.name}
                             </Link>
                         ))}
+                        <div className="relative">
+                            <button
+                                type="button"
+                                onClick={() => setIsFeaturesOpen(open => !open)}
+                                aria-expanded={isFeaturesOpen}
+                                aria-haspopup="true"
+                                className={`flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition-colors ${
+                                    isFeatureActive || isFeaturesOpen
+                                        ? "bg-[rgb(var(--card))] text-[rgb(var(--foreground))] shadow-[0_2px_8px_rgba(var(--shadow-rgb),0.12)]"
+                                        : "text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]"
+                                }`}
+                            >
+                                <Zap className="h-4 w-4" />
+                                {translateUI(language, "Tính năng", "Features")}
+                                <ChevronDown className={`h-3.5 w-3.5 transition-transform ${isFeaturesOpen ? "rotate-180" : ""}`} />
+                            </button>
+                            <AnimatePresence>
+                                {isFeaturesOpen && (
+                                    <>
+                                        <div className="fixed inset-0 z-10" onClick={() => setIsFeaturesOpen(false)} />
+                                        <motion.div
+                                            initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                                            exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                                            className="absolute right-0 top-full z-20 mt-2 w-56 rounded-2xl border border-[rgba(var(--border),0.2)] bg-[rgb(var(--card))] p-2 shadow-[0_12px_36px_rgba(var(--shadow-rgb),0.2)]"
+                                        >
+                                            {featureLinks.map(link => (
+                                                <Link
+                                                    key={link.href}
+                                                    href={link.href}
+                                                    onClick={() => setIsFeaturesOpen(false)}
+                                                    aria-current={isLinkActive(link.href) ? "page" : undefined}
+                                                    className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition-colors ${
+                                                        isLinkActive(link.href)
+                                                            ? "bg-sky-100 font-bold text-sky-800 dark:bg-sky-900/50 dark:text-sky-200"
+                                                            : "text-[rgb(var(--foreground))] hover:bg-[rgb(var(--muted))]/60"
+                                                    }`}
+                                                >
+                                                    <link.icon className="h-4 w-4 text-sky-500" />
+                                                    {link.name}
+                                                </Link>
+                                            ))}
+                                        </motion.div>
+                                    </>
+                                )}
+                            </AnimatePresence>
+                        </div>
                     </div>
 
                     <div className="flex items-center gap-1.5 md:gap-2">
                         {/* Desktop Actions */}
                         <div className="hidden items-center gap-2 lg:flex">
-                            <div className="flex items-center rounded-full border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-1">
-                                <button
-                                    onClick={() => setLanguage('vi')}
-                                    className={`rounded-full px-2.5 py-1.5 text-xs font-bold transition-all ${language === 'vi' ? 'bg-sky-100 text-sky-900 dark:bg-sky-900 dark:text-sky-100' : 'text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]'}`}
-                                >
-                                    VN
-                                </button>
-                                <button
-                                    onClick={() => setLanguage('en')}
-                                    className={`rounded-full px-2.5 py-1.5 text-xs font-bold transition-all ${language === 'vi' ? 'text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]' : 'bg-sky-100 text-sky-900 dark:bg-sky-900 dark:text-sky-100'}`}
-                                >
-                                    EN
-                                </button>
-                            </div>
-
-                            {/* Theme Toggle Desktop */}
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={toggleTheme}
-                                className="h-9 w-9 rounded-full border border-[rgb(var(--border))] bg-[rgb(var(--card))] text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--primary))]"
-                                aria-label={translateUI(language, 'Đổi giao diện sáng/tối', 'Toggle light and dark mode')}
-                            >
-                                <AnimatePresence mode="wait" initial={false}>
-                                    {theme === 'dark' ? (
-                                        <motion.div
-                                            key="moon"
-                                            initial={{ rotate: -90, opacity: 0 }}
-                                            animate={{ rotate: 0, opacity: 1 }}
-                                            exit={{ rotate: 90, opacity: 0 }}
-                                            transition={{ duration: 0.2 }}
-                                        >
-                                            <Moon className="h-5 w-5 text-sky-400" />
-                                        </motion.div>
-                                    ) : (
-                                        <motion.div
-                                            key="sun"
-                                            initial={{ rotate: -90, opacity: 0 }}
-                                            animate={{ rotate: 0, opacity: 1 }}
-                                            exit={{ rotate: 90, opacity: 0 }}
-                                            transition={{ duration: 0.2 }}
-                                        >
-                                            <Sun className="h-5 w-5 text-amber-500" />
-                                        </motion.div>
-                                    )}
-                                </AnimatePresence>
-                            </Button>
-
                             <Button size="sm" onClick={handleCreateClick} className="h-10 gap-2 rounded-full px-4">
                                 <PlusCircle className="h-4 w-4" />
                                 <span className="hidden lg:inline">{t.navbar.createQuiz}</span>
@@ -168,19 +316,19 @@ export function Navbar() {
                         {/* User Auth Desktop & Mobile Trigger */}
                         <div className="flex items-center gap-2">
                             {user ? (
-                                <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-[rgb(var(--border))] relative">
+                                <div className="hidden lg:flex items-center gap-2 pl-2 border-l border-[rgba(var(--border),0.22)] relative">
                                     <button
                                         onClick={() => setIsProfileOpen(!isProfileOpen)}
-                                        className="flex items-center gap-2 p-1 pr-2 rounded-full hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                                        className="flex items-center gap-2 p-1 pr-2 rounded-full hover:bg-[rgb(var(--muted))]/60 transition-colors"
                                     >
                                         {user.photoURL ? (
-                                            <img src={user.photoURL} alt="User" className="h-8 w-8 rounded-full border border-[rgb(var(--border))]" />
+                                            <img src={user.photoURL} alt="User" className="h-8 w-8 rounded-full border border-[rgba(var(--border),0.3)]" />
                                         ) : (
-                                            <div className="h-8 w-8 rounded-full bg-sky-100 flex items-center justify-center">
-                                                <UserIcon className="h-4 w-4 text-sky-600" />
+                                            <div className="h-8 w-8 rounded-full bg-[rgba(var(--primary),0.14)] flex items-center justify-center">
+                                                <UserIcon className="h-4 w-4 text-[rgb(var(--primary))]" />
                                             </div>
                                         )}
-                                        <ChevronDown className={`h-4 w-4 text-zinc-400 transition-transform ${isProfileOpen ? 'rotate-180' : ''}`} />
+                                        <ChevronDown className={`h-4 w-4 text-[rgb(var(--muted-foreground))] transition-transform ${isProfileOpen ? 'rotate-180' : ''}`} />
                                     </button>
 
                                     <AnimatePresence>
@@ -191,7 +339,7 @@ export function Navbar() {
                                                     initial={{ opacity: 0, y: 10, scale: 0.95 }}
                                                     animate={{ opacity: 1, y: 0, scale: 1 }}
                                                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
-                                                    className="absolute right-0 top-full z-20 mt-2 w-64 rounded-2xl border border-[rgb(var(--border))] bg-[rgb(var(--card))] p-2 shadow-xl"
+                                                    className="absolute right-0 top-full z-20 mt-2 max-h-[calc(100vh-6rem)] w-80 overflow-y-auto rounded-2xl border-2 border-[rgba(var(--border),0.28)] bg-[rgb(var(--card))] p-2 shadow-[0_8px_0_rgba(var(--shadow-rgb),0.12),0_20px_44px_rgba(var(--shadow-rgb),0.22)]"
                                                 >
                                                     <div className="p-3 border-b dark:border-zinc-800 mb-2">
                                                         <p className="font-bold text-sm truncate">{user.displayName || "User"}</p>
@@ -242,6 +390,17 @@ export function Navbar() {
 
                                                     <MonkoinCodeRedeemer compact />
 
+                                                    <div className="my-2 border-t border-[rgba(var(--border),0.16)] pt-3">
+                                                        <ProfilePreferences
+                                                            language={language}
+                                                            setLanguage={setLanguage}
+                                                            theme={theme}
+                                                            toggleTheme={toggleTheme}
+                                                            themeTemplate={themeTemplate}
+                                                            selectThemeTemplate={preset => { void selectThemeTemplate(preset); }}
+                                                        />
+                                                    </div>
+
                                                     <button
                                                         onClick={() => { logout(); setIsProfileOpen(false); }}
                                                         className="w-full flex items-center gap-3 p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-sm font-medium text-zinc-500"
@@ -255,10 +414,46 @@ export function Navbar() {
                                     </AnimatePresence>
                                 </div>
                             ) : (
-                                <Button variant="ghost" size="sm" onClick={() => login()} className="hidden lg:flex gap-2">
-                                    <LogIn className="h-4 w-4" />
-                                    {t.navbar.login}
-                                </Button>
+                                <>
+                                    <Button variant="ghost" size="sm" onClick={() => login()} className="hidden lg:flex gap-2">
+                                        <LogIn className="h-4 w-4" />
+                                        {t.navbar.login}
+                                    </Button>
+                                    <div className="relative hidden lg:block">
+                                        <Button
+                                            variant="outline"
+                                            size="icon"
+                                            onClick={() => setIsProfileOpen(!isProfileOpen)}
+                                            aria-label={translateUI(language, "Tùy chọn giao diện", "Appearance preferences")}
+                                            aria-expanded={isProfileOpen}
+                                            className="h-9 w-9 rounded-full"
+                                        >
+                                            <Palette className="h-4 w-4 text-[rgb(var(--primary))]" />
+                                        </Button>
+                                        <AnimatePresence>
+                                            {isProfileOpen && (
+                                                <>
+                                                    <div className="fixed inset-0 z-10" onClick={() => setIsProfileOpen(false)} />
+                                                    <motion.div
+                                                        initial={{ opacity: 0, y: 8, scale: 0.96 }}
+                                                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                        exit={{ opacity: 0, y: 8, scale: 0.96 }}
+                                                        className="absolute right-0 top-full z-20 mt-2 w-72 rounded-2xl border-2 border-[rgba(var(--border),0.28)] bg-[rgb(var(--card))] p-3 shadow-[0_8px_0_rgba(var(--shadow-rgb),0.12),0_20px_44px_rgba(var(--shadow-rgb),0.22)]"
+                                                    >
+                                                        <ProfilePreferences
+                                                            language={language}
+                                                            setLanguage={setLanguage}
+                                                            theme={theme}
+                                                            toggleTheme={toggleTheme}
+                                                            themeTemplate={themeTemplate}
+                                                            selectThemeTemplate={preset => { void selectThemeTemplate(preset); }}
+                                                        />
+                                                    </motion.div>
+                                                </>
+                                            )}
+                                        </AnimatePresence>
+                                    </div>
+                                </>
                             )}
 
                             {/* Mobile Toggle */}
@@ -268,7 +463,7 @@ export function Navbar() {
                                     ? (translateUI(language, "Đóng menu", "Close menu"))
                                     : (translateUI(language, "Mở menu", "Open menu"))}
                                 aria-expanded={isMenuOpen}
-                                className="flex h-10 w-10 items-center justify-center rounded-full border border-[rgb(var(--border))] bg-[rgb(var(--card))] text-[rgb(var(--foreground))] shadow-sm transition-colors hover:bg-[rgb(var(--secondary))] lg:hidden"
+                                className="flex h-10 w-10 items-center justify-center rounded-full border border-[rgba(var(--border),0.26)] bg-[rgb(var(--card))] text-[rgb(var(--foreground))] shadow-xs transition-colors hover:bg-[rgb(var(--secondary))] lg:hidden"
                             >
                                 {isMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
                             </button>
@@ -298,7 +493,7 @@ export function Navbar() {
                             animate={{ x: 0 }}
                             exit={{ x: "100%" }}
                             transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                            className="fixed bottom-0 right-0 top-0 z-[80] flex w-[320px] max-w-[88vw] flex-col border-l border-[rgb(var(--border))] bg-[rgb(var(--card))] shadow-2xl lg:hidden"
+                            className="fixed bottom-0 right-0 top-0 z-[80] flex w-[320px] max-w-[88vw] flex-col border-l border-[rgba(var(--border),0.25)] bg-[rgb(var(--card))] shadow-2xl lg:hidden"
                         >
                             <div className="p-6 flex items-center justify-between border-b dark:border-zinc-800">
                                 <span className="font-bold text-lg">{translateUI(language, 'Điều hướng', 'Navigation')}</span>
@@ -324,6 +519,43 @@ export function Navbar() {
                                             {link.name}
                                         </Link>
                                     ))}
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsFeaturesOpen(open => !open)}
+                                        aria-expanded={isFeaturesOpen}
+                                        className={`flex w-full items-center gap-3 rounded-xl p-3 text-left transition-colors ${
+                                            isFeatureActive || isFeaturesOpen
+                                                ? "bg-sky-100 font-bold text-sky-800 dark:bg-sky-900/50 dark:text-sky-200"
+                                                : "font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                                        }`}
+                                    >
+                                        <Zap className="h-5 w-5 text-sky-500" />
+                                        <span className="flex-1">{translateUI(language, "Tính năng", "Features")}</span>
+                                        <ChevronDown className={`h-4 w-4 transition-transform ${isFeaturesOpen ? "rotate-180" : ""}`} />
+                                    </button>
+                                    {isFeaturesOpen && (
+                                        <div className="ml-4 space-y-1 border-l border-[rgba(var(--border),0.18)] pl-3">
+                                            {featureLinks.map(link => (
+                                                <Link
+                                                    key={link.href}
+                                                    href={link.href}
+                                                    onClick={() => {
+                                                        setIsFeaturesOpen(false);
+                                                        setIsMenuOpen(false);
+                                                    }}
+                                                    aria-current={isLinkActive(link.href) ? "page" : undefined}
+                                                    className={`flex items-center gap-3 rounded-xl p-3 text-sm transition-colors ${
+                                                        isLinkActive(link.href)
+                                                            ? "bg-sky-100 font-bold text-sky-800 dark:bg-sky-900/50 dark:text-sky-200"
+                                                            : "font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                                                    }`}
+                                                >
+                                                    <link.icon className="h-4 w-4 text-sky-500" />
+                                                    {link.name}
+                                                </Link>
+                                            ))}
+                                        </div>
+                                    )}
                                     {user && (
                                         <>
                                             <Link href="/review" className="flex items-center gap-3 p-3 rounded-xl hover:bg-red-50 dark:hover:bg-red-900/20 text-red-600 transition-colors font-bold">
@@ -372,39 +604,41 @@ export function Navbar() {
                                                         {userData?.snowyCoins ?? 0} Monkoins
                                                     </p>                                                </div>
                                             </div>
+                                            <div className="mb-4 border-y border-[rgba(var(--border),0.14)] py-4">
+                                                <ProfilePreferences
+                                                    language={language}
+                                                    setLanguage={setLanguage}
+                                                    theme={theme}
+                                                    toggleTheme={toggleTheme}
+                                                    themeTemplate={themeTemplate}
+                                                    selectThemeTemplate={preset => { void selectThemeTemplate(preset); }}
+                                                />
+                                            </div>
                                             <Button variant="destructive" className="w-full gap-2 rounded-xl" onClick={logout}>
                                                 <LogOut className="h-4 w-4" /> {t.navbar.logout}
                                             </Button>
                                         </div>
                                     ) : (
-                                        <Button className="w-full gap-2 rounded-xl h-12" onClick={() => login()}>
-                                            <LogIn className="h-5 w-5" /> {t.navbar.login}
-                                        </Button>
+                                        <>
+                                            <Button className="w-full gap-2 rounded-xl h-12" onClick={() => login()}>
+                                                <LogIn className="h-5 w-5" /> {t.navbar.login}
+                                            </Button>
+                                            <div className="rounded-2xl border border-[rgba(var(--border),0.18)] bg-[rgb(var(--card))] p-4">
+                                                <ProfilePreferences
+                                                    language={language}
+                                                    setLanguage={setLanguage}
+                                                    theme={theme}
+                                                    toggleTheme={toggleTheme}
+                                                    themeTemplate={themeTemplate}
+                                                    selectThemeTemplate={preset => { void selectThemeTemplate(preset); }}
+                                                />
+                                            </div>
+                                        </>
                                     )}
 
                                     <Button className="w-full gap-2 rounded-xl h-12 bg-sky-600" onClick={handleCreateClick}>
                                         <PlusCircle className="h-5 w-5" /> {t.navbar.createQuiz}
                                     </Button>
-
-                                    {/* Language Switcher Mobile */}
-                                    <div className="flex justify-center gap-2 pt-2">
-                                        <button onClick={() => setLanguage('vi')} className={`flex-1 py-2 px-4 rounded-xl border text-sm font-bold ${language === 'vi' ? 'bg-zinc-900 text-white dark:bg-white dark:text-black border-zinc-900' : 'bg-transparent text-zinc-500 border-zinc-200 dark:border-zinc-800'}`}>VN</button>
-                                        <button onClick={() => setLanguage('en')} className={`flex-1 py-2 px-4 rounded-xl border text-sm font-bold ${language === 'vi' ? 'bg-transparent text-zinc-500 border-zinc-200 dark:border-zinc-800' : 'bg-zinc-900 text-white dark:bg-white dark:text-black border-zinc-900'}`}>EN</button>
-                                    </div>
-
-                                    {/* Night Mode Switcher Mobile */}
-                                    <button
-                                        onClick={toggleTheme}
-                                        className="w-full flex items-center justify-between p-3 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors text-sm font-bold border border-zinc-200 dark:border-zinc-800 mt-2"
-                                    >
-                                        <div className="flex items-center gap-3">
-                                            {theme === 'dark' ? <Moon className="h-5 w-5 text-sky-400" /> : <Sun className="h-5 w-5 text-amber-500" />}
-                                            <span>{translateUI(language, 'Chế độ tối', 'Night Mode')}</span>
-                                        </div>
-                                        <div className={`w-10 h-6 flex items-center rounded-full p-1 transition-colors duration-300 ${theme === 'dark' ? 'bg-sky-500 justify-end' : 'bg-zinc-200 justify-start'}`}>
-                                            <div className="bg-white w-4 h-4 rounded-full shadow-md" />
-                                        </div>
-                                    </button>
                                 </div>
                             </div>
 
