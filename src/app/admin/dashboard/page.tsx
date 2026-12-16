@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useRouter } from "next/navigation";
-import { Navbar } from "@/components/layout/Navbar";
 import { MaintenanceModeControl } from "@/components/admin/MaintenanceModeControl";
 import { AIChatManager } from "@/components/admin/AIChatManager";
 import { AnnouncementManager } from "@/components/admin/AnnouncementManager";
@@ -20,8 +19,13 @@ import {
     getSystemStats,
     updateUserRole,
     deleteUserAdmin,
-    UserProfile
+    type SystemStats,
+    type UserProfile,
 } from "@/services/adminService";
+import { HorizonWidget } from "@/components/admin/dashboard/HorizonWidget";
+import { HorizonOverviewCharts } from "@/components/admin/dashboard/HorizonOverviewCharts";
+import { HorizonDetailRow } from "@/components/admin/dashboard/HorizonDetailRow";
+import { HorizonBottomRow } from "@/components/admin/dashboard/HorizonBottomRow";
 import { deleteQuiz, QuizData } from "@/services/quizService";
 import {
     AppRating,
@@ -41,18 +45,17 @@ import {
     ExternalLink,
     Search,
     Filter,
-    MoreVertical,
-    CheckCircle2,
-    XCircle,
     UserCircle,
     Trophy,
     Crown,
-    Medal,
     Star,
     Coins,
     Bot,
     CreditCard,
     FileCheck2,
+    PanelLeftClose,
+    PanelLeftOpen,
+    RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -62,14 +65,14 @@ export default function AdminDashboardPage() {
     const router = useRouter();
 
     const [activeTab, setActiveTab] = useState<'stats' | 'users' | 'quizzes' | 'reviews' | 'monkoins' | 'membership-packages' | 'payment-requests' | 'payment-demo' | 'announcements' | 'ai'>('stats');
-    const [stats, setStats] = useState<any>(null);
+    const [stats, setStats] = useState<SystemStats | null>(null);
     const [users, setUsers] = useState<UserProfile[]>([]);
     const [quizzes, setQuizzes] = useState<QuizData[]>([]);
     const [appRatings, setAppRatings] = useState<AppRating[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchQuery, setSearchQuery] = useState("");
     const [rankingPeriod, setRankingPeriod] = useState<'day' | 'month' | 'year'>('month');
-    const [statsChartMode, setStatsChartMode] = useState<'bar' | 'ring'>('bar');
+    const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
     const [paymentRequests, setPaymentRequests] = useState<MonkoinPaymentRequest[]>([]);
     const [paymentRevenueStats, setPaymentRevenueStats] = useState<MonkoinPaymentRevenueStats>({
         totalRevenue: 0,
@@ -198,60 +201,182 @@ export default function AdminDashboardPage() {
 
     if (authLoading || !isAdmin) return <div className="min-h-screen pt-32 text-center">{t.common.loading}</div>;
 
+    const pendingPaymentsCount = paymentRequests.filter(item => item.status === "pending" || item.status === "processing").length;
+
+    const sidebarGroups = [
+        {
+            title: translateUI(language, "QUẢN LÝ CHÍNH", "CORE MANAGEMENT"),
+            items: [
+                { id: "stats" as const, label: t.admin.stats, Icon: BarChart3, badge: 0, dotColor: "bg-sky-500" },
+                { id: "users" as const, label: t.admin.users, Icon: Users, badge: users.length, dotColor: "bg-indigo-500" },
+                { id: "quizzes" as const, label: t.admin.quizzes, Icon: BookOpen, badge: quizzes.length, dotColor: "bg-emerald-500" },
+                { id: "reviews" as const, label: translateUI(language, "Đánh giá", "Reviews"), Icon: Star, badge: pendingRatings.length, dotColor: "bg-amber-500" },
+            ],
+        },
+        {
+            title: translateUI(language, "DOANH THU & GÓI", "MONETIZATION"),
+            items: [
+                { id: "monkoins" as const, label: "Monkoins", Icon: Coins, badge: 0, dotColor: "bg-amber-400" },
+                { id: "membership-packages" as const, label: translateUI(language, "Gói VIP / SVIP", "VIP / SVIP"), Icon: Crown, badge: activeMembershipUsers.length, dotColor: "bg-cyan-500" },
+                { id: "payment-requests" as const, label: translateUI(language, "Yêu cầu thanh toán", "Payment requests"), Icon: FileCheck2, badge: pendingPaymentsCount, dotColor: "bg-violet-500" },
+                { id: "payment-demo" as const, label: translateUI(language, "Demo thanh toán", "Payment demo"), Icon: CreditCard, badge: 0, dotColor: "bg-fuchsia-500" },
+            ],
+        },
+        {
+            title: translateUI(language, "HỆ THỐNG & AI", "SYSTEM & AI"),
+            items: [
+                { id: "ai" as const, label: translateUI(language, "Quản lý AI", "AI management"), Icon: Bot, badge: 0, dotColor: "bg-sky-400" },
+                { id: "announcements" as const, label: translateUI(language, "Thông báo", "Announcements"), Icon: ShieldAlert, badge: 0, dotColor: "bg-rose-500" },
+            ],
+        },
+    ];
+
     return (
         <div className="min-h-screen bg-[rgb(var(--background))] pb-20">
-            <Navbar />
+            {/* Backdrop on mobile when sidebar is expanded */}
+            {!isSidebarCollapsed && (
+                <div
+                    className="fixed inset-0 top-16 z-30 bg-black/30 backdrop-blur-[1px] lg:hidden"
+                    onClick={() => setIsSidebarCollapsed(true)}
+                    aria-hidden="true"
+                />
+            )}
 
-            <main className="pt-32 px-6 max-w-7xl mx-auto animate-blur-reveal">
+            {/* Left-edge docked Collapsible / Rail Sidebar */}
+            <aside
+                aria-label={translateUI(language, "Điều hướng quản trị", "Admin navigation")}
+                className={`fixed bottom-0 left-0 top-16 z-40 flex flex-col border-r-2 border-[rgba(var(--border),0.16)] bg-[rgb(var(--card))] shadow-[4px_0_24px_rgba(var(--shadow-rgb),0.08)] transition-all duration-300 ${
+                    isSidebarCollapsed ? "w-[68px]" : "w-[264px]"
+                }`}
+            >
+                {/* Top profile / toggle row */}
+                <div className={`flex items-center border-b border-[rgba(var(--border),0.12)] px-3 py-3.5 ${isSidebarCollapsed ? "justify-center" : "justify-between gap-2"}`}>
+                    {!isSidebarCollapsed && (
+                        <div className="flex min-w-0 items-center gap-2.5">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-sky-500 to-indigo-600 text-xs font-black text-white shadow-sm">
+                                {(user?.displayName || "AD").slice(0, 2).toUpperCase()}
+                            </div>
+                            <div className="min-w-0">
+                                <p className="truncate text-sm font-black text-[rgb(var(--foreground))]">
+                                    {user?.displayName || "Admin"}
+                                </p>
+                                <p className="text-[11px] font-semibold text-[rgb(var(--muted-foreground))]">
+                                    Administrator
+                                </p>
+                            </div>
+                        </div>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => setIsSidebarCollapsed(prev => !prev)}
+                        title={isSidebarCollapsed ? translateUI(language, "Mở rộng thanh bên", "Expand sidebar") : translateUI(language, "Thu gọn thanh bên", "Collapse sidebar")}
+                        aria-label={isSidebarCollapsed ? translateUI(language, "Mở rộng thanh bên", "Expand sidebar") : translateUI(language, "Thu gọn thanh bên", "Collapse sidebar")}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[rgb(var(--muted-foreground))] transition hover:bg-[rgb(var(--muted))]/60 hover:text-[rgb(var(--foreground))]"
+                    >
+                        {isSidebarCollapsed ? <PanelLeftOpen className="h-4 w-4" /> : <PanelLeftClose className="h-4 w-4" />}
+                    </button>
+                </div>
+
+                {/* Quick action button (like New Message slot in reference) */}
+                <div className="px-2.5 py-3">
+                    <button
+                        type="button"
+                        onClick={() => void fetchData()}
+                        title={translateUI(language, "Làm mới dữ liệu", "Refresh data")}
+                        className={`flex w-full items-center justify-center gap-2 rounded-xl border border-[rgba(var(--border),0.18)] bg-[rgb(var(--muted))]/45 py-2.5 text-xs font-black text-[rgb(var(--foreground))] transition hover:bg-[rgb(var(--muted))]/75 ${
+                            isSidebarCollapsed ? "px-0" : "px-3"
+                        }`}
+                    >
+                        <RefreshCw className={`h-4 w-4 shrink-0 ${loading ? "animate-spin text-sky-500" : ""}`} />
+                        {!isSidebarCollapsed && <span>{translateUI(language, "Làm mới dữ liệu", "Refresh data")}</span>}
+                    </button>
+                </div>
+
+                {/* Navigation groups */}
+                <nav className="flex-1 space-y-4 overflow-y-auto px-2 pb-6">
+                    {sidebarGroups.map(group => (
+                        <div key={group.title} className="space-y-1">
+                            {isSidebarCollapsed ? (
+                                <div className="mx-auto my-2 h-px w-7 bg-[rgba(var(--border),0.2)]" />
+                            ) : (
+                                <p className="px-3 pb-1 pt-2 text-[10px] font-black uppercase tracking-[0.14em] text-[rgb(var(--muted-foreground))]">
+                                    {group.title}
+                                </p>
+                            )}
+
+                            {group.items.map(({ id, label, Icon, badge }) => {
+                                const active = activeTab === id;
+                                return (
+                                    <button
+                                        key={id}
+                                        type="button"
+                                        title={label}
+                                        aria-label={label}
+                                        onClick={() => {
+                                            setActiveTab(id);
+                                            if (window.innerWidth < 1024) setIsSidebarCollapsed(true);
+                                        }}
+                                        className={`relative flex w-full items-center rounded-xl py-2.5 text-left text-sm font-bold transition-all ${
+                                            isSidebarCollapsed ? "justify-center px-2" : "justify-between gap-2.5 px-3"
+                                        } ${
+                                            active
+                                                ? "bg-sky-500/12 text-sky-600 dark:bg-sky-400/15 dark:text-sky-300"
+                                                : "text-[rgb(var(--muted-foreground))] hover:bg-[rgb(var(--muted))]/45 hover:text-[rgb(var(--foreground))]"
+                                        }`}
+                                    >
+                                        {active && (
+                                            <span className="absolute bottom-1.5 left-0 top-1.5 w-1 rounded-r-full bg-sky-500" />
+                                        )}
+                                        <span className="flex min-w-0 items-center gap-3">
+                                            <span className="relative flex shrink-0">
+                                                <Icon className="h-4 w-4" />
+                                                {isSidebarCollapsed && badge > 0 && id === "payment-requests" && (
+                                                    <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-sky-500" />
+                                                )}
+                                            </span>
+                                            {!isSidebarCollapsed && <span className="leading-tight">{label}</span>}
+                                        </span>
+                                        {!isSidebarCollapsed && badge > 0 && (
+                                            <span
+                                                className={`shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-black ${
+                                                    active
+                                                        ? "bg-sky-500 text-white"
+                                                        : "bg-[rgb(var(--muted))]/70 text-[rgb(var(--foreground))]"
+                                                }`}
+                                            >
+                                                {badge}
+                                            </span>
+                                        )}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    ))}
+                </nav>
+            </aside>
+
+            <main
+                className={`pt-8 px-4 sm:px-6 lg:px-8 max-w-[1440px] mx-auto animate-blur-reveal transition-all duration-300 ${
+                    isSidebarCollapsed ? "pl-[84px] sm:pl-[92px]" : "pl-[84px] lg:pl-[288px]"
+                }`}
+            >
                 {/* Header */}
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-6">
                     <div>
                         <div className="flex items-center gap-3 mb-2">
                             <div className="p-2 bg-red-500 text-white rounded-xl shadow-lg shadow-red-500/20">
                                 <Shield className="h-6 w-6" />
                             </div>
-                            <h1 className="text-4xl font-black tracking-tight">{t.admin.title}</h1>
+                            <h1 className="text-3xl sm:text-4xl font-black tracking-tight">{t.admin.title}</h1>
                         </div>
                         <p className="text-[rgb(var(--muted-foreground))]">
                             {translateUI(language, 'Quản lý toàn bộ hệ thống và người dùng', 'Manage the entire system and users')}
                         </p>
                     </div>
-
                 </div>
 
-                <div className="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-                    <aside className="lg:sticky lg:top-28">
-                        <nav aria-label={translateUI(language, "Điều hướng quản trị", "Admin navigation")} className="space-y-1.5 rounded-3xl border border-[rgba(var(--border),0.18)] bg-[rgb(var(--card))] p-2 shadow-sm">
-                            {([
-                                ["stats", t.admin.stats, BarChart3],
-                                ["users", t.admin.users, Users],
-                                ["quizzes", t.admin.quizzes, BookOpen],
-                                ["reviews", translateUI(language, "Đánh giá", "Reviews"), Star],
-                                ["monkoins", "Monkoins", Coins],
-                                ["membership-packages", translateUI(language, "Gói VIP/SVIP", "VIP/SVIP"), Crown],
-                                ["payment-requests", translateUI(language, "Yêu cầu thanh toán", "Payment requests"), FileCheck2],
-                                ["payment-demo", translateUI(language, "Demo thanh toán", "Payment demo"), CreditCard],
-                                ["ai", translateUI(language, "Quản lý AI", "AI management"), Bot],
-                                ["announcements", translateUI(language, "Thông báo", "Announcements"), ShieldAlert],
-                            ] as const).map(([tab, label, Icon]) => (
-                                <button
-                                    key={tab}
-                                    type="button"
-                                    onClick={() => setActiveTab(tab)}
-                                    className={`flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-bold transition ${activeTab === tab
-                                        ? "bg-sky-500 text-white shadow-lg shadow-sky-500/20"
-                                        : "text-[rgb(var(--muted-foreground))] hover:bg-[rgb(var(--muted))]/50 hover:text-[rgb(var(--foreground))]"
-                                    }`}
-                                >
-                                    <Icon className="h-4 w-4 shrink-0" />
-                                    <span className="leading-tight">{label}</span>
-                                </button>
-                            ))}
-                        </nav>
-                    </aside>
-
-                    <div className="min-w-0">
-                        <MaintenanceModeControl />
+                <div className="min-w-0">
+                    <MaintenanceModeControl />
 
                 {/* Content */}
                 {activeTab === 'ai' && (
@@ -274,285 +399,88 @@ export default function AdminDashboardPage() {
                 )}
 
                 {activeTab === 'stats' && stats && (
-                    <>
-                    <div className="grid grid-cols-1 gap-6 mb-10 md:grid-cols-2 xl:grid-cols-4">
-                        <Card className="border-none bg-gradient-to-br from-sky-500 to-sky-600 text-white rounded-[32px] overflow-hidden relative group">
-                            <Users className="absolute right-[-20px] top-[-20px] h-40 w-40 opacity-10 group-hover:rotate-12 transition-transform duration-500" />
-                            <CardContent className="p-8">
-                                <p className="text-sky-100 font-bold uppercase tracking-wider text-xs mb-2">{t.admin.totalUsers}</p>
-                                <h3 className="text-5xl font-black">{stats.totalUsers}</h3>
-                                <div className="mt-4 flex items-center gap-2 text-sm text-sky-100/80">
-                                    <div className="h-1 w-20 bg-white/20 rounded-full overflow-hidden">
-                                        <div className="h-full bg-white w-[60%]" />
-                                    </div>
-                                    Active accounts
-                                </div>
-                            </CardContent>
-                        </Card>
+                    <div className="space-y-6">
+                        {/* Row 1: Horizon 6-Widget KPI Grid (3 columns on desktop for full readability) */}
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                            <HorizonWidget
+                                icon={<Users className="h-6 w-6" />}
+                                title={t.admin.totalUsers}
+                                value={stats.totalUsers.toLocaleString("vi-VN")}
+                                badge={stats.newUsersThisMonth > 0 ? `+${stats.newUsersThisMonth} tháng này` : undefined}
+                                hint={translateUI(language, "Tài khoản đang hoạt động trên hệ thống", "Active accounts on platform")}
+                                accentClass="bg-sky-500/12 text-sky-600 dark:text-sky-300"
+                            />
+                            <HorizonWidget
+                                icon={<BookOpen className="h-6 w-6" />}
+                                title={t.admin.totalQuizzes}
+                                value={stats.totalQuizzes.toLocaleString("vi-VN")}
+                                hint={`${stats.totalQuestions.toLocaleString("vi-VN")} ${translateUI(language, "câu hỏi", "questions")} · ${stats.publicQuizzes} công khai`}
+                                accentClass="bg-emerald-500/12 text-emerald-600 dark:text-emerald-300"
+                            />
+                            <HorizonWidget
+                                icon={<BarChart3 className="h-6 w-6" />}
+                                title={t.admin.totalAttempts}
+                                value={stats.totalResults.toLocaleString("vi-VN")}
+                                badge={`Điểm trung bình ${stats.avgScorePercent}%`}
+                                hint={`${stats.avgTimeMinutes} ${translateUI(language, "phút trung bình / lượt làm", "minutes average / attempt")}`}
+                                accentClass="bg-amber-500/12 text-amber-600 dark:text-amber-300"
+                            />
+                            <HorizonWidget
+                                icon={<Coins className="h-6 w-6" />}
+                                title={translateUI(language, "Doanh thu đã duyệt", "Approved Revenue")}
+                                value={`${approvedRevenue.toLocaleString("vi-VN")}đ`}
+                                hint={`${paymentRevenueStats.approvedCount} ${translateUI(language, "giao dịch đã được xác nhận", "confirmed transactions")}`}
+                                accentClass="bg-violet-500/12 text-violet-600 dark:text-violet-300"
+                            />
+                            <HorizonWidget
+                                icon={<Crown className="h-6 w-6" />}
+                                title={translateUI(language, "Thành viên VIP & SVIP", "VIP & SVIP Members")}
+                                value={activeMembershipUsers.length}
+                                hint={`${activeMembershipUsers.filter(item => (item.membershipTier || item.role) === "vip").length} thành viên VIP · ${activeMembershipUsers.filter(item => (item.membershipTier || item.role) === "svip").length} thành viên SVIP`}
+                                accentClass="bg-cyan-500/12 text-cyan-600 dark:text-cyan-300"
+                            />
+                            <HorizonWidget
+                                icon={<Trophy className="h-6 w-6" />}
+                                title={translateUI(language, "Lớp học & Bài thi thử", "Classrooms & Mock Exams")}
+                                value={`${stats.totalClassrooms} lớp · ${stats.totalMockExams} bài thi`}
+                                hint={`${stats.pendingReports} ${translateUI(language, "báo lỗi câu hỏi chờ kiểm tra", "question reports pending")}`}
+                                accentClass="bg-rose-500/12 text-rose-600 dark:text-rose-300"
+                            />
+                        </div>
 
-                        <Card className="border-none bg-gradient-to-br from-emerald-500 to-emerald-600 text-white rounded-[32px] overflow-hidden relative group">
-                            <BookOpen className="absolute right-[-20px] top-[-20px] h-40 w-40 opacity-10 group-hover:rotate-12 transition-transform duration-500" />
-                            <CardContent className="p-8">
-                                <p className="text-emerald-100 font-bold uppercase tracking-wider text-xs mb-2">{t.admin.totalQuizzes}</p>
-                                <h3 className="text-5xl font-black">{stats.totalQuizzes}</h3>
-                                <div className="mt-4 flex items-center gap-2 text-sm text-emerald-100/80">
-                                    <div className="h-1 w-20 bg-white/20 rounded-full overflow-hidden">
-                                        <div className="h-full bg-white w-[85%]" />
-                                    </div>
-                                    Shared knowledge
-                                </div>
-                            </CardContent>
-                        </Card>
+                        {/* Row 2: Line/Area Chart + Column/Bar Chart */}
+                        <HorizonOverviewCharts
+                            language={language}
+                            activity30Days={stats.activity30Days}
+                            subjectStats={stats.subjectStats}
+                            paymentRequests={paymentRequests}
+                            paymentRevenueStats={paymentRevenueStats}
+                            totalResults={stats.totalResults}
+                            avgScorePercent={stats.avgScorePercent}
+                        />
 
-                        <Card className="border-none bg-gradient-to-br from-amber-500 to-amber-600 text-white rounded-[32px] overflow-hidden relative group">
-                            <BarChart3 className="absolute right-[-20px] top-[-20px] h-40 w-40 opacity-10 group-hover:rotate-12 transition-transform duration-500" />
-                            <CardContent className="p-8">
-                                <p className="text-amber-100 font-bold uppercase tracking-wider text-xs mb-2">{t.admin.totalAttempts}</p>
-                                <h3 className="text-5xl font-black">{stats.totalResults}</h3>
-                                <div className="mt-4 flex items-center gap-2 text-sm text-amber-100/80">
-                                    <div className="h-1 w-20 bg-white/20 rounded-full overflow-hidden">
-                                        <div className="h-full bg-white w-[40%]" />
-                                    </div>
-                                    Learning progress
-                                </div>
-                            </CardContent>
-                        </Card>
+                        {/* Row 3: Top Quizzes Table + Hourly Traffic Bar Chart + Pie/Donut Breakdown */}
+                        <HorizonDetailRow
+                            language={language}
+                            stats={stats}
+                            paymentRevenueStats={paymentRevenueStats}
+                        />
 
-                        <Card className="border-none bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white rounded-[32px] overflow-hidden relative group">
-                            <Coins className="absolute right-[-20px] top-[-20px] h-40 w-40 opacity-10 group-hover:rotate-12 transition-transform duration-500" />
-                            <CardContent className="p-8">
-                                <p className="text-violet-100 font-bold uppercase tracking-wider text-xs mb-2">Doanh thu đã duyệt</p>
-                                <h3 className="text-4xl font-black">{approvedRevenue.toLocaleString("vi-VN")}đ</h3>
-                                <p className="mt-4 text-sm text-violet-100/80">{paymentRevenueStats.approvedCount} giao dịch đã xác nhận</p>
-                            </CardContent>
-                        </Card>
-
-                        <Card className="border-none bg-gradient-to-br from-cyan-500 to-sky-600 text-white rounded-[32px] overflow-hidden relative group">
-                            <Crown className="absolute right-[-20px] top-[-20px] h-40 w-40 opacity-10 group-hover:rotate-12 transition-transform duration-500" />
-                            <CardContent className="p-8">
-                                <p className="text-cyan-100 font-bold uppercase tracking-wider text-xs mb-2">Thành viên VIP/SVIP</p>
-                                <h3 className="text-5xl font-black">{activeMembershipUsers.length}</h3>
-                                <p className="mt-4 text-sm text-cyan-100/80">
-                                    {activeMembershipUsers.filter(item => (item.membershipTier || item.role) === "vip").length} VIP · {activeMembershipUsers.filter(item => (item.membershipTier || item.role) === "svip").length} SVIP
-                                </p>
-                            </CardContent>
-                        </Card>
+                        {/* Row 4: Recent Payments Complex Table + Hard Workers + Platform Health */}
+                        <HorizonBottomRow
+                            language={language}
+                            stats={stats}
+                            paymentRequests={paymentRequests}
+                            totalPaymentRequests={totalPaymentRequests}
+                            paymentStatsError={paymentStatsError}
+                            rankingPeriod={rankingPeriod}
+                            setRankingPeriod={setRankingPeriod}
+                            averageApprovedRating={averageApprovedRating}
+                            approvedRatingsCount={approvedRatings.length}
+                            pendingRatingsCount={pendingRatings.length}
+                            onOpenTab={(tab) => setActiveTab(tab)}
+                        />
                     </div>
-
-                    <Card className="mb-10 overflow-hidden">
-                        <CardContent className="p-5 sm:p-7">
-                            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-                                <div>
-                                    <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-600">REVENUE DETAILS</p>
-                                    <h2 className="mt-1 text-xl font-black">Doanh thu toàn hệ thống</h2>
-                                    <p className="mt-1 text-sm text-[rgb(var(--muted-foreground))]">
-                                        Tổng hợp từ tất cả yêu cầu đã được admin duyệt · {paymentRevenueStats.approvedCount} giao dịch
-                                    </p>
-                                    <p className="mt-1 text-xs text-[rgb(var(--muted-foreground))]">
-                                        Bao gồm các gói Monkoins cũ như starter/popular/value. Mã promo được tính theo giao dịch đã duyệt, không cộng mã tặng miễn phí.
-                                    </p>
-                                </div>
-                                <p className="text-2xl font-black text-violet-600">{approvedRevenue.toLocaleString("vi-VN")}đ</p>
-                            </div>
-                            {paymentStatsError && (
-                                <p role="alert" className="mb-4 rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">
-                                    Không tải được dữ liệu doanh thu: {paymentStatsError}. Hãy kiểm tra quyền admin/cấu hình MongoDB rồi tải lại Dashboard.
-                                </p>
-                            )}
-                            <div className="mb-6 grid gap-3 sm:grid-cols-3">
-                                {([
-                                    ["VIP", paymentRevenueStats.vip, "text-sky-600"],
-                                    ["SVIP", paymentRevenueStats.svip, "text-violet-600"],
-                                    ["Monkoins", paymentRevenueStats.monkoins, "text-amber-600"],
-                                ] as const).map(([label, amount, color]) => (
-                                    <div key={label} className="rounded-2xl border border-[rgba(var(--border),0.18)] bg-[rgb(var(--background))]/60 p-4">
-                                        <p className="text-xs font-black uppercase text-[rgb(var(--muted-foreground))]">{label}</p>
-                                        <p className={`mt-2 text-xl font-black ${color}`}>{amount.revenue.toLocaleString("vi-VN")}đ</p>
-                                        <p className="mt-1 text-xs text-[rgb(var(--muted-foreground))]">{amount.count} giao dịch đã duyệt</p>
-                                    </div>
-                                ))}
-                            </div>
-
-                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                                <h3 className="font-black">Chi tiết yêu cầu thanh toán</h3>
-                                <span className="text-xs text-[rgb(var(--muted-foreground))]">
-                                    Hiển thị {paymentRequests.length} giao dịch gần nhất trong tổng số {totalPaymentRequests}
-                                </span>
-                            </div>
-                            {paymentRequests.length === 0 ? (
-                                <p className="rounded-2xl bg-[rgb(var(--muted))]/30 p-5 text-sm text-[rgb(var(--muted-foreground))]">Chưa có giao dịch nào.</p>
-                            ) : (
-                                <div className="overflow-x-auto rounded-2xl border border-[rgba(var(--border),0.18)]">
-                                    <table className="w-full min-w-[760px] text-left text-sm">
-                                        <thead className="bg-[rgb(var(--muted))]/35 text-xs uppercase text-[rgb(var(--muted-foreground))]">
-                                            <tr>
-                                                <th className="px-4 py-3">Người mua</th>
-                                                <th className="px-4 py-3">Gói</th>
-                                                <th className="px-4 py-3">Số tiền</th>
-                                                <th className="px-4 py-3">Trạng thái</th>
-                                                <th className="px-4 py-3">Ngày yêu cầu</th>
-                                                <th className="px-4 py-3">Mã chuyển khoản</th>
-                                                <th className="px-4 py-3">Promo code Monkoins</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-[rgba(var(--border),0.16)]">
-                                            {paymentRequests.map(item => {
-                                                const tier = item.tier || (item.packageId.startsWith("svip-") ? "svip" : item.packageId.startsWith("vip-") ? "vip" : undefined);
-                                                const requestedAt = new Date(item.createdAt);
-                                                return (
-                                                    <tr key={item.id}>
-                                                        <td className="px-4 py-3">
-                                                            <p className="font-bold">{item.userName}</p>
-                                                            <p className="text-xs text-[rgb(var(--muted-foreground))]">{item.userEmail}</p>
-                                                        </td>
-                                                        <td className="px-4 py-3">
-                                                            <p className="font-bold">{tier ? `${tier.toUpperCase()} · ${item.durationDays || "—"} ngày` : `${item.coins.toLocaleString("vi-VN")} Monkoins`}</p>
-                                                            <p className="text-xs text-[rgb(var(--muted-foreground))]">{item.packageId}</p>
-                                                        </td>
-                                                        <td className="px-4 py-3 font-black">{item.amount.toLocaleString("vi-VN")}đ</td>
-                                                        <td className="px-4 py-3">
-                                                            <span className={`rounded-full px-2.5 py-1 text-[10px] font-black uppercase ${item.status === "approved" ? "bg-emerald-100 text-emerald-700" : item.status === "rejected" ? "bg-rose-100 text-rose-700" : "bg-amber-100 text-amber-800"}`}>
-                                                                {item.status === "approved" ? "Đã duyệt" : item.status === "rejected" ? "Từ chối" : item.status === "processing" ? "Đang xử lý" : "Chờ duyệt"}
-                                                            </span>
-                                                        </td>
-                                                        <td className="px-4 py-3 text-xs">{Number.isFinite(requestedAt.getTime()) ? requestedAt.toLocaleString("vi-VN") : "—"}</td>
-                                                        <td className="px-4 py-3 font-mono text-xs">{item.transferReference}</td>
-                                                        <td className="px-4 py-3 font-mono text-xs">
-                                                            {item.promoCode ? (
-                                                                <span className="rounded-lg bg-amber-100 px-2 py-1 font-bold text-amber-800">{item.promoCode}</span>
-                                                            ) : "—"}
-                                                        </td>
-                                                    </tr>
-                                                );
-                                            })}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            )}
-                        </CardContent>
-                    </Card>
-
-                    <section className="grid gap-6 mb-10 lg:grid-cols-[1.35fr_0.65fr]">
-                        <Card className="retro-panel">
-                            <CardContent className="p-6">
-                                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                                    <div>
-                                        <p className="text-xs font-black uppercase tracking-[0.16em] text-sky-600">SYSTEM ACTIVITY</p>
-                                        <h2 className="mt-1 text-xl font-black">{translateUI(language, 'Lượt làm bài 7 ngày gần nhất', 'Quiz attempts in the last 7 days')}</h2>
-                                    </div>
-                                    <div className="flex gap-2">
-                                        <Button size="sm" variant={statsChartMode === 'bar' ? 'primary' : 'outline'} onClick={() => setStatsChartMode('bar')}>
-                                            {translateUI(language, 'Cột', 'Bars')}
-                                        </Button>
-                                        <Button size="sm" variant={statsChartMode === 'ring' ? 'primary' : 'outline'} onClick={() => setStatsChartMode('ring')}>
-                                            {translateUI(language, 'Chi tiết', 'Details')}
-                                        </Button>
-                                    </div>
-                                </div>
-
-                                {statsChartMode === 'bar' ? (
-                                    <div className="flex h-56 items-end gap-3 border-b-4 border-l-4 border-[rgb(var(--border))] px-3 pb-2">
-                                        {stats.activity.map((item: { label: string; attempts: number }) => {
-                                            const max = Math.max(1, ...stats.activity.map((entry: { attempts: number }) => entry.attempts));
-                                            const height = Math.max(8, Math.round((item.attempts / max) * 180));
-                                            return (
-                                                <div key={item.label} className="flex h-full flex-1 flex-col items-center justify-end gap-2">
-                                                    <span className="text-xs font-black text-sky-700 dark:text-sky-300">{item.attempts}</span>
-                                                    <div className="w-full max-w-12 rounded-t-md border-2 border-sky-900/20 bg-gradient-to-t from-sky-600 to-cyan-300 shadow-[inset_0_-5px_0_rgba(30,64,175,0.18)]" style={{ height }} />
-                                                    <span className="text-[11px] font-bold uppercase text-[rgb(var(--muted-foreground))]">{item.label}</span>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                ) : (
-                                    <div className="grid gap-3 sm:grid-cols-2">
-                                        {stats.activity.map((item: { label: string; attempts: number }) => (
-                                            <div key={item.label} className="flex items-center justify-between rounded-2xl border-2 border-[rgb(var(--border))]/60 bg-[rgb(var(--muted))]/35 p-4">
-                                                <span className="font-black uppercase">{item.label}</span>
-                                                <span className="rounded-xl bg-sky-600 px-3 py-2 text-lg font-black text-white">{item.attempts}</span>
-                                            </div>
-                                        ))}
-                                    </div>
-                                )}
-                            </CardContent>
-                        </Card>
-
-                        <Card className="retro-panel">
-                            <CardContent className="p-6">
-                                <div className="mb-5">
-                                    <p className="text-xs font-black uppercase tracking-[0.16em] text-amber-600">HARD WORKERS</p>
-                                    <h2 className="mt-1 text-xl font-black">{translateUI(language, 'Người chăm chỉ nhất', 'Most active learners')}</h2>
-                                </div>
-                                <div className="mb-4 grid grid-cols-3 gap-2">
-                                    {(['day', 'month', 'year'] as const).map(period => (
-                                        <Button key={period} size="sm" variant={rankingPeriod === period ? 'primary' : 'outline'} onClick={() => setRankingPeriod(period)}>
-                                            {period === 'day' ? 'Ngày' : period === 'month' ? 'Tháng' : 'Năm'}
-                                        </Button>
-                                    ))}
-                                </div>
-                                {(rankingPeriod === 'day' ? stats.topDay : rankingPeriod === 'month' ? stats.topMonth : stats.topYear).map((person: { name: string; attempts: number }, index: number) => (
-                                    <div key={`${person.name}-${index}`} className="mb-2 flex items-center gap-3 rounded-2xl border-2 border-[rgb(var(--border))]/50 p-3">
-                                        <span className={`flex h-9 w-9 items-center justify-center rounded-full border-2 ${index === 0 ? 'border-amber-400 bg-amber-100 text-amber-700' : index === 1 ? 'border-zinc-400 bg-zinc-100 text-zinc-600' : 'border-orange-400 bg-orange-100 text-orange-700'}`}>
-                                            {index === 0 ? <Crown className="h-5 w-5" /> : index === 1 ? <Medal className="h-5 w-5" /> : index + 1}
-                                        </span>
-                                        <span className="min-w-0 flex-1 truncate font-black">{person.name}</span>
-                                        <span className="text-sm font-black text-sky-600">{person.attempts} bài</span>
-                                    </div>
-                                ))}
-                            </CardContent>
-                        </Card>
-                    </section>
-
-                    <section className="grid gap-6 mb-10 lg:grid-cols-2">
-                        <Card className="retro-panel">
-                            <CardContent className="p-6">
-                                <div className="mb-5">
-                                    <p className="text-xs font-black uppercase tracking-[0.16em] text-emerald-600">TOP QUIZZES</p>
-                                    <h2 className="mt-1 text-xl font-black">{translateUI(language, 'Các bài làm nhiều nhất', 'Most attempted quizzes')}</h2>
-                                </div>
-                                <div className="space-y-4">
-                                    {stats.topQuizzes.map((quiz: { name: string; attempts: number }, index: number) => {
-                                        const max = Math.max(1, ...stats.topQuizzes.map((item: { attempts: number }) => item.attempts));
-                                        const percent = Math.round((quiz.attempts / max) * 100);
-                                        return (
-                                            <div key={`${quiz.name}-${index}`}>
-                                                <div className="mb-1 flex items-center justify-between gap-3">
-                                                    <span className="truncate font-bold">{index + 1}. {quiz.name}</span>
-                                                    <span className="font-black text-emerald-600">{quiz.attempts}</span>
-                                                </div>
-                                                <div className="h-4 border-2 border-[rgb(var(--border))]/40 bg-[rgb(var(--muted))]/40">
-                                                    <div className="h-full bg-gradient-to-r from-emerald-600 to-lime-400" style={{ width: `${percent}%` }} />
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </CardContent>
-                        </Card>
-                        <Card className="retro-panel">
-                            <CardContent className="p-6">
-                                <div className="mb-5">
-                                    <p className="text-xs font-black uppercase tracking-[0.16em] text-violet-600">CONTENT MIX</p>
-                                    <h2 className="mt-1 text-xl font-black">{translateUI(language, 'Cơ cấu quiz và lượt làm', 'Quiz and attempt mix')}</h2>
-                                </div>
-                                <div className="grid grid-cols-2 gap-4">
-                                    {[
-                                        { label: translateUI(language, 'Người dùng', 'Users'), value: stats.totalUsers, color: 'bg-sky-500' },
-                                        { label: translateUI(language, 'Quiz', 'Quizzes'), value: stats.totalQuizzes, color: 'bg-emerald-500' },
-                                        { label: translateUI(language, 'Lượt làm', 'Attempts'), value: stats.totalResults, color: 'bg-amber-500' },
-                                        { label: translateUI(language, 'TB/lượt', 'Avg/user'), value: stats.totalUsers ? Math.round(stats.totalResults / stats.totalUsers) : 0, color: 'bg-violet-500' },
-                                    ].map(item => (
-                                        <div key={item.label} className="rounded-2xl border-2 border-[rgb(var(--border))]/50 p-4">
-                                            <div className={`mb-3 h-3 w-12 ${item.color}`} />
-                                            <p className="text-3xl font-black">{item.value}</p>
-                                            <p className="mt-1 text-xs font-bold uppercase text-[rgb(var(--muted-foreground))]">{item.label}</p>
-                                        </div>
-                                    ))}
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </section>
-                    </>
                 )}
 
                 {activeTab === 'reviews' && (
@@ -826,7 +754,6 @@ export default function AdminDashboardPage() {
                         </div>
                     </div>
                 )}
-                    </div>
                 </div>
             </main>
         </div>

@@ -4,6 +4,7 @@ import { translateUI } from "@/i18n/aiTranslation";
 import { useEffect, useState, Suspense } from "react";
 import { getUserQuizzes, deleteQuiz, QuizData } from "@/services/quizService";
 import { Navbar } from "@/components/layout/Navbar";
+import { ArcadePageHeader } from "@/components/ui/ArcadePageHeader";
 import { useAuth } from "@/contexts/AuthContext";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -133,24 +134,29 @@ function MyCoursesContent() {
     return (
         <div className="min-h-screen bg-[rgb(var(--background))]">
             <Navbar />
-            <main className="pt-32 px-6 max-w-7xl mx-auto pb-20 animate-blur-reveal">
-                <div className="flex justify-between items-center mb-8">
-                    <h1 className="text-3xl font-bold">{t.navbar.myCourses}</h1>
-                    <div className="flex gap-3">
-                        <Button
-                            variant="outline"
-                            className="gap-2 rounded-full border-sky-500/30 text-sky-600 hover:bg-sky-50"
-                            onClick={() => setIsJoinModalOpen(true)}
-                        >
-                            <UserPlus className="h-4 w-4" /> {t.collaboration.join}
-                        </Button>
-                        <Link href="/questionbuilder">
-                            <Button className="gap-2 rounded-full">
-                                <Plus className="h-4 w-4" /> {t.navbar.createQuiz}
+            <main className="pt-28 px-4 sm:px-6 max-w-7xl mx-auto pb-20 animate-blur-reveal space-y-8">
+                <ArcadePageHeader
+                    eyebrow={translateUI(language, "Bộ sưu tập cá nhân", "Personal Library")}
+                    title={t.navbar.myCourses}
+                    description={translateUI(language, "Quản lý các bộ đề bạn đã tạo hoặc tham gia cộng tác.", "Manage quizzes you created or collaborate on.")}
+                    icon={<BookOpen className="h-7 w-7" />}
+                    actions={
+                        <div className="flex flex-wrap gap-2.5">
+                            <Button
+                                variant="outline"
+                                className="gap-2 rounded-xl"
+                                onClick={() => setIsJoinModalOpen(true)}
+                            >
+                                <UserPlus className="h-4 w-4" /> {t.collaboration.join}
                             </Button>
-                        </Link>
-                    </div>
-                </div>
+                            <Link href="/questionbuilder">
+                                <Button className="gap-2 rounded-xl">
+                                    <Plus className="h-4 w-4" /> {t.navbar.createQuiz}
+                                </Button>
+                            </Link>
+                        </div>
+                    }
+                />
 
                 {loading ? (
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

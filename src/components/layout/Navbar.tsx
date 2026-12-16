@@ -3,7 +3,7 @@ import { translateUI } from "@/i18n/aiTranslation";
 
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
-import { Zap, LogIn, LogOut, User as UserIcon, Menu, X, PlusCircle, LayoutDashboard, BookOpen, Shield, Sun, Moon, Settings, Palette, Check, ShoppingBag, Languages, Home } from "lucide-react";
+import { Zap, LogIn, LogOut, User as UserIcon, Menu, X, PlusCircle, LayoutDashboard, BookOpen, Shield, Sun, Moon, Settings, Palette, Check, ShoppingBag, Languages, Home, Coins } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter, usePathname } from "next/navigation";
@@ -221,29 +221,29 @@ export function Navbar() {
     return (
         <>
             <nav aria-label={translateUI(language, "Điều hướng chính", "Main navigation")} className="fixed left-0 right-0 top-0 z-[60] px-3 py-3 md:px-6">
-                <div className="glass mx-auto flex h-16 max-w-7xl items-center justify-between rounded-full px-3 md:px-5">
-                    <Link href="/" className="flex items-center gap-2 md:gap-3 shrink-0">
-                        <span className="flex h-11 w-11 items-center justify-center rounded-xl border-[1.5px] border-[rgba(var(--border),0.34)] bg-[rgb(var(--secondary))] p-0.5 shadow-[0_3px_0_rgba(var(--shadow-rgb),0.16)]">
+                <div className="glass mx-auto flex h-16 max-w-7xl items-center justify-between rounded-full border-2 border-[rgba(var(--border),0.22)] px-3 shadow-[0_5px_0_rgba(var(--shadow-rgb),0.09),0_14px_34px_-10px_rgba(var(--shadow-rgb),0.18)] md:px-5">
+                    <Link href="/" className="group flex items-center gap-2 md:gap-3 shrink-0">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-xl border-2 border-[rgba(var(--border),0.4)] bg-[rgb(var(--secondary))] p-0.5 shadow-[0_3px_0_rgba(var(--shadow-rgb),0.2)] transition-transform duration-150 group-hover:-translate-y-0.5">
                             <LustioMascot className="pixel-art h-full w-full" mood="happy" />
                         </span>
-                        <span className="hidden text-lg font-extrabold tracking-tight text-[rgb(var(--foreground))] sm:block md:text-xl">
+                        <span className="hidden text-lg font-black tracking-tight text-[rgb(var(--foreground))] sm:block md:text-xl">
                             Monkey Quizzes
                         </span>
                     </Link>
 
                     {/* Desktop Navigation */}
-                    <div className="hidden items-center gap-1 rounded-full border border-[rgba(var(--border),0.14)] bg-[rgb(var(--secondary))]/55 p-1 lg:flex">
+                    <div className="hidden items-center gap-1 rounded-full border-2 border-[rgba(var(--border),0.18)] bg-[rgb(var(--secondary))]/45 p-1 lg:flex">
                         {navLinks.map((link) => (
                             <Link
                                 key={link.name}
                                 href={link.href}
                                 aria-current={isLinkActive(link.href) ? "page" : undefined}
-                                className={`rounded-full px-3.5 py-1.5 text-sm font-semibold transition-all ${link.href === "/shop"
+                                className={`rounded-full px-3.5 py-1.5 text-sm font-bold transition-all ${link.href === "/shop"
                                     ? isLinkActive(link.href)
-                                        ? "bg-gradient-to-r from-amber-400 to-orange-400 text-amber-950 shadow-[0_3px_10px_rgba(251,146,60,0.28)] hover:brightness-105"
-                                        : "bg-amber-100/80 text-amber-900 hover:bg-amber-200 dark:bg-amber-400/15 dark:text-amber-200 dark:hover:bg-amber-400/25"
+                                        ? "border border-amber-700/30 bg-gradient-to-r from-amber-400 to-orange-400 text-amber-950 shadow-[0_3px_0_rgba(180,83,9,0.28)] hover:brightness-105"
+                                        : "bg-amber-100/85 text-amber-900 hover:bg-amber-200 dark:bg-amber-400/15 dark:text-amber-200 dark:hover:bg-amber-400/25"
                                     : isLinkActive(link.href)
-                                        ? "bg-[rgb(var(--card))] text-[rgb(var(--foreground))] shadow-[0_2px_8px_rgba(var(--shadow-rgb),0.12)]"
+                                        ? "border border-[rgba(var(--border),0.22)] bg-[rgb(var(--card))] text-[rgb(var(--foreground))] shadow-[0_3px_0_rgba(var(--shadow-rgb),0.12)]"
                                         : "text-[rgb(var(--muted-foreground))] hover:text-[rgb(var(--foreground))]"
                                     }`}
                             >
@@ -303,6 +303,16 @@ export function Navbar() {
                     <div className="flex items-center gap-1.5 md:gap-2">
                         {/* Desktop Actions */}
                         <div className="hidden items-center gap-2 lg:flex">
+                            {user && (
+                                <Link
+                                    href="/shop"
+                                    title="Monkoins"
+                                    className="arcade-badge bg-amber-400/20 px-3 py-1.5 text-xs text-amber-700 transition hover:-translate-y-0.5 hover:bg-amber-400/30 dark:text-amber-300"
+                                >
+                                    <Coins className="h-3.5 w-3.5 text-amber-500" />
+                                    <span>{(userData?.snowyCoins ?? 0).toLocaleString("vi-VN")}</span>
+                                </Link>
+                            )}
                             <Button size="sm" onClick={handleCreateClick} className="h-10 gap-2 rounded-full px-4">
                                 <PlusCircle className="h-4 w-4" />
                                 <span className="hidden lg:inline">{t.navbar.createQuiz}</span>

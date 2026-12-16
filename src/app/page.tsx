@@ -544,7 +544,7 @@ export default function LandingPage() {
                             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                                 {featured.map((quiz, index) => (
                                     <Link key={quiz.id} href={`/courses/${quiz.id}`} className="group">
-                                        <article className="h-full overflow-hidden rounded-2xl border-[1.5px] border-[rgba(var(--border),0.24)] bg-[rgb(var(--card))] shadow-[0_4px_0_rgba(var(--shadow-rgb),0.08),0_12px_26px_-10px_rgba(var(--shadow-rgb),0.12)] transition-all group-hover:-translate-y-1 group-hover:border-[rgba(var(--primary),0.55)] group-hover:shadow-[0_8px_0_rgba(var(--shadow-rgb),0.12),0_20px_36px_-12px_rgba(var(--shadow-rgb),0.18)]">
+                                        <article className="arcade-card h-full overflow-hidden group-hover:-translate-y-1">
                                             <div className={`relative flex h-28 items-end overflow-hidden p-5 ${index === 0 ? "bg-gradient-to-br from-sky-700 to-blue-500" : index === 1 ? "bg-gradient-to-br from-indigo-800 to-sky-600" : "bg-gradient-to-br from-cyan-700 to-blue-500"}`}>
                                                 <div className="absolute -right-4 -top-10 h-40 w-40 rounded-full border-[18px] border-white/10" />
                                                 <div className="absolute right-8 top-5 h-16 w-16 rounded-full bg-white/10" />

@@ -122,7 +122,8 @@ export default function SettingsPage() {
         <div className="min-h-screen bg-[rgb(var(--background))]">
             <Navbar />
             <main className="mx-auto max-w-4xl px-4 pb-20 pt-32 md:px-6">
-                <Card className="retro-panel overflow-hidden">
+                <Card className="arcade-card relative overflow-hidden">
+                    <div className="arcade-horizon-strip absolute inset-x-0 bottom-0" />
                     <CardContent className="p-5 sm:p-8">
                         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-[rgba(var(--border),0.18)] pb-6">
                             <div className="flex items-center gap-4">

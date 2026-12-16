@@ -767,9 +767,77 @@ h1, h2, h3 {
   animation: coin-bob 1.8s ease-in-out infinite;
 }
 
-.pixel-corners {
-  clip-path: none;
-}
+  .pixel-corners {
+    clip-path: none;
+  }
+
+  /* Neo-Arcade Modern unified design primitives */
+  .arcade-card {
+    background: rgb(var(--card));
+    border: 2px solid rgba(var(--border), var(--panel-border-alpha));
+    border-radius: 22px;
+    box-shadow:
+      inset 0 1.5px 0 rgba(var(--highlight-rgb), var(--highlight-alpha)),
+      0 5px 0 rgba(var(--shadow-rgb), 0.14),
+      0 18px 34px -14px rgba(var(--shadow-rgb), 0.16);
+    transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+  }
+
+  .arcade-card:hover {
+    border-color: rgba(var(--primary), 0.55);
+    box-shadow:
+      inset 0 1.5px 0 rgba(var(--highlight-rgb), var(--highlight-alpha)),
+      0 7px 0 rgba(var(--shadow-rgb), 0.16),
+      0 22px 40px -14px rgba(var(--shadow-rgb), 0.22);
+  }
+
+  .dark .arcade-card {
+    box-shadow:
+      inset 0 1.5px 0 rgba(var(--highlight-rgb), 0.1),
+      0 5px 0 rgba(var(--shadow-rgb), 0.42),
+      0 20px 42px -14px rgba(var(--shadow-rgb), 0.55);
+  }
+
+  .arcade-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 9999px;
+    border: 1.5px solid rgba(var(--border), 0.28);
+    box-shadow: 0 2px 0 rgba(var(--shadow-rgb), 0.12);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+  }
+
+  .arcade-progress-track {
+    position: relative;
+    overflow: hidden;
+    border-radius: 9999px;
+    border: 1.5px solid rgba(var(--border), 0.25);
+    background: rgba(var(--muted), 0.55);
+  }
+
+  .arcade-progress-fill {
+    height: 100%;
+    border-radius: 9999px;
+    box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35);
+    transition: width 350ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .arcade-horizon-strip {
+    height: 6px;
+    background: linear-gradient(
+      90deg,
+      var(--hero-sky-top) 0%,
+      var(--hero-sky-top) 25%,
+      var(--hero-horizon-2) 25%,
+      var(--hero-horizon-2) 50%,
+      var(--hero-horizon-3) 50%,
+      var(--hero-horizon-3) 75%,
+      var(--hero-horizon-base) 75%,
+      var(--hero-horizon-base) 100%
+    );
+  }
 
 /* ==========================================================================
    6. MOTION & KEYFRAMES

@@ -5,7 +5,6 @@ import { useEffect, useState, useRef } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useRouter } from "next/navigation";
-import { Navbar } from "@/components/layout/Navbar";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -81,9 +80,7 @@ export default function AdminChatPage() {
 
     return (
         <div className="min-h-screen bg-[rgb(var(--background))] flex flex-col">
-            <Navbar />
-            
-            <main className="flex-1 pt-24 px-4 pb-8 max-w-7xl mx-auto w-full flex flex-col">
+            <main className="flex-1 pt-8 px-4 pb-8 max-w-7xl mx-auto w-full flex flex-col">
                 <div className="flex items-center gap-4 mb-6">
                     <Button variant="ghost" size="sm" onClick={() => router.push('/admin/dashboard')} className="h-10 w-10 p-0 rounded-full bg-white dark:bg-zinc-800 shadow-sm border border-zinc-200 dark:border-white/5">
                         <ArrowLeft className="h-5 w-5" />
